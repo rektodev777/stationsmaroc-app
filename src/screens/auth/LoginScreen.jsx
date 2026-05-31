@@ -1,8 +1,9 @@
-import React, { useState, useCallback, useRef, useEffect } from 'react';
+import React, { useState, useCallback, useRef, useEffect, useMemo } from 'react';
 import {
     View, Text, TextInput, TouchableOpacity, ActivityIndicator,
     StatusBar, Keyboard, StyleSheet, Animated,
-    Image, KeyboardAvoidingView, Platform, ScrollView, Dimensions,
+    Image, KeyboardAvoidingView, Platform, ScrollView,
+    useWindowDimensions,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
@@ -12,20 +13,12 @@ import { useAppTheme } from '../../theme/theme';
 import { img } from '../../constants';
 import GradientView from '../../components/GradientView';
 
-const getDims = () => Dimensions.get('window');
-
 const LoginScreen = () => {
     const navigation = useNavigation();
     const { colors, scaleSize, scaleFont, isTablet } = useAppTheme();
+    const { width: screenWidth, height: screenHeight } = useWindowDimensions();
 
-    const [dims, setDims] = useState(getDims());
-    useEffect(() => {
-        const sub = Dimensions.addEventListener('change', ({ window }) => setDims(window));
-        return () => sub?.remove();
-    }, []);
-
-    const isLandscape = dims.width > dims.height;
-    // On tablet landscape → split layout
+    const isLandscape = screenWidth > screenHeight;
     const splitLayout = isTablet && isLandscape;
 
     const [form, setForm] = useState({ email: '', password: '', secureText: true });
@@ -66,37 +59,30 @@ const LoginScreen = () => {
         if (error) setError('');
     }, [error]);
 
-    const s = makeStyles(colors, scaleSize, scaleFont, isTablet, dims.width, splitLayout);
+    const s = useMemo(() => makeStyles(colors, scaleSize, scaleFont, isTablet, screenWidth, splitLayout),
+        [colors, scaleSize, scaleFont, isTablet, screenWidth, splitLayout]);
 
-    // ── Hero panel (reused in both layouts) ──
     const HeroPanel = () => (
         <GradientView colors={[colors.heroBase, colors.heroDark]} style={s.hero}>
-            {/* Geometric decorations */}
             <View style={s.geoDec1} />
             <View style={s.geoDec2} />
             <View style={s.geoDec3} />
             <View style={s.geoLine1} />
             <View style={s.geoLine2} />
-
             <Animated.View style={[s.heroContent, { opacity: fadeIn }]}>
-                {/* Logo */}
                 <View style={s.logoRow}>
                     <View style={s.logoBox}>
                         <Image source={img.logo} style={s.logo} resizeMode="contain" />
                     </View>
                     <View style={s.logoBranding}>
-                        <Text style={s.appName}>StationsMaroc</Text>
+                        <Text style={s.appName}>Station Maroc</Text>
                         <View style={s.tagRow}>
                             <View style={s.tagDot} />
                             <Text style={s.tagline}>Gestion de stations-service</Text>
                         </View>
                     </View>
                 </View>
-
-                {/* Divider */}
                 <View style={s.heroDivider} />
-
-                {/* Hero headline */}
                 {splitLayout && (
                     <View style={s.heroHeadWrap}>
                         <Text style={s.heroHead}>Gérez votre{'\n'}réseau de{'\n'}stations.</Text>
@@ -107,18 +93,15 @@ const LoginScreen = () => {
         </GradientView>
     );
 
-    // ── Form panel ──
     const FormPanel = () => (
         <Animated.View style={[
             s.formPanel,
             { opacity: fadeIn, transform: [{ translateX: shakeAnim }] },
         ]}>
-            {/* Top label */}
             <View style={s.formTopRow}>
                 <View style={[s.formAccentBar, { backgroundColor: colors.primary }]} />
                 <Text style={s.formEyebrow}>PORTAIL D'ACCÈS</Text>
             </View>
-
             <Text style={s.formTitle}>Connexion</Text>
             <Text style={s.formSub}>Entrez vos identifiants pour accéder au tableau de bord</Text>
 
@@ -129,7 +112,6 @@ const LoginScreen = () => {
                 </View>
             )}
 
-            {/* Email */}
             <View style={s.fieldWrap}>
                 <Text style={s.fieldLabel}>Adresse email</Text>
                 <View style={[s.inputBox, focusedField === 'email' && { borderColor: colors.primary, borderWidth: 1.5 }]}>
@@ -153,7 +135,6 @@ const LoginScreen = () => {
                 </View>
             </View>
 
-            {/* Password */}
             <View style={s.fieldWrap}>
                 <Text style={s.fieldLabel}>Mot de passe</Text>
                 <View style={[s.inputBox, focusedField === 'password' && { borderColor: colors.primary, borderWidth: 1.5 }]}>
@@ -183,7 +164,6 @@ const LoginScreen = () => {
                 </View>
             </View>
 
-            {/* CTA */}
             <TouchableOpacity
                 style={[s.btn, { backgroundColor: colors.primary }, loading && { opacity: 0.72 }]}
                 onPress={handleLogin}
@@ -202,7 +182,6 @@ const LoginScreen = () => {
                 )}
             </TouchableOpacity>
 
-            {/* Footer hint */}
             <View style={s.formFooter}>
                 <View style={s.footerDot} />
                 <Text style={s.footerText}>Accès réservé aux utilisateurs autorisés</Text>
@@ -216,7 +195,6 @@ const LoginScreen = () => {
             <StatusBar barStyle={colors.statusBar} backgroundColor={colors.card} />
 
             {splitLayout ? (
-                // ── Tablet landscape: side-by-side ──
                 <View style={s.splitWrap}>
                     <View style={s.splitLeft}><HeroPanel /></View>
                     <ScrollView style={s.splitRight} contentContainerStyle={s.splitRightContent} keyboardShouldPersistTaps="handled">
@@ -224,12 +202,15 @@ const LoginScreen = () => {
                     </ScrollView>
                 </View>
             ) : (
-                // ── Phone / tablet portrait: stacked ──
-                <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+                <KeyboardAvoidingView
+                    style={{ flex: 1 }}
+                    behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+                >
                     <ScrollView
                         contentContainerStyle={s.scroll}
                         keyboardShouldPersistTaps="handled"
                         showsVerticalScrollIndicator={false}
+                        bounces={false}
                     >
                         <HeroPanel />
                         <View style={s.formBody}>
@@ -247,27 +228,25 @@ const makeStyles = (colors, scaleSize, scaleFont, isTablet, SW, splitLayout) => 
 
     return StyleSheet.create({
         safe: { flex: 1, backgroundColor: colors.background },
+
         scroll: { flexGrow: 1 },
 
-        // ── Split layout (tablet landscape) ──
         splitWrap: { flex: 1, flexDirection: 'row' },
         splitLeft: { width: '42%' },
         splitRight: { flex: 1, backgroundColor: colors.background },
         splitRightContent: { flexGrow: 1, justifyContent: 'center', padding: scaleSize(48) },
 
-        // ── Hero panel ──
         hero: {
-            paddingTop: scaleSize(splitLayout ? 0 : isTablet ? 56 : 44),
-            paddingBottom: scaleSize(splitLayout ? 0 : 36),
+            paddingTop: scaleSize(splitLayout ? 0 : isTablet ? 44 : 36),
+            paddingBottom: scaleSize(splitLayout ? 0 : 28),
             paddingHorizontal: PAD,
             flex: splitLayout ? 1 : undefined,
             justifyContent: splitLayout ? 'center' : undefined,
             overflow: 'hidden',
         },
 
-        // Geometric decorations
         geoDec1: {
-            position: 'absolute', width: scaleSize(260), height: scaleSize(260),
+            position: 'absolute', width: scaleSize(660), height: scaleSize(660),
             borderRadius: scaleSize(130), borderWidth: 1,
             borderColor: 'rgba(255,255,255,0.07)',
             top: -scaleSize(80), right: -scaleSize(80),
@@ -298,8 +277,7 @@ const makeStyles = (colors, scaleSize, scaleFont, isTablet, SW, splitLayout) => 
 
         heroContent: { gap: scaleSize(20) },
 
-        // Logo row
-        logoRow: { flexDirection: 'row', alignItems: 'center', gap: scaleSize(14) },
+        logoRow: { flexDirection: 'row', alignItems: 'center', gap: scaleSize(30) },
         logoBox: {
             width: scaleSize(52), height: scaleSize(52), borderRadius: scaleSize(16),
             backgroundColor: 'rgba(255,255,255,0.15)',
@@ -315,7 +293,6 @@ const makeStyles = (colors, scaleSize, scaleFont, isTablet, SW, splitLayout) => 
 
         heroDivider: { height: 1, backgroundColor: 'rgba(255,255,255,0.1)', marginVertical: scaleSize(4) },
 
-        // Headline (split only)
         heroHeadWrap: { gap: scaleSize(12) },
         heroHead: {
             fontSize: scaleFont(32), fontWeight: '900', color: '#fff',
@@ -323,7 +300,6 @@ const makeStyles = (colors, scaleSize, scaleFont, isTablet, SW, splitLayout) => 
         },
         heroSub: { fontSize: scaleFont(13), color: 'rgba(255,255,255,0.55)', lineHeight: scaleFont(20) },
 
-        // Stat tiles
         statTiles: { flexDirection: 'row', gap: scaleSize(8) },
         statTile: {
             flex: 1, backgroundColor: 'rgba(255,255,255,0.08)',
@@ -339,17 +315,15 @@ const makeStyles = (colors, scaleSize, scaleFont, isTablet, SW, splitLayout) => 
         statTileVal: { fontSize: scaleFont(18), fontWeight: '800', color: '#fff' },
         statTileLabel: { fontSize: scaleFont(9), color: 'rgba(255,255,255,0.5)', fontWeight: '500' },
 
-        // ── Form body (stacked layout) ──
         formBody: {
             flex: 1,
+            justifyContent: 'center',
             backgroundColor: colors.background,
             paddingHorizontal: PAD,
-            paddingTop: scaleSize(28),
-            paddingBottom: scaleSize(40),
+            paddingVertical: scaleSize(24),
         },
 
-        // ── Form panel ──
-        formPanel: { gap: scaleSize(0) },
+        formPanel: { gap: 0, maxWidth: 400, width: '100%', alignSelf: 'center' },
 
         formTopRow: { flexDirection: 'row', alignItems: 'center', gap: scaleSize(10), marginBottom: scaleSize(14) },
         formAccentBar: { width: scaleSize(3), height: scaleSize(16), borderRadius: scaleSize(2) },
@@ -368,7 +342,6 @@ const makeStyles = (colors, scaleSize, scaleFont, isTablet, SW, splitLayout) => 
         },
         errText: { flex: 1, fontSize: scaleFont(13), color: colors.danger, fontWeight: '500' },
 
-        // Fields
         fieldWrap: { marginBottom: scaleSize(14) },
         fieldLabel: { fontSize: scaleFont(12), fontWeight: '700', color: colors.text, marginBottom: scaleSize(8), letterSpacing: 0.2 },
         inputBox: {
@@ -388,7 +361,6 @@ const makeStyles = (colors, scaleSize, scaleFont, isTablet, SW, splitLayout) => 
         },
         eyeBtn: { paddingHorizontal: scaleSize(14), paddingVertical: scaleSize(14) },
 
-        // CTA button
         btn: {
             borderRadius: scaleSize(14),
             paddingVertical: scaleSize(16),
@@ -409,7 +381,6 @@ const makeStyles = (colors, scaleSize, scaleFont, isTablet, SW, splitLayout) => 
             justifyContent: 'center', alignItems: 'center',
         },
 
-        // Footer
         formFooter: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: scaleSize(8) },
         footerDot: { width: scaleSize(4), height: scaleSize(4), borderRadius: scaleSize(2), backgroundColor: colors.border },
         footerText: { fontSize: scaleFont(11), color: colors.textMuted },

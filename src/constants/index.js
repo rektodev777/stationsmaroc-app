@@ -1,4 +1,4 @@
-export const API_ENDPOINT = 'https://stationsmaroc.com/api/v1';
+export const API_ENDPOINT = 'https://stationsmaroc.com/api/v2';
 
 export const ROLES = {
     SYSADMIN: 'sysadmin',
