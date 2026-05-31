@@ -1,7 +1,7 @@
 {
   "expo": {
-    "name": "stationsmaroc-app",
-    "slug": "stationsmaroc-app",
+    "name": "StationMaroc",
+    "slug": "stationmaroc",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -13,7 +13,11 @@
       "backgroundColor": "#ffffff"
     },
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "com.anonymous.stationsmarocapp",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
     "android": {
       "adaptiveIcon": {
@@ -21,10 +25,17 @@
         "backgroundColor": "#ffffff"
       },
       "edgeToEdgeEnabled": true,
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "package": "com.anonymous.stationsmarocapp"
     },
     "web": {
       "favicon": "./assets/favicon.png"
-    }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "f9a0f605-17bd-46b1-8c8e-0eb11afa121a"
+      }
+    },
+    "owner": "tahraouiachraf1s-organization"
   }
 }
