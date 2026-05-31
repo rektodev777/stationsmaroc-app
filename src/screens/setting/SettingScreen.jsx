@@ -1,0 +1,252 @@
+import React, { useEffect, useState, useRef } from 'react';
+import {
+    View, Text, StyleSheet, TouchableOpacity,
+    ScrollView, Switch, Platform, StatusBar,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import {
+    Ionicons, MaterialCommunityIcons,
+    MaterialIcons, FontAwesome,
+} from '@expo/vector-icons';
+import { useNavigation } from '@react-navigation/native';
+import { logoutUser, getCurrentUser } from '../../services/authService';
+import { ROLES } from '../../constants';
+import { useAppTheme } from '../../theme/theme';
+
+const SettingScreen = () => {
+    const navigation = useNavigation();
+    const { colors, isDarkMode, toggleTheme, scaleSize, scaleFont, isTablet } = useAppTheme();
+    const [user, setUser] = useState(null);
+    const isMounted = useRef(true);
+
+    useEffect(() => () => { isMounted.current = false; }, []);
+    useEffect(() => { getCurrentUser().then(u => { if (isMounted.current) setUser(u); }); }, []);
+
+    const hasRole = (...roles) => {
+        if (!user?.roles) return false;
+        const ur = Array.isArray(user.roles) ? user.roles : [user.roles];
+        return roles.some(r => ur.includes(r));
+    };
+
+    const handleLogout = async () => {
+        try { await logoutUser(); if (isMounted.current) navigation.replace('Login'); }
+        catch (e) { console.warn(e); }
+    };
+
+    const canConfig = hasRole(ROLES.SYSADMIN, ROLES.SUPERADMIN, ROLES.ADMIN, ROLES.AGENT_SUPPORT);
+    const canAdmin = hasRole(ROLES.SYSADMIN, ROLES.SUPERADMIN, ROLES.ADMIN, ROLES.GERANT, ROLES.AGENT_SUPPORT);
+    const canStats = hasRole(ROLES.SUPERADMIN, ROLES.ADMIN);
+    const canPartners = hasRole(ROLES.SYSADMIN, ROLES.AGENT_SUPPORT);
+    const canUsers = hasRole(ROLES.SUPERADMIN, ROLES.SYSADMIN, ROLES.ADMIN, ROLES.GERANT);
+
+    const s = makeStyles(colors, scaleSize, scaleFont, isTablet);
+    const PAD = scaleSize(isTablet ? 24 : 14);
+    const nav = screen => () => navigation.navigate(screen);
+
+    return (
+        <SafeAreaView style={s.container}>
+
+            {/* ── Header ── */}
+            <View style={s.header}>
+                <Text style={s.headerTitle}>Paramètres</Text>
+                <TouchableOpacity
+                    style={s.closeBtn}
+                    onPress={() => navigation.canGoBack() ? navigation.goBack() : navigation.navigate('Home')}
+                    hitSlop={{ top: 10, right: 10, bottom: 10, left: 10 }}
+                >
+                    <Ionicons name="close" size={scaleSize(18)} color={colors.text} />
+                </TouchableOpacity>
+            </View>
+
+            {/* ── Profile card ── */}
+            <View style={s.profileCard}>
+                <View style={[s.profileAvatar, { backgroundColor: colors.primary }]}>
+                    <Text style={s.profileAvatarTxt}>
+                        {user?.name ? user.name.charAt(0).toUpperCase() : '?'}
+                    </Text>
+                </View>
+                <View style={s.profileInfo}>
+                    <Text style={s.profileName} numberOfLines={1}>{user?.name ?? '...'}</Text>
+                    <Text style={s.profileEmail} numberOfLines={1}>{user?.email ?? ''}</Text>
+                    <View style={[s.rolePill, { backgroundColor: colors.primarySoft }]}>
+                        <Text style={[s.roleText, { color: colors.primary }]}>
+                            {user?.roles
+                                ? (Array.isArray(user.roles) ? user.roles[0] : user.roles)
+                                : 'Utilisateur'}
+                        </Text>
+                    </View>
+                </View>
+            </View>
+
+            <ScrollView showsVerticalScrollIndicator={false} style={{ flex: 1 }}>
+
+                {/* ── Apparence ── */}
+                <SL title="APPARENCE" s={s} pad={PAD} />
+                <View style={[s.themeRow, { marginHorizontal: PAD }]}>
+                    <View style={s.themeLeft}>
+                        <View style={[s.mIcon, { backgroundColor: colors.primarySoft }]}>
+                            <Ionicons
+                                name={isDarkMode ? 'moon-outline' : 'sunny-outline'}
+                                size={scaleSize(17)} color={colors.primary}
+                            />
+                        </View>
+                        <View>
+                            <Text style={s.mLabel}>{isDarkMode ? 'Mode sombre' : 'Mode clair'}</Text>
+                            <Text style={s.mSub}>Thème de l'interface</Text>
+                        </View>
+                    </View>
+                    <Switch
+                        value={isDarkMode} onValueChange={toggleTheme}
+                        trackColor={{ false: colors.border, true: colors.primary + '60' }}
+                        thumbColor={isDarkMode ? colors.primary : colors.card}
+                        ios_backgroundColor={colors.border}
+                    />
+                </View>
+
+                {/* ── Menu principal ── */}
+                <SL title="MENU" s={s} pad={PAD} />
+                <MI icon="home-outline" label="Tableau de bord" onPress={nav('Home')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} />
+
+                {/* ── Achats ── */}
+                <SL title="GESTION DES ACHATS" s={s} pad={PAD} />
+                <MI icon="truck-delivery" label="Fournisseurs" onPress={nav('Supplier')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMC />
+                {/* <MI icon="cart-arrow-down" label="Achats" onPress={nav('Purchase')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMC /> */}
+                {/* <MI icon="cash-multiple" label="Paiements des crédits" onPress={nav('Payment')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMC /> */}
+
+                {/* ── Ventes ── */}
+                <SL title="GESTION DES VENTES" s={s} pad={PAD} />
+                {/* <MI icon="cart-arrow-up" label="Ventes" onPress={nav('Sale')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMC /> */}
+                <MI icon="cash-minus" label="Charges" onPress={nav('Charge')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMC />
+
+                {/* ── Config ── */}
+                {/* {canConfig && (<> */}
+                <SL title="CONFIGURATION" s={s} pad={PAD} />
+                <MI icon="shape" label="Catégories" onPress={nav('Category')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMC />
+                <MI icon="layers-triple" label="Sous-catégories" onPress={nav('SubCategory')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMC />
+                <MI icon="package-variant" label="Produits" onPress={nav('Product')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMC />
+                <MI icon="gas-station" label="Bornes" onPress={nav('Borne')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMC />
+                <MI icon="warehouse" label="Stock" onPress={nav('Stock')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMC />
+                {/* </>)} */}
+
+                {/* ── Admin ── */}
+                {/* {canAdmin && (<> */}
+                <SL title="ADMINISTRATION" s={s} pad={PAD} />
+                {/* {canStats &&  */}
+                <MI icon="bank" label="Balance" onPress={nav('Balance')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMC />
+                {/* } */}
+                {/* <MI icon="bank-transfer" label="Transferts" onPress={nav('Transfer')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMC /> */}
+                {/* <MI icon="credit-card" label="Crédits" onPress={nav('Transaction')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isFA /> */}
+                <MI icon="people-alt" label="Clients" onPress={nav('Customer')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMI />
+                {/* {canPartners && <MI icon="laptop" label="Sessions" onPress={nav('Sessions')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMI />} */}
+                {/* {canPartners && <MI icon="business" label="Partenaires" onPress={nav('Partners')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMI />} */}
+                {/* {canUsers && <MI icon="account-group" label="Utilisateurs" onPress={nav('User')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMC />} */}
+                {/* </>)} */}
+
+                {/* ── Compte ── */}
+                <SL title="COMPTE" s={s} pad={PAD} />
+                <MI
+                    icon="log-out-outline" label="Se déconnecter"
+                    onPress={handleLogout}
+                    labelColor={colors.danger} iconColor={colors.danger} iconBg={colors.dangerSoft}
+                    s={s} colors={colors} scaleSize={scaleSize} pad={PAD}
+                />
+
+                <View style={{ height: scaleSize(32) }} />
+            </ScrollView>
+
+            <Text style={s.version}>v1.0.1 — StationsMaroc</Text>
+        </SafeAreaView>
+    );
+};
+
+/* ── Sub-components ─────────────────────────────────────── */
+const SL = ({ title, s, pad }) => (
+    <Text style={[s.secLabel, { paddingHorizontal: pad }]}>{title}</Text>
+);
+
+const MI = ({ icon, label, onPress, labelColor, iconColor, iconBg, s, colors, scaleSize, pad, isMC, isMI, isFA }) => {
+    const col = iconColor ?? colors.primary;
+    const bg = iconBg ?? colors.primarySoft;
+    const IconComp = isMC ? MaterialCommunityIcons : isMI ? MaterialIcons : isFA ? FontAwesome : Ionicons;
+    return (
+        <TouchableOpacity style={[s.menuItem, { marginHorizontal: pad }]} onPress={onPress} activeOpacity={0.7}>
+            <View style={[s.mIcon, { backgroundColor: bg }]}>
+                <IconComp name={icon} size={scaleSize(17)} color={col} />
+            </View>
+            <Text style={[s.mLabel, { flex: 1 }, labelColor && { color: labelColor }]}>{label}</Text>
+            <Ionicons name="chevron-forward" size={scaleSize(15)} color={colors.textMuted} />
+        </TouchableOpacity>
+    );
+};
+
+const makeStyles = (colors, scaleSize, scaleFont, isTablet) => StyleSheet.create({
+    container: { flex: 1, backgroundColor: colors.background },
+
+    header: {
+        flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
+        paddingHorizontal: scaleSize(20),
+        paddingTop: scaleSize(12),
+        paddingBottom: scaleSize(12),
+        backgroundColor: colors.card,
+        borderBottomWidth: 1, borderBottomColor: colors.border, elevation: 2,
+    },
+    headerTitle: { fontSize: scaleFont(18), fontWeight: '800', color: colors.text },
+    closeBtn: {
+        width: scaleSize(34), height: scaleSize(34), borderRadius: scaleSize(9),
+        backgroundColor: colors.surface2, justifyContent: 'center', alignItems: 'center',
+        borderWidth: 1, borderColor: colors.border,
+    },
+
+    profileCard: {
+        flexDirection: 'row', alignItems: 'center',
+        backgroundColor: colors.card,
+        paddingHorizontal: scaleSize(20), paddingVertical: scaleSize(16),
+        borderBottomWidth: 1, borderBottomColor: colors.border, gap: scaleSize(14),
+    },
+    profileAvatar: {
+        width: scaleSize(isTablet ? 60 : 52), height: scaleSize(isTablet ? 60 : 52),
+        borderRadius: scaleSize(isTablet ? 30 : 26),
+        justifyContent: 'center', alignItems: 'center',
+    },
+    profileAvatarTxt: { color: '#fff', fontWeight: '800', fontSize: scaleFont(isTablet ? 24 : 20) },
+    profileInfo: { flex: 1 },
+    profileName: { fontSize: scaleFont(16), fontWeight: '700', color: colors.text },
+    profileEmail: { fontSize: scaleFont(12), color: colors.textMuted, marginTop: scaleSize(2) },
+    rolePill: {
+        alignSelf: 'flex-start', marginTop: scaleSize(6),
+        borderRadius: scaleSize(20), paddingHorizontal: scaleSize(10), paddingVertical: scaleSize(3),
+    },
+    roleText: { fontSize: scaleFont(11), fontWeight: '600' },
+
+    secLabel: {
+        fontSize: scaleFont(11), fontWeight: '700', color: colors.textMuted,
+        letterSpacing: 1, paddingTop: scaleSize(14), paddingBottom: scaleSize(5),
+    },
+    themeRow: {
+        flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+        backgroundColor: colors.card, borderRadius: scaleSize(12),
+        borderWidth: 1, borderColor: colors.border,
+        paddingVertical: scaleSize(12), paddingHorizontal: scaleSize(13),
+        marginBottom: scaleSize(3), elevation: 1,
+    },
+    themeLeft: { flexDirection: 'row', alignItems: 'center', gap: scaleSize(10), flex: 1 },
+    menuItem: {
+        flexDirection: 'row', alignItems: 'center',
+        backgroundColor: colors.card, borderRadius: scaleSize(12),
+        borderWidth: 1, borderColor: colors.border,
+        paddingVertical: scaleSize(11), paddingHorizontal: scaleSize(13),
+        marginBottom: scaleSize(3), elevation: 1,
+        ...Platform.select({
+            ios: { shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.03, shadowRadius: 2 },
+        }),
+    },
+    mIcon: {
+        width: scaleSize(34), height: scaleSize(34), borderRadius: scaleSize(9),
+        justifyContent: 'center', alignItems: 'center', marginRight: scaleSize(12),
+    },
+    mLabel: { fontSize: scaleFont(14), color: colors.text, fontWeight: '500' },
+    mSub: { fontSize: scaleFont(11), color: colors.textMuted, marginTop: scaleSize(1) },
+    version: { textAlign: 'center', color: colors.textMuted, fontSize: scaleFont(11), paddingVertical: scaleSize(10) },
+});
+
+export default SettingScreen;

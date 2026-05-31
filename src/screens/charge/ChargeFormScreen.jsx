@@ -1,0 +1,321 @@
+import React, { useState, useEffect } from 'react';
+import {
+    View, Text, TextInput, TouchableOpacity, StyleSheet,
+    SafeAreaView, ScrollView, ActivityIndicator, Alert,
+    Platform, Dimensions,
+} from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { useNavigation, useRoute } from '@react-navigation/native';
+import Header from '../../components/Header';
+import { createCharge, updateCharge, getChargeById } from '../../services/chargeService';
+import { useAppTheme } from '../../theme/theme';
+import { format, parseISO } from 'date-fns';
+// import DatePickerField from '../../components/form/DatePickerField';
+
+const { width: SW } = Dimensions.get('window');
+
+const PAYMENT_OPTIONS = [
+    { label: 'Espèce',            value: 'espece',   icon: 'cash-outline'             },
+    { label: 'Chèque',            value: 'cheque',   icon: 'document-text-outline'    },
+    { label: 'Virement bancaire', value: 'virement', icon: 'swap-horizontal-outline'  },
+    { label: 'Carte bancaire',    value: 'carte',    icon: 'card-outline'             },
+];
+
+const ChargeFormScreen = () => {
+    const navigation = useNavigation();
+    const route      = useRoute();
+    const { colors, scaleSize, scaleFont, isTablet } = useAppTheme();
+
+    const { chargeId, mode = 'create' } = route.params || {};
+    const isEdit     = mode === 'edit';
+    const isViewMode = mode === 'view';
+
+    const [form, setForm] = useState({
+        montant:      '',
+        payment_mode: 'espece',
+        date:         format(new Date(), 'yyyy-MM-dd'),
+        commentaire:  '',
+    });
+    const [loading,     setLoading]     = useState(!!chargeId);
+    const [submitting,  setSubmitting]  = useState(false);
+    const [errors,      setErrors]      = useState({});
+
+    /* ── Load existing ── */
+    useEffect(() => {
+        if (!chargeId) return;
+        (async () => {
+            try {
+                const data = await getChargeById(chargeId, navigation);
+                setForm({
+                    montant:      data.montant?.toString() || '',
+                    payment_mode: data.payment_mode || 'espece',
+                    date:         data.date ? format(parseISO(data.date), 'yyyy-MM-dd') : format(new Date(), 'yyyy-MM-dd'),
+                    commentaire:  data.commentaire || '',
+                });
+            } catch (e) {
+                Alert.alert('Erreur', e.message);
+                navigation.goBack();
+            } finally {
+                setLoading(false);
+            }
+        })();
+    }, [chargeId]);
+
+    /* ── Validation ── */
+    const validate = () => {
+        const e = {};
+        if (!form.montant || isNaN(Number(form.montant)) || Number(form.montant) <= 0)
+            e.montant = 'Le montant doit être un nombre positif';
+        if (!form.date)          e.date         = 'La date est requise';
+        if (!form.payment_mode)  e.payment_mode = 'Le mode de paiement est requis';
+        if (!form.commentaire.trim()) e.commentaire = 'Un commentaire est requis';
+        setErrors(e);
+        return Object.keys(e).length === 0;
+    };
+
+    /* ── Submit ── */
+    const handleSubmit = async () => {
+        if (isViewMode || !validate()) return;
+        setSubmitting(true);
+        try {
+            if (isEdit) await updateCharge(chargeId, form, navigation);
+            else        await createCharge(form, navigation);
+            route.params?.onGoBack?.();
+            navigation.goBack();
+        } catch (e) { Alert.alert('Erreur', e.message); }
+        finally     { setSubmitting(false); }
+    };
+
+    const setField = (field, value) => {
+        setForm(p => ({ ...p, [field]: value }));
+        if (errors[field]) setErrors(p => ({ ...p, [field]: null }));
+    };
+
+    const s = makeStyles(colors, scaleSize, scaleFont, isTablet);
+
+    if (loading) {
+        return (
+            <SafeAreaView style={s.container}>
+                <Header title="Chargement..." />
+                <View style={s.loader}><ActivityIndicator size="large" color={colors.primary} /></View>
+            </SafeAreaView>
+        );
+    }
+
+    const title = isViewMode ? 'Détails charge' : isEdit ? 'Modifier charge' : 'Nouvelle charge';
+
+    return (
+        <SafeAreaView style={s.container}>
+            <Header title={title} />
+
+            <ScrollView
+                style={s.scroll}
+                contentContainerStyle={s.scrollContent}
+                keyboardShouldPersistTaps="handled"
+                showsVerticalScrollIndicator={false}
+            >
+                <View style={s.card}>
+
+                    {/* ── Montant ── */}
+                    <View style={s.fieldGroup}>
+                        <Text style={s.label}>Montant (MAD) *</Text>
+                        <View style={[s.inputRow, errors.montant && s.inputErr]}>
+                            <View style={s.inputIcon}>
+                                <Ionicons name="cash-outline" size={scaleSize(17)}
+                                    color={errors.montant ? colors.danger : colors.primary} />
+                            </View>
+                            <TextInput
+                                style={[s.input, { color: isViewMode ? colors.textMuted : colors.text }]}
+                                placeholder="Ex: 250.00"
+                                placeholderTextColor={colors.textMuted}
+                                value={form.montant}
+                                onChangeText={v => setField('montant', v)}
+                                keyboardType="decimal-pad"
+                                editable={!isViewMode}
+                            />
+                        </View>
+                        {errors.montant ? (
+                            <View style={s.errRow}>
+                                <Ionicons name="alert-circle-outline" size={scaleSize(13)} color={colors.danger} />
+                                <Text style={s.errTxt}>{errors.montant}</Text>
+                            </View>
+                        ) : null}
+                    </View>
+
+                    {/* ── Date ── */}
+                    <View style={s.fieldGroup}>
+                        <Text style={s.label}>Date *</Text>
+                        {isViewMode ? (
+                            <View style={[s.inputRow]}>
+                                <View style={s.inputIcon}>
+                                    <Ionicons name="calendar-outline" size={scaleSize(17)} color={colors.primary} />
+                                </View>
+                                <Text style={[s.input, { color: colors.textMuted, paddingVertical: scaleSize(14) }]}>
+                                    {form.date}
+                                </Text>
+                            </View>
+                        ) : (
+                            <></>
+                            // <DatePickerField
+                            //     date={form.date}
+                            //     onDateChange={v => setField('date', v)}
+                            //     disabled={isViewMode}
+                            //     error={errors.date}
+                            // />
+                        )}
+                        {errors.date ? (
+                            <View style={s.errRow}>
+                                <Ionicons name="alert-circle-outline" size={scaleSize(13)} color={colors.danger} />
+                                <Text style={s.errTxt}>{errors.date}</Text>
+                            </View>
+                        ) : null}
+                    </View>
+
+                    {/* ── Mode de paiement ── */}
+                    <View style={s.fieldGroup}>
+                        <Text style={s.label}>Mode de paiement *</Text>
+                        <View style={s.paymentRow}>
+                            {PAYMENT_OPTIONS.map(opt => {
+                                const active = form.payment_mode === opt.value;
+                                return (
+                                    <TouchableOpacity
+                                        key={opt.value}
+                                        style={[
+                                            s.paymentChip,
+                                            active && { backgroundColor: colors.primary, borderColor: colors.primary },
+                                            !active && { backgroundColor: colors.inputBg, borderColor: colors.border },
+                                            isViewMode && !active && { opacity: 0.4 },
+                                        ]}
+                                        onPress={() => !isViewMode && setField('payment_mode', opt.value)}
+                                        disabled={isViewMode}
+                                    >
+                                        <Ionicons
+                                            name={opt.icon}
+                                            size={scaleSize(14)}
+                                            color={active ? '#fff' : colors.textMuted}
+                                        />
+                                        <Text style={[s.paymentChipTxt, { color: active ? '#fff' : colors.textMuted }]}>
+                                            {opt.label}
+                                        </Text>
+                                    </TouchableOpacity>
+                                );
+                            })}
+                        </View>
+                        {errors.payment_mode ? (
+                            <View style={s.errRow}>
+                                <Ionicons name="alert-circle-outline" size={scaleSize(13)} color={colors.danger} />
+                                <Text style={s.errTxt}>{errors.payment_mode}</Text>
+                            </View>
+                        ) : null}
+                    </View>
+
+                    {/* ── Commentaire ── */}
+                    <View style={s.fieldGroup}>
+                        <Text style={s.label}>Commentaire / Description *</Text>
+                        <View style={[s.inputRow, s.inputMultiRow, errors.commentaire && s.inputErr]}>
+                            <View style={[s.inputIcon, { alignSelf: 'flex-start', paddingTop: scaleSize(14) }]}>
+                                <Ionicons name="chatbox-outline" size={scaleSize(17)}
+                                    color={errors.commentaire ? colors.danger : colors.primary} />
+                            </View>
+                            <TextInput
+                                style={[s.input, s.inputMulti, { color: isViewMode ? colors.textMuted : colors.text }]}
+                                placeholder="Ex: Achat de fournitures bureau"
+                                placeholderTextColor={colors.textMuted}
+                                value={form.commentaire}
+                                onChangeText={v => setField('commentaire', v)}
+                                multiline
+                                numberOfLines={4}
+                                editable={!isViewMode}
+                            />
+                        </View>
+                        {errors.commentaire ? (
+                            <View style={s.errRow}>
+                                <Ionicons name="alert-circle-outline" size={scaleSize(13)} color={colors.danger} />
+                                <Text style={s.errTxt}>{errors.commentaire}</Text>
+                            </View>
+                        ) : null}
+                    </View>
+
+                </View>
+
+                {/* ── Submit ── */}
+                {!isViewMode && (
+                    <TouchableOpacity
+                        style={[s.btn, { backgroundColor: colors.primary }, submitting && { opacity: 0.7 }]}
+                        onPress={handleSubmit}
+                        disabled={submitting}
+                        activeOpacity={0.85}
+                    >
+                        {submitting ? <ActivityIndicator color="#fff" /> : (
+                            <View style={s.btnRow}>
+                                <Ionicons name={isEdit ? 'checkmark' : 'add'} size={scaleSize(18)} color="#fff" />
+                                <Text style={s.btnTxt}>{isEdit ? 'Enregistrer les modifications' : 'Créer la charge'}</Text>
+                            </View>
+                        )}
+                    </TouchableOpacity>
+                )}
+            </ScrollView>
+        </SafeAreaView>
+    );
+};
+
+const makeStyles = (colors, scaleSize, scaleFont, isTablet) => {
+    const PAD = scaleSize(isTablet ? 32 : 16);
+    return StyleSheet.create({
+        container:    { flex: 1, backgroundColor: colors.background },
+        scroll:       { flex: 1 },
+        scrollContent:{ padding: PAD, paddingBottom: scaleSize(40) },
+        loader:       { flex: 1, justifyContent: 'center', alignItems: 'center' },
+
+        card: {
+            backgroundColor: colors.card,
+            borderRadius: scaleSize(16),
+            borderWidth: 1, borderColor: colors.border,
+            padding: scaleSize(18),
+            marginBottom: scaleSize(16),
+            elevation: 1,
+        },
+
+        fieldGroup:    { marginBottom: scaleSize(14) },
+        label:         { fontSize: scaleFont(13), fontWeight: '600', color: colors.textSecondary, marginBottom: scaleSize(7) },
+
+        inputRow: {
+            flexDirection: 'row', alignItems: 'center',
+            backgroundColor: colors.inputBg,
+            borderRadius: scaleSize(12), borderWidth: 1, borderColor: colors.border,
+            overflow: 'hidden',
+        },
+        inputMultiRow: { alignItems: 'flex-start' },
+        inputErr:      { borderColor: colors.danger },
+        inputIcon: {
+            width: scaleSize(46), height: scaleSize(50),
+            justifyContent: 'center', alignItems: 'center',
+            borderRightWidth: 1, borderRightColor: colors.border,
+            backgroundColor: colors.primarySoft,
+        },
+        input:      { flex: 1, fontSize: scaleFont(14), paddingHorizontal: scaleSize(13), paddingVertical: scaleSize(14) },
+        inputMulti: { height: scaleSize(100), textAlignVertical: 'top' },
+        errRow:     { flexDirection: 'row', alignItems: 'center', gap: scaleSize(4), marginTop: scaleSize(4) },
+        errTxt:     { fontSize: scaleFont(12), color: colors.danger, flex: 1 },
+
+        /* Payment chips */
+        paymentRow: { flexDirection: 'row', flexWrap: 'wrap', gap: scaleSize(8) },
+        paymentChip: {
+            flexDirection: 'row', alignItems: 'center', gap: scaleSize(5),
+            borderRadius: scaleSize(10), borderWidth: 1,
+            paddingHorizontal: scaleSize(12), paddingVertical: scaleSize(8),
+        },
+        paymentChipTxt: { fontSize: scaleFont(12), fontWeight: '600' },
+
+        /* Button */
+        btn: {
+            borderRadius: scaleSize(14),
+            paddingVertical: scaleSize(16),
+            alignItems: 'center', justifyContent: 'center',
+        },
+        btnRow: { flexDirection: 'row', alignItems: 'center', gap: scaleSize(8) },
+        btnTxt: { color: '#fff', fontSize: scaleFont(15), fontWeight: '700' },
+    });
+};
+
+export default ChargeFormScreen;
