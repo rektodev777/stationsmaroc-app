@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
     View, Text, TextInput, TouchableOpacity, StyleSheet,
     SafeAreaView, ScrollView, ActivityIndicator, Alert,
@@ -7,10 +7,9 @@ import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import Header from '../../components/Header';
 import { createUser, updateUser } from '../../services/userService';
+import { apiClient } from '../../services/authService';
 import { ROLES } from '../../constants';
 import { useAppTheme } from '../../theme/theme';
-
-const ALL_ROLES = Object.values(ROLES);
 
 const UserFormScreen = () => {
     const navigation = useNavigation();
@@ -21,22 +20,36 @@ const UserFormScreen = () => {
     const isEdit = !!existing;
     const existingRoles = existing?.roles ? (Array.isArray(existing.roles) ? existing.roles : [existing.roles]) : [];
 
+    const [availableRoles, setAvailableRoles] = useState(Object.values(ROLES));
     const [form, setForm] = useState({
         name: existing?.name || '',
         email: existing?.email || '',
         password: '',
-        roles: existingRoles,
+        role: existingRoles,
     });
     const [loading, setLoading] = useState(false);
     const [errors, setErrors] = useState({});
     const [showPass, setShowPass] = useState(false);
+
+    useEffect(() => {
+        (async () => {
+            try {
+                const res = await apiClient.get('/roles');
+                if (res.data?.success && Array.isArray(res.data.data)) {
+                    setAvailableRoles(res.data.data.map(r => r.name));
+                }
+            } catch {
+                // fallback silencieux au hardcodé ROLES
+            }
+        })();
+    }, []);
 
     const validate = () => {
         const e = {};
         if (!form.name.trim()) e.name = 'Le nom est requis';
         if (!form.email || !/^\S+@\S+\.\S+$/.test(form.email)) e.email = 'Email invalide';
         if (!isEdit && !form.password) e.password = 'Mot de passe requis';
-        if (form.roles.length === 0) e.roles = 'Sélectionner au moins un rôle';
+        if (form.role.length === 0) e.role = 'Sélectionner au moins un rôle';
         setErrors(e);
         return Object.keys(e).length === 0;
     };
@@ -44,9 +57,9 @@ const UserFormScreen = () => {
     const toggleRole = (role) => {
         setForm(p => ({
             ...p,
-            roles: p.roles.includes(role) ? p.roles.filter(r => r !== role) : [...p.roles, role]
+            role: p.role.includes(role) ? p.role.filter(r => r !== role) : [...p.role, role]
         }));
-        if (errors.roles) setErrors(p => ({ ...p, roles: null }));
+        if (errors.role) setErrors(p => ({ ...p, role: null }));
     };
 
     const handleSubmit = async () => {
@@ -59,7 +72,7 @@ const UserFormScreen = () => {
             else await createUser(payload, navigation);
             navigation.goBack();
         } catch (e) {
-            Alert.alert('Erreur', e.message);
+            Alert.alert('Erreur', e.message || 'Erreur inconnue');
         } finally {
             setLoading(false);
         }
@@ -114,8 +127,8 @@ const UserFormScreen = () => {
                 <View style={styles.fieldGroup}>
                     <Text style={styles.label}>Rôle(s) *</Text>
                     <View style={styles.rolesGrid}>
-                        {ALL_ROLES.map(role => {
-                            const selected = form.roles.includes(role);
+                        {availableRoles.map(role => {
+                            const selected = form.role.includes(role);
                             return (
                                 <TouchableOpacity key={role}
                                     style={[styles.roleChip, selected && { backgroundColor: colors.primary, borderColor: colors.primary }]}
@@ -126,7 +139,7 @@ const UserFormScreen = () => {
                             );
                         })}
                     </View>
-                    {errors.roles ? <Text style={styles.errorText}>{errors.roles}</Text> : null}
+                    {errors.role ? <Text style={styles.errorText}>{errors.role}</Text> : null}
                 </View>
 
                 <TouchableOpacity

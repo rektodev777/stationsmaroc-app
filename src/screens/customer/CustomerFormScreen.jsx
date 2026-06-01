@@ -1,15 +1,13 @@
 import React, { useState } from 'react';
 import {
     View, Text, TextInput, TouchableOpacity, StyleSheet,
-    SafeAreaView, ScrollView, ActivityIndicator, Alert, Dimensions,
+    SafeAreaView, ScrollView, ActivityIndicator, Alert,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import Header from '../../components/Header';
 import { createCustomer, updateCustomer } from '../../services/customerService';
 import { useAppTheme } from '../../theme/theme';
-
-const { width: SW } = Dimensions.get('window');
 
 const CustomerFormScreen = () => {
     const navigation = useNavigation();

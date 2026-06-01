@@ -3,22 +3,31 @@ import {
     View, Text, TextInput, TouchableOpacity, ActivityIndicator,
     StatusBar, Keyboard, StyleSheet, Animated,
     Image, KeyboardAvoidingView, Platform, ScrollView,
-    useWindowDimensions,
+    useWindowDimensions, Dimensions,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { loginUser } from '../../services/authService';
 import { useAppTheme } from '../../theme/theme';
+import { useAuth } from '../../context/AuthContext';
 import { img } from '../../constants';
 import GradientView from '../../components/GradientView';
 
 const LoginScreen = () => {
     const navigation = useNavigation();
     const { colors, scaleSize, scaleFont, isTablet } = useAppTheme();
-    const { width: screenWidth, height: screenHeight } = useWindowDimensions();
+    const { login } = useAuth();
+    const { width: screenWidth } = useWindowDimensions();
 
-    const isLandscape = screenWidth > screenHeight;
+    const [isLandscape, setIsLandscape] = useState(() =>
+        Dimensions.get('screen').width > Dimensions.get('screen').height
+    );
+    useEffect(() => {
+        const sub = Dimensions.addEventListener('change', ({ screen }) => {
+            if (screen) setIsLandscape(screen.width > screen.height);
+        });
+        return () => sub?.remove();
+    }, []);
     const splitLayout = isTablet && isLandscape;
 
     const [form, setForm] = useState({ email: '', password: '', secureText: true });
@@ -48,8 +57,7 @@ const LoginScreen = () => {
         if (!form.email || !form.password) { setError('Veuillez remplir tous les champs'); shake(); return; }
         setLoading(true); setError('');
         try {
-            const { user } = await loginUser(form.email, form.password);
-            navigation.replace('Home', { user });
+            await login(form.email, form.password);
         } catch (err) { setError(err.message); shake(); }
         finally { setLoading(false); }
     };
@@ -279,12 +287,14 @@ const makeStyles = (colors, scaleSize, scaleFont, isTablet, SW, splitLayout) => 
 
         logoRow: { flexDirection: 'row', alignItems: 'center', gap: scaleSize(30) },
         logoBox: {
-            width: scaleSize(52), height: scaleSize(52), borderRadius: scaleSize(16),
+            width: scaleSize(90),
+            height: scaleSize(90),
+            borderRadius: scaleSize(22),
             backgroundColor: 'rgba(255,255,255,0.15)',
             borderWidth: 1, borderColor: 'rgba(255,255,255,0.2)',
             justifyContent: 'center', alignItems: 'center',
         },
-        logo: { width: scaleSize(34), height: scaleSize(34) },
+        logo: { width: scaleSize(64), height: scaleSize(64) },
         logoBranding: { gap: scaleSize(3) },
         appName: { fontSize: scaleFont(18), fontWeight: '800', color: '#fff', letterSpacing: -0.3 },
         tagRow: { flexDirection: 'row', alignItems: 'center', gap: scaleSize(6) },

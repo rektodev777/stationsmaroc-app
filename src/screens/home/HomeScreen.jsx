@@ -1,20 +1,17 @@
-import React, { useCallback, useState, useEffect } from 'react';
+import React, { useCallback, useState, useMemo } from 'react';
 import {
     View, Text, ScrollView, StyleSheet,
-    TouchableOpacity, StatusBar, RefreshControl, Dimensions,
+    TouchableOpacity, StatusBar, RefreshControl, useWindowDimensions,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
-import { getCurrentUser } from '../../services/authService';
+import { useAuth } from '../../context/AuthContext';
 import { getBalance } from '../../services/balanceService';
 import { getDashboardData } from '../../services/dashboardService';
 import { useAppTheme } from '../../theme/theme';
 import SkeletonLoader from '../../components/SkeletonLoader';
 import Header from '../../components/Header';
-
-// Responsive screen width — re-read on every render so rotation is handled
-const getSW = () => Dimensions.get('window').width;
 
 const STATS_CONFIG = [
     { key: 'users', title: 'Utilisateurs', iconName: 'account-group', screen: 'User', accent: '#6C63FF' },
@@ -28,15 +25,10 @@ const STATS_CONFIG = [
 const HomeScreen = () => {
     const navigation = useNavigation();
     const { colors, scaleSize, scaleFont, isTablet } = useAppTheme();
+    const { user: currentUser, hasPermission } = useAuth();
 
-    // Track screen width for rotation support
-    const [screenWidth, setScreenWidth] = useState(getSW());
-    useEffect(() => {
-        const sub = Dimensions.addEventListener('change', ({ window }) => setScreenWidth(window.width));
-        return () => sub?.remove();
-    }, []);
+    const { width: screenWidth } = useWindowDimensions();
 
-    const [user, setUser] = useState(null);
     const [balance, setBalance] = useState(null);
     const [stats, setStats] = useState({ users: 0, bornes: 0, products: 0, categories: 0, customers: 0, suppliers: 0 });
     const [loading, setLoading] = useState(true);
@@ -44,12 +36,15 @@ const HomeScreen = () => {
     const [error, setError] = useState(null);
     const [activeCard, setActiveCard] = useState(0);
 
+    const visibleStats = useMemo(() =>
+        STATS_CONFIG.filter(st => hasPermission(st.key)),
+        [hasPermission]
+    );
+
     const fetchData = useCallback(async (showLoader = true) => {
         try {
             if (showLoader) setLoading(true);
             setError(null);
-            const userData = await getCurrentUser();
-            setUser(userData);
             const [balData, dashData] = await Promise.all([
                 getBalance(navigation).catch(() => null),
                 getDashboardData().catch(() => null),
@@ -71,8 +66,7 @@ const HomeScreen = () => {
         }
     }, [navigation]);
 
-    useEffect(() => { fetchData(); }, [fetchData]);
-    useFocusEffect(useCallback(() => { if (!loading) fetchData(false); }, [fetchData]));
+    useFocusEffect(useCallback(() => { fetchData(false); }, [fetchData]));
 
     const fmt = v => parseFloat(v || 0).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
     const total = (parseFloat(balance?.bank_balance) || 0) + (parseFloat(balance?.cash_balance) || 0);
@@ -128,14 +122,9 @@ const HomeScreen = () => {
                     {/* ── Greeting ── */}
                     <View style={s.greetRow}>
                         <View style={s.greetLeft}>
-                            <View style={[s.avatar, { backgroundColor: colors.primary }]}>
-                                <Text style={s.avatarTxt}>
-                                    {user?.name ? user.name.charAt(0).toUpperCase() : '?'}
-                                </Text>
-                            </View>
                             <View>
                                 <Text style={s.greeting}>Bonjour</Text>
-                                <Text style={s.username} numberOfLines={1}>{user?.name ?? '...'}</Text>
+                                <Text style={s.username} numberOfLines={1}>{currentUser?.name ?? '...'}</Text>
                             </View>
                         </View>
                         <View style={[s.dateBadge, { backgroundColor: colors.primarySoft }]}>
@@ -201,7 +190,7 @@ const HomeScreen = () => {
                     <View style={s.section}>
                         <Text style={s.sectionTitle}>APERÇU GÉNÉRAL</Text>
                         <View style={s.statsGrid}>
-                            {STATS_CONFIG.map(st => (
+                            {visibleStats.map(st => (
                                 <TouchableOpacity
                                     key={st.key}
                                     style={s.statCard}

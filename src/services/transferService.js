@@ -1,18 +1,8 @@
-import axios from 'axios';
-import { API_ENDPOINT } from '../constants';
-import AsyncStorage from '@react-native-async-storage/async-storage';
-
-const API_URL = `${API_ENDPOINT}/transfers`;
-
-const getAuthHeader = async () => {
-    const token = await AsyncStorage.getItem('userToken');
-    return token ? { Authorization: `Bearer ${token}` } : {};
-};
+import { apiClient } from './authService';
 
 export const getTransfers = async () => {
     try {
-        const headers = await getAuthHeader();
-        const response = await axios.get(API_URL, { headers });
+        const response = await apiClient.get('/transfers');
 
         return {
             success: true,
@@ -29,8 +19,7 @@ export const getTransfers = async () => {
 
 export const getTransferById = async (id) => {
     try {
-        const headers = await getAuthHeader();
-        const response = await axios.get(`${API_URL}/${id}`, { headers });
+        const response = await apiClient.get(`/transfers/${id}`);
 
         return {
             success: true,
@@ -47,11 +36,6 @@ export const getTransferById = async (id) => {
 
 export const createTransfer = async (transferData) => {
     try {
-        const headers = {
-            ...(await getAuthHeader()),
-            'Content-Type': 'multipart/form-data',
-        };
-
         const formData = new FormData();
 
         // Conversion du montant en nombre
@@ -78,7 +62,9 @@ export const createTransfer = async (transferData) => {
             });
         }
 
-        const response = await axios.post(API_URL, formData, { headers });
+        const response = await apiClient.post('/transfers', formData, {
+            headers: { 'Content-Type': 'multipart/form-data' },
+        });
 
         return {
             success: true,
@@ -97,11 +83,6 @@ export const createTransfer = async (transferData) => {
 
 export const updateTransfer = async (id, transferData) => {
     try {
-        const headers = {
-            ...(await getAuthHeader()),
-            'Content-Type': 'multipart/form-data',
-        };
-
         const formData = new FormData();
         formData.append('_method', 'PUT');
 
@@ -130,7 +111,9 @@ export const updateTransfer = async (id, transferData) => {
             });
         }
 
-        const response = await axios.post(`${API_URL}/${id}`, formData, { headers });
+        const response = await apiClient.post(`/transfers/${id}`, formData, {
+            headers: { 'Content-Type': 'multipart/form-data' },
+        });
 
         return {
             success: true,
@@ -149,8 +132,7 @@ export const updateTransfer = async (id, transferData) => {
 
 export const deleteTransfer = async (id) => {
     try {
-        const headers = await getAuthHeader();
-        const response = await axios.delete(`${API_URL}/${id}`, { headers });
+        const response = await apiClient.delete(`/transfers/${id}`);
 
         return {
             success: true,

@@ -1,21 +1,8 @@
-import axios from 'axios';
-import { API_ENDPOINT } from '../constants';
-import AsyncStorage from '@react-native-async-storage/async-storage';
-
-const API_URL = `${API_ENDPOINT}/subcategories`;
-
-const getAuthHeaders = async () => {
-    const token = await AsyncStorage.getItem('userToken');
-    return {
-        'Authorization': `Bearer ${token}`,
-        'Accept': 'application/json'
-    };
-};
+import { apiClient } from './authService';
 
 export const getSubCategories = async () => {
     try {
-        const headers = await getAuthHeaders();
-        const response = await axios.get(API_URL, { headers });
+        const response = await apiClient.get('/subcategories');
         return response.data.data;
     } catch (error) {
         console.error('Erreur lors du chargement des sous-catégories:', error);
@@ -28,8 +15,7 @@ export const getSubCategories = async () => {
 
 export const getSubCategoryById = async (id) => {
     try {
-        const headers = await getAuthHeaders();
-        const response = await axios.get(`${API_URL}/${id}`, { headers });
+        const response = await apiClient.get(`/subcategories/${id}`);
         return {
             success: true,
             data: response.data.data
@@ -45,12 +31,9 @@ export const getSubCategoryById = async (id) => {
 
 export const createSubCategory = async (formData) => {
     try {
-        const headers = {
-            ...(await getAuthHeaders()),
-            'Content-Type': 'multipart/form-data',
-        };
-
-        const response = await axios.post(API_URL, formData, { headers });
+        const response = await apiClient.post('/subcategories', formData, {
+            headers: { 'Content-Type': 'multipart/form-data' },
+        });
 
         if (!response.data?.success) {
             throw new Error(response.data?.message || 'Échec de la création');
@@ -69,15 +52,12 @@ export const createSubCategory = async (formData) => {
 
 export const updateSubCategory = async (id, formData) => {
     try {
-        const headers = {
-            ...(await getAuthHeaders()),
-            'Content-Type': 'multipart/form-data',
-        };
-
         // Pour Laravel qui attend PUT via POST avec _method
         formData.append('_method', 'PUT');
 
-        const response = await axios.post(`${API_URL}/${id}`, formData, { headers });
+        const response = await apiClient.post(`/subcategories/${id}`, formData, {
+            headers: { 'Content-Type': 'multipart/form-data' },
+        });
 
         return {
             success: true,
@@ -125,8 +105,7 @@ export const updateSubCategory = async (id, formData) => {
 
 export const deleteSubCategory = async (id) => {
     try {
-        const headers = await getAuthHeaders();
-        const response = await axios.delete(`${API_URL}/${id}`, { headers });
+        const response = await apiClient.delete(`/subcategories/${id}`);
 
         return {
             success: true,

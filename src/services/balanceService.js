@@ -1,16 +1,4 @@
-import axios from 'axios';
 import { apiClient } from './authService';
-import { API_ENDPOINT } from '../constants';
-import AsyncStorage from '@react-native-async-storage/async-storage';
-
-const API_URL = `${API_ENDPOINT}/balances`;
-
-const getAuthHeaders = async () => {
-    const token = await AsyncStorage.getItem('userToken');
-    return {
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
-    };
-};
 
 const handleApiError = (error, defaultMessage, navigation) => {
     console.error('API Error:', error);
@@ -27,8 +15,7 @@ const handleApiError = (error, defaultMessage, navigation) => {
 // Obtenir balance
 export const getBalance = async (navigation) => {
     try {
-        const { headers } = await getAuthHeaders();
-        const response = await axios.get(`${API_URL}`, { headers });
+        const response = await apiClient.get('/balances');
 
         if (!response.data?.success) {
             throw new Error(response.data?.message || 'Balance non trouvée');

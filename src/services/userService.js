@@ -48,13 +48,7 @@ export const getUser = async (id, navigation) => {
 // Fonction pour créer un utilisateur
 export const createUser = async (data, navigation) => {
     try {
-        const payload = {
-            ...data,
-            phone: data.phone.replace(/\s/g, ''),
-            role_ids: Array.isArray(data.role_ids) ? data.role_ids : [data.role_ids]
-        };
-
-        const response = await apiClient.post(API_URL, payload);
+        const response = await apiClient.post(API_URL, data);
 
         if (!response.data?.success) {
             throw new Error(response.data?.message || 'Échec de la création');
@@ -82,13 +76,7 @@ export const createUser = async (data, navigation) => {
 // Fonction pour mettre à jour un utilisateur
 export const updateUser = async (id, data, navigation) => {
     try {
-        const payload = {
-            ...data,
-            phone: data.phone.replace(/\s/g, ''),
-            role_ids: Array.isArray(data.role_ids) ? data.role_ids : [data.role_ids]
-        };
-
-        const response = await apiClient.put(`${API_URL}/${id}`, payload);
+        const response = await apiClient.put(`${API_URL}/${id}`, data);
 
         if (!response.data?.success) {
             throw new Error(response.data?.message || 'Échec de la création');

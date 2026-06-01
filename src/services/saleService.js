@@ -1,18 +1,4 @@
-import axios from 'axios';
-import { API_ENDPOINT } from '../constants';
-import AsyncStorage from '@react-native-async-storage/async-storage';
-
-const API_URL = `${API_ENDPOINT}/sales`;
-
-// Standardized helpers
-const getAuthHeaders = async (isMultipart = false) => {
-    const token = await AsyncStorage.getItem('userToken');
-    const headers = { Authorization: token ? `Bearer ${token}` : '' };
-    if (isMultipart) {
-        headers['Content-Type'] = 'multipart/form-data';
-    }
-    return { headers };
-};
+import { apiClient } from './authService';
 
 const handleApiError = (error, defaultMessage, navigation) => {
     console.error('API Error:', error.response?.data || error.message);
@@ -81,8 +67,7 @@ const createSaleFormData = (data) => {
 // API Functions
 export const getSales = async (navigation) => {
     try {
-        const { headers } = await getAuthHeaders();
-        const response = await axios.get(API_URL, { headers });
+        const response = await apiClient.get('/sales');
         if (!response.data?.success) throw new Error(response.data?.message);
         return response.data.data || [];
     } catch (error) {
@@ -92,8 +77,7 @@ export const getSales = async (navigation) => {
 
 export const getSaleById = async (id, navigation) => {
     try {
-        const { headers } = await getAuthHeaders();
-        const response = await axios.get(`${API_URL}/${id}`, { headers });
+        const response = await apiClient.get(`/sales/${id}`);
         if (!response.data?.success) throw new Error(response.data?.message);
         return response.data.data;
     } catch (error) {
@@ -104,8 +88,9 @@ export const getSaleById = async (id, navigation) => {
 export const createSale = async (saleData, navigation) => {
     try {
         const formData = createSaleFormData(saleData);
-        const { headers } = await getAuthHeaders(true);
-        const response = await axios.post(API_URL, formData, { headers });
+        const response = await apiClient.post('/sales', formData, {
+            headers: { 'Content-Type': 'multipart/form-data' },
+        });
         if (!response.data?.success) throw new Error(response.data?.message);
         return response.data;
     } catch (error) {
@@ -117,8 +102,9 @@ export const updateSale = async (id, saleData, navigation) => {
     try {
         const formData = createSaleFormData(saleData);
         formData.append('_method', 'PUT'); // Method spoofing for files
-        const { headers } = await getAuthHeaders(true);
-        const response = await axios.post(`${API_URL}/${id}`, formData, { headers });
+        const response = await apiClient.post(`/sales/${id}`, formData, {
+            headers: { 'Content-Type': 'multipart/form-data' },
+        });
         if (!response.data?.success) throw new Error(response.data?.message);
         return response.data;
     } catch (error) {
@@ -128,8 +114,7 @@ export const updateSale = async (id, saleData, navigation) => {
 
 export const deleteSale = async (id, navigation) => {
     try {
-        const { headers } = await getAuthHeaders();
-        const response = await axios.delete(`${API_URL}/${id}`, { headers });
+        const response = await apiClient.delete(`/sales/${id}`);
         if (!response.data?.success) throw new Error(response.data?.message);
         return response.data;
     } catch (error) {

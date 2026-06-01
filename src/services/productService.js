@@ -1,19 +1,4 @@
-import axios from 'axios';
-import { API_ENDPOINT } from '../constants';
-import AsyncStorage from '@react-native-async-storage/async-storage';
-
-const API_URL = `${API_ENDPOINT}/products`;
-
-const getAuthHeaders = async (isMultipart = false) => {
-    const token = await AsyncStorage.getItem('userToken');
-    const headers = {
-        Authorization: token ? `Bearer ${token}` : '',
-    };
-    if (isMultipart) {
-        headers['Content-Type'] = 'multipart/form-data';
-    }
-    return { headers };
-};
+import { apiClient } from './authService';
 
 const handleApiError = (error, defaultMessage, navigation) => {
     console.error('API Error:', error.response?.data || error.message);
@@ -52,9 +37,8 @@ const createProductFormData = (data) => {
 
 export const getProducts = async (navigation, activeOnly = false) => {
     try {
-        const url = activeOnly ? `${API_URL}/active` : API_URL;
-        const { headers } = await getAuthHeaders();
-        const response = await axios.get(url, { headers });
+        const url = activeOnly ? '/products/active' : '/products';
+        const response = await apiClient.get(url);
         if (!response.data?.success) {
             throw new Error(response.data?.message || 'Invalid server response');
         }
@@ -66,8 +50,7 @@ export const getProducts = async (navigation, activeOnly = false) => {
 
 export const getProductById = async (id, navigation) => {
     try {
-        const { headers } = await getAuthHeaders();
-        const response = await axios.get(`${API_URL}/${id}`, { headers });
+        const response = await apiClient.get(`/products/${id}`);
         if (!response.data?.success) {
             throw new Error(response.data?.message || 'Produit non trouvé');
         }
@@ -80,8 +63,9 @@ export const getProductById = async (id, navigation) => {
 export const createProduct = async (productData, navigation) => {
     try {
         const formData = createProductFormData(productData);
-        const { headers } = await getAuthHeaders(true);
-        const response = await axios.post(API_URL, formData, { headers });
+        const response = await apiClient.post('/products', formData, {
+            headers: { 'Content-Type': 'multipart/form-data' },
+        });
         if (!response.data?.success) {
             throw new Error(response.data?.message || 'Échec de la création');
         }
@@ -96,8 +80,9 @@ export const updateProduct = async (id, productData, navigation) => {
         const formData = createProductFormData(productData);
         formData.append('_method', 'PUT');
 
-        const { headers } = await getAuthHeaders(true);
-        const response = await axios.post(`${API_URL}/${id}`, formData, { headers });
+        const response = await apiClient.post(`/products/${id}`, formData, {
+            headers: { 'Content-Type': 'multipart/form-data' },
+        });
         if (!response.data?.success) {
             throw new Error(response.data?.message || 'Échec de la mise à jour');
         }
@@ -109,8 +94,7 @@ export const updateProduct = async (id, productData, navigation) => {
 
 export const deleteProduct = async (id, navigation) => {
     try {
-        const { headers } = await getAuthHeaders();
-        const response = await axios.delete(`${API_URL}/${id}`, { headers });
+        const response = await apiClient.delete(`/products/${id}`);
         if (!response.data?.success) {
             throw new Error(response.data?.message || 'Échec de la suppression');
         }

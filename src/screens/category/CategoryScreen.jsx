@@ -2,45 +2,38 @@ import React, { useState, useCallback, useRef } from 'react';
 import {
     View, Text, FlatList, StyleSheet, SafeAreaView,
     ActivityIndicator, TextInput, RefreshControl,
-    TouchableOpacity, Alert, Animated, Dimensions,
+    TouchableOpacity, Alert, Animated,
 } from 'react-native';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import Header from '../../components/Header';
 import { getCategories, deleteCategory } from '../../services/categorieService';
-import { getCurrentUser } from '../../services/authService';
-import { ROLES } from '../../constants';
+import { useAuth } from '../../context/AuthContext';
 import { useAppTheme } from '../../theme/theme';
-
-const { width: SW } = Dimensions.get('window');
 
 const CategoryScreen = () => {
     const navigation = useNavigation();
     const { colors, scaleSize, scaleFont, isTablet } = useAppTheme();
+    const { user: currentUser, hasPermission } = useAuth();
 
     const [categories,   setCategories]   = useState([]);
     const [filtered,     setFiltered]     = useState([]);
     const [loading,      setLoading]      = useState(true);
     const [refreshing,   setRefreshing]   = useState(false);
     const [searchText,   setSearchText]   = useState('');
-    const [currentUser,  setCurrentUser]  = useState(null);
     const scrollY = useRef(new Animated.Value(0)).current;
 
-    const canManage = currentUser?.roles?.some(r =>
-        [ROLES.SYSADMIN, ROLES.SUPERADMIN].includes(r)
-    );
+    const canManage = hasPermission('categories');
 
     const fetchData = useCallback(async () => {
         try {
             setLoading(true);
-            const [catData, userData] = await Promise.all([
+            const [catData] = await Promise.all([
                 getCategories(navigation),
-                getCurrentUser(navigation),
             ]);
             const sorted = (catData || []).sort((a, b) => a.name.localeCompare(b.name));
             setCategories(sorted);
             setFiltered(sorted);
-            setCurrentUser(userData);
         } catch (e) { Alert.alert('Erreur', e.message); }
         finally { setLoading(false); setRefreshing(false); }
     }, [navigation]);
@@ -55,9 +48,7 @@ const CategoryScreen = () => {
     };
 
     const navigateToForm = (mode, category = null) => {
-        navigation.navigate('CategoryForm', {
-            mode, categoryId: category?.id, onGoBack: fetchData,
-        });
+        navigation.navigate('CategoryForm', { mode, categoryId: category?.id });
     };
 
     const navigateToSubCategories = (category) => {

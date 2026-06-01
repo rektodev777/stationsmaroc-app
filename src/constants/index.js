@@ -1,11 +1,14 @@
 export const API_ENDPOINT = 'https://stationsmaroc.com/api/v2';
 
+export const BASE_URL = API_ENDPOINT.replace('/api/v2', '');
+
 export const ROLES = {
     SYSADMIN: 'sysadmin',
     SUPERADMIN: 'superadmin',
     ADMIN: 'admin',
     GERANT: 'gerant',
     AGENT_SUPPORT: 'agent_support',
+    POMPISTE: 'pompiste',
 };
 
 export const TRANSACTION_NATURES = [

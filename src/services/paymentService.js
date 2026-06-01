@@ -1,15 +1,4 @@
-import axios from 'axios';
-import { API_ENDPOINT } from '../constants';
-import AsyncStorage from '@react-native-async-storage/async-storage';
-
-const API_URL = `${API_ENDPOINT}/paiements`;
-
-const getAuthHeaders = async () => {
-    const token = await AsyncStorage.getItem('userToken');
-    return {
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
-    };
-};
+import { apiClient } from './authService';
 
 const handleApiError = (error, defaultMessage, navigation) => {
     console.error('API Error:', error.response?.data || error.message);
@@ -24,8 +13,7 @@ const handleApiError = (error, defaultMessage, navigation) => {
 
 export const getPayments = async (navigation) => {
     try {
-        const { headers } = await getAuthHeaders();
-        const response = await axios.get(API_URL, { headers });
+        const response = await apiClient.get('/paiements');
         if (!response.data?.success) {
             throw new Error(response.data?.message || 'Réponse serveur invalide');
         }
@@ -37,9 +25,8 @@ export const getPayments = async (navigation) => {
 
 export const getPendingDebts = async (entityType, navigation) => {
     try {
-        const { headers } = await getAuthHeaders();
         // The endpoint should be generalized if it's for both suppliers and customers
-        const response = await axios.get(`${API_ENDPOINT}/${entityType}/pending-debts`, { headers });
+        const response = await apiClient.get(`/${entityType}/pending-debts`);
         if (!response.data?.success) {
             throw new Error(response.data?.message || 'Réponse serveur invalide');
         }
@@ -51,8 +38,7 @@ export const getPendingDebts = async (entityType, navigation) => {
 
 export const getPaymentById = async (id, navigation) => {
     try {
-        const { headers } = await getAuthHeaders();
-        const response = await axios.get(`${API_URL}/${id}`, { headers });
+        const response = await apiClient.get(`/paiements/${id}`);
         if (!response.data?.success) {
             throw new Error(response.data?.message || 'Paiement non trouvé');
         }
@@ -64,8 +50,7 @@ export const getPaymentById = async (id, navigation) => {
 
 export const createPayment = async (paymentData, navigation) => {
     try {
-        const { headers } = await getAuthHeaders();
-        const response = await axios.post(API_URL, paymentData, { headers });
+        const response = await apiClient.post('/paiements', paymentData);
         if (!response.data?.success) {
             throw new Error(response.data?.message || 'Échec de la création du paiement');
         }
@@ -77,9 +62,8 @@ export const createPayment = async (paymentData, navigation) => {
 
 export const updatePayment = async (id, paymentData, navigation) => {
     try {
-        const { headers } = await getAuthHeaders();
         // Use POST with _method for updates if backend requires it, otherwise PUT
-        const response = await axios.post(`${API_URL}/${id}`, { ...paymentData, _method: 'PUT' }, { headers });
+        const response = await apiClient.post(`/paiements/${id}`, { ...paymentData, _method: 'PUT' });
         if (!response.data?.success) {
             throw new Error(response.data?.message || 'Échec de la mise à jour du paiement');
         }
@@ -91,8 +75,7 @@ export const updatePayment = async (id, paymentData, navigation) => {
 
 export const deletePayment = async (id, navigation) => {
     try {
-        const { headers } = await getAuthHeaders();
-        const response = await axios.delete(`${API_URL}/${id}`, { headers });
+        const response = await apiClient.delete(`/paiements/${id}`);
         if (!response.data?.success) {
             throw new Error(response.data?.message || 'Échec de la suppression du paiement');
         }
