@@ -150,12 +150,18 @@ const HomeScreen = () => {
                                 decelerationRate="fast"
                                 snapToInterval={s.__balW + scaleSize(12)}
                                 snapToAlignment="start"
+                                scrollEventThrottle={16}
+                                onScroll={(e) => {
+                                    const x = e.nativeEvent.contentOffset.x;
+                                    const index = Math.round(x / (s.__balW + scaleSize(12)));
+                                    setActiveCard(index);
+                                }}
                             >
                                 {CARDS.map((card, idx) => (
                                     <TouchableOpacity
                                         key={card.label}
                                         style={[s.bankCard, activeCard === idx && s.bankCardActive]}
-                                        onPress={() => { setActiveCard(idx); navigation.navigate('Balance'); }}
+                                        onPress={() => navigation.navigate('Balance')}
                                         activeOpacity={0.92}
                                     >
                                         <View style={s.cardDec1} />
