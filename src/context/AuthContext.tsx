@@ -1,4 +1,6 @@
-import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
+import React, { createContext, useContext, useEffect, useState, useCallback, useRef } from 'react';
+import { AppState } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getCurrentUser, isLoggedIn, loginUser, logoutUser as doLogout } from '../services/authService';
 
 export type User = {
@@ -32,6 +34,38 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     return Array.isArray(u.roles) ? u.roles : [u.roles];
   }, []);
 
+  const SESSION_DURATION = 60 * 60 * 1000;
+  const expiryTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const clearExpiryTimer = () => {
+    if (expiryTimer.current) {
+      clearTimeout(expiryTimer.current);
+      expiryTimer.current = null;
+    }
+  };
+
+  const logout = useCallback(async () => {
+    clearExpiryTimer();
+    await doLogout();
+    setUser(null);
+    setIsAuthenticated(false);
+  }, []);
+
+  const scheduleExpiryFromStorage = useCallback(async () => {
+    clearExpiryTimer();
+    const raw = await AsyncStorage.getItem('loginTimestamp');
+    if (!raw) return;
+    const loginTimestamp = parseInt(raw, 10);
+    const remaining = SESSION_DURATION - (Date.now() - loginTimestamp);
+    if (remaining <= 0) {
+      logout();
+    } else {
+      expiryTimer.current = setTimeout(() => {
+        logout();
+      }, remaining);
+    }
+  }, [logout]);
+
   useEffect(() => {
     const init = async () => {
       try {
@@ -40,6 +74,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
           const u = await getCurrentUser();
           setUser(u);
           setIsAuthenticated(true);
+          scheduleExpiryFromStorage();
         }
       } catch (e) {
         console.error('Auth init error:', e);
@@ -48,20 +83,26 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       }
     };
     init();
-  }, []);
+
+    const subscription = AppState.addEventListener('change', (nextAppState) => {
+      if (nextAppState === 'active') {
+        scheduleExpiryFromStorage();
+      }
+    });
+
+    return () => {
+      clearExpiryTimer();
+      subscription.remove();
+    };
+  }, [scheduleExpiryFromStorage]);
 
   const login = useCallback(async (email: string, password: string) => {
     const result = await loginUser(email, password);
     setUser(result.user);
     setIsAuthenticated(true);
+    scheduleExpiryFromStorage();
     return result;
-  }, []);
-
-  const logout = useCallback(async () => {
-    await doLogout();
-    setUser(null);
-    setIsAuthenticated(false);
-  }, []);
+  }, [scheduleExpiryFromStorage]);
 
   const refreshUser = useCallback(async () => {
     const u = await getCurrentUser();
