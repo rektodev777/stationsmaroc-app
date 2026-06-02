@@ -1,15 +1,4 @@
-import axios from 'axios';
-import { API_ENDPOINT } from '../constants';
-import AsyncStorage from '@react-native-async-storage/async-storage';
-
-const API_URL = `${API_ENDPOINT}/purchases`;
-
-const getAuthHeaders = async () => {
-    const token = await AsyncStorage.getItem('userToken');
-    return {
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
-    };
-};
+import { apiClient } from './authService';
 
 const handleApiError = (error, defaultMessage, navigation) => {
     console.error('API Error:', error.response?.data || error.message);
@@ -24,8 +13,7 @@ const handleApiError = (error, defaultMessage, navigation) => {
 
 export const getPurchases = async (navigation) => {
     try {
-        const { headers } = await getAuthHeaders();
-        const response = await axios.get(API_URL, { headers });
+        const response = await apiClient.get('/purchases');
         if (!response.data?.success) {
             throw new Error(response.data?.message || 'Invalid server response');
         }
@@ -37,8 +25,7 @@ export const getPurchases = async (navigation) => {
 
 export const getPurchaseById = async (id, navigation) => {
     try {
-        const { headers } = await getAuthHeaders();
-        const response = await axios.get(`${API_URL}/${id}`, { headers });
+        const response = await apiClient.get(`/purchases/${id}`);
         if (!response.data?.success) {
             throw new Error(response.data?.message || 'Achat non trouvé');
         }
@@ -50,8 +37,7 @@ export const getPurchaseById = async (id, navigation) => {
 
 export const createPurchase = async (purchaseData, navigation) => {
     try {
-        const { headers } = await getAuthHeaders();
-        const response = await axios.post(API_URL, purchaseData, { headers });
+        const response = await apiClient.post('/purchases', purchaseData);
         if (!response.data?.success) {
             throw new Error(response.data?.message || 'Échec de la création');
         }
@@ -63,8 +49,7 @@ export const createPurchase = async (purchaseData, navigation) => {
 
 export const updatePurchase = async (id, purchaseData, navigation) => {
     try {
-        const { headers } = await getAuthHeaders();
-        const response = await axios.put(`${API_URL}/${id}`, purchaseData, { headers });
+        const response = await apiClient.put(`/purchases/${id}`, purchaseData);
         if (!response.data?.success) {
             throw new Error(response.data?.message || 'Échec de la mise à jour');
         }
@@ -76,8 +61,7 @@ export const updatePurchase = async (id, purchaseData, navigation) => {
 
 export const deletePurchase = async (id, navigation) => {
     try {
-        const { headers } = await getAuthHeaders();
-        const response = await axios.delete(`${API_URL}/${id}`, { headers });
+        const response = await apiClient.delete(`/purchases/${id}`);
         if (!response.data?.success) {
             throw new Error(response.data?.message || 'Échec de la suppression');
         }

@@ -1,8 +1,8 @@
 {
   "expo": {
     "name": "Station Maroc",
-    "slug": "Station Maroc",
-    "version": "1.0.0",
+    "slug": "stationmaroc",
+    "version": "1.0.1",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",

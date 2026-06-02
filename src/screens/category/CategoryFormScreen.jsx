@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import {
     View, Text, TextInput, TouchableOpacity, StyleSheet,
     SafeAreaView, ScrollView, ActivityIndicator, Alert,
-    Switch, Image, Modal, Dimensions,
+    Switch, Image, Modal,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute } from '@react-navigation/native';
@@ -11,8 +11,6 @@ import Header from '../../components/Header';
 import { createCategory, updateCategory, getCategoryById } from '../../services/categorieService';
 import { useAppTheme } from '../../theme/theme';
 import { BASE_URL } from '../../constants';
-
-const { width: SW } = Dimensions.get('window');
 
 const CategoryFormScreen = () => {
     const navigation = useNavigation();
@@ -106,7 +104,6 @@ const CategoryFormScreen = () => {
         try {
             if (isEdit) await updateCategory(categoryId, form, navigation);
             else        await createCategory(form, navigation);
-            route.params?.onGoBack?.();
             navigation.goBack();
         } catch (e) { Alert.alert('Erreur', e.message); }
         finally     { setSubmitting(false); }

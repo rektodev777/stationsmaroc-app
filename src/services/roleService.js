@@ -1,13 +1,4 @@
-import axios from 'axios';
-import { API_ENDPOINT } from '../constants';
-import AsyncStorage from '@react-native-async-storage/async-storage';
-
-const API_URL = `${API_ENDPOINT}/roles`;
-
-const getAuthHeaders = async () => {
-    const token = await AsyncStorage.getItem('userToken');
-    return token ? { Authorization: `Bearer ${token}` } : {};
-};
+import { apiClient } from './authService';
 
 const handleApiError = (error, defaultMessage) => {
     console.error('API Error:', error);
@@ -17,8 +8,7 @@ const handleApiError = (error, defaultMessage) => {
 
 export const getRoles = async () => {
     try {
-        const headers = await getAuthHeaders();
-        const response = await axios.get(API_URL, { headers });
+        const response = await apiClient.get('/roles');
 
         if (!response.data?.success) {
             throw new Error(response.data?.message || 'Réponse serveur invalide');
@@ -32,8 +22,7 @@ export const getRoles = async () => {
 
 export const getRole = async (id) => {
     try {
-        const headers = await getAuthHeaders();
-        const response = await axios.get(`${API_URL}/${id}`, { headers });
+        const response = await apiClient.get(`/roles/${id}`);
 
         if (!response.data?.success) {
             throw new Error(response.data?.message || 'Borne non trouvée');

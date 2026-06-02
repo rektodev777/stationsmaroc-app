@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import {
     View, Text, TextInput, TouchableOpacity, StyleSheet,
     SafeAreaView, ScrollView, ActivityIndicator, Alert,
-    Platform, Dimensions,
+    Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute } from '@react-navigation/native';
@@ -11,8 +11,6 @@ import { createCharge, updateCharge, getChargeById } from '../../services/charge
 import { useAppTheme } from '../../theme/theme';
 import { format, parseISO } from 'date-fns';
 // import DatePickerField from '../../components/form/DatePickerField';
-
-const { width: SW } = Dimensions.get('window');
 
 const PAYMENT_OPTIONS = [
     { label: 'Espèce',            value: 'espece',   icon: 'cash-outline'             },
@@ -80,7 +78,6 @@ const ChargeFormScreen = () => {
         try {
             if (isEdit) await updateCharge(chargeId, form, navigation);
             else        await createCharge(form, navigation);
-            route.params?.onGoBack?.();
             navigation.goBack();
         } catch (e) { Alert.alert('Erreur', e.message); }
         finally     { setSubmitting(false); }

@@ -1,11 +1,4 @@
-import axios from 'axios';
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import { API_ENDPOINT } from '../constants';
-
-const getAuthHeaders = async() => {
-    const token = await AsyncStorage.getItem('userToken');
-    return { headers: token ? { Authorization: 'Bearer ' + token } : {} };
-};
+import { apiClient } from './authService';
 
 const handleApiError = (error, defaultMessage) => {
     let msg = defaultMessage;
@@ -19,8 +12,7 @@ const handleApiError = (error, defaultMessage) => {
 
 export const getDashboardData = async() => {
     try {
-        const { headers } = await getAuthHeaders();
-        const response = await axios.get(API_ENDPOINT + '/dashboard', { headers });
+        const response = await apiClient.get('/dashboard');
         if (!response.data || !response.data.success) {
             throw new Error((response.data && response.data.message) || 'Erreur dashboard');
         }

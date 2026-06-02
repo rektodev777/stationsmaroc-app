@@ -8,15 +8,19 @@ import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import Header from '../../components/Header';
 import { getUsers, deleteUser } from '../../services/userService';
-import { ROLES } from '../../constants';
 import { useAppTheme } from '../../theme/theme';
 
-const ROLE_CONFIG = {
-    [ROLES.SYSADMIN]: { label: 'SysAdmin', color: '#7C3AED' },
-    [ROLES.SUPERADMIN]: { label: 'Super Admin', color: '#DC2626' },
-    [ROLES.ADMIN]: { label: 'Admin', color: '#2563EB' },
-    [ROLES.GERANT]: { label: 'Gérant', color: '#059669' },
-    [ROLES.AGENT_SUPPORT]: { label: 'Support', color: '#D97706' },
+const ROLE_COLORS = [
+    '#7C3AED', '#DC2626', '#2563EB', '#059669',
+    '#D97706', '#0891B2', '#DB2777', '#65A30D',
+];
+
+const roleColor = (name) => {
+    let hash = 0;
+    for (let i = 0; i < (name || '').length; i++) {
+        hash = name.charCodeAt(i) + ((hash << 5) - hash);
+    }
+    return ROLE_COLORS[Math.abs(hash) % ROLE_COLORS.length];
 };
 
 const UserScreen = () => {
@@ -73,21 +77,21 @@ const UserScreen = () => {
 
     const renderItem = ({ item }) => {
         const roles = Array.isArray(item.roles) ? item.roles : [item.roles];
-        const primaryRole = roles[0];
-        const roleConfig = ROLE_CONFIG[primaryRole] || { label: primaryRole || 'Utilisateur', color: colors.textMuted };
+        const primaryRole = roles[0] || 'Utilisateur';
+        const color = roleColor(primaryRole);
 
         return (
             <View style={styles.item}>
-                <View style={[styles.avatar, { backgroundColor: roleConfig.color + '20' }]}>
-                    <Text style={[styles.avatarText, { color: roleConfig.color }]}>
+                <View style={[styles.avatar, { backgroundColor: color + '20' }]}>
+                    <Text style={[styles.avatarText, { color }]}>
                         {(item.name || 'U').charAt(0).toUpperCase()}
                     </Text>
                 </View>
                 <View style={styles.info}>
                     <Text style={styles.name} numberOfLines={1}>{item.name}</Text>
                     <Text style={styles.email} numberOfLines={1}>{item.email}</Text>
-                    <View style={[styles.roleBadge, { backgroundColor: roleConfig.color + '15' }]}>
-                        <Text style={[styles.roleText, { color: roleConfig.color }]}>{roleConfig.label}</Text>
+                    <View style={[styles.roleBadge, { backgroundColor: color + '15' }]}>
+                        <Text style={[styles.roleText, { color }]}>{primaryRole}</Text>
                     </View>
                 </View>
                 <View style={styles.actions}>

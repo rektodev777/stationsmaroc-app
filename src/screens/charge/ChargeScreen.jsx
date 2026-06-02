@@ -2,17 +2,14 @@ import React, { useState, useCallback, useMemo, useRef } from 'react';
 import {
     View, Text, SectionList, StyleSheet, SafeAreaView,
     ActivityIndicator, TextInput, RefreshControl,
-    TouchableOpacity, Alert, Animated, Dimensions,
+    TouchableOpacity, Alert, Animated,
 } from 'react-native';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import Header from '../../components/Header';
 import { getCharges, deleteCharge } from '../../services/chargeService';
-import { getCurrentUser } from '../../services/authService';
-import { ROLES } from '../../constants';
+import { useAuth } from '../../context/AuthContext';
 import { useAppTheme } from '../../theme/theme';
-
-const { width: SW } = Dimensions.get('window');
 
 const formatCurrency = (value) => {
     const amount = parseFloat(value);
@@ -37,28 +34,24 @@ const PAYMENT_LABELS = {
 const ChargeScreen = () => {
     const navigation = useNavigation();
     const { colors, scaleSize, scaleFont, isTablet } = useAppTheme();
+    const { user: currentUser, hasPermission } = useAuth();
 
     const [charges,     setCharges]     = useState([]);
     const [loading,     setLoading]     = useState(true);
     const [refreshing,  setRefreshing]  = useState(false);
     const [searchText,  setSearchText]  = useState('');
-    const [currentUser, setCurrentUser] = useState(null);
     const scrollY = useRef(new Animated.Value(0)).current;
 
-    const canManage = currentUser?.roles?.some(r =>
-        [ROLES.SYSADMIN, ROLES.SUPERADMIN].includes(r)
-    );
+    const canManage = hasPermission('charges');
 
     const fetchData = useCallback(async () => {
         try {
             setLoading(true);
-            const [chargesData, userData] = await Promise.all([
+            const [chargesData] = await Promise.all([
                 getCharges(navigation),
-                getCurrentUser(navigation),
             ]);
             const sorted = (chargesData || []).sort((a, b) => new Date(b.date) - new Date(a.date));
             setCharges(sorted);
-            setCurrentUser(userData);
         } catch (e) { Alert.alert('Erreur', e.message); }
         finally { setLoading(false); setRefreshing(false); }
     }, [navigation]);
@@ -88,7 +81,7 @@ const ChargeScreen = () => {
     }, [filtered]);
 
     const navigateToForm = (mode, charge = null) => {
-        navigation.navigate('ChargeForm', { mode, chargeId: charge?.id, onGoBack: fetchData });
+        navigation.navigate('ChargeForm', { mode, chargeId: charge?.id });
     };
 
     const handleDelete = (charge) => {

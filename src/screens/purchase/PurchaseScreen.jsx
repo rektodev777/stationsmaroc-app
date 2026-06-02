@@ -2,18 +2,15 @@ import React, { useState, useCallback, useMemo } from 'react';
 import {
     View, Text, FlatList, TouchableOpacity, SafeAreaView,
     ActivityIndicator, TextInput, RefreshControl, Alert,
-    StyleSheet, Dimensions,
+    StyleSheet,
 } from 'react-native';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { getPurchases, deletePurchase } from '../../services/purchaseService';
-import { getCurrentUser } from '../../services/authService';
-import { ROLES } from '../../constants';
+import { useAuth } from '../../context/AuthContext';
 import { useAppTheme } from '../../theme/theme';
 import Header from '../../components/Header';
 import ConfirmDeleteModal from '../../components/ConfirmDeleteModal';
-
-const { width: SW } = Dimensions.get('window');
 
 const STATUS_CONFIG = {
     paid:             { label: 'Payé',             color: '#059669', bg: '#D1FAE5' },
@@ -24,28 +21,24 @@ const STATUS_CONFIG = {
 const PurchaseScreen = () => {
     const navigation = useNavigation();
     const { colors, scaleSize, scaleFont, isTablet } = useAppTheme();
+    const { user: currentUser, hasPermission } = useAuth();
 
     const [purchases,    setPurchases]    = useState([]);
     const [loading,      setLoading]      = useState(true);
     const [refreshing,   setRefreshing]   = useState(false);
     const [searchText,   setSearchText]   = useState('');
-    const [currentUser,  setCurrentUser]  = useState(null);
     const [deleteItem,   setDeleteItem]   = useState(null);
 
-    const canManage = currentUser && currentUser.roles && currentUser.roles.some(r =>
-        [ROLES.SYSADMIN, ROLES.SUPERADMIN, ROLES.ADMIN].includes(r)
-    );
+    const canManage = hasPermission('purchases');
 
     const fetchData = useCallback(async (isRefresh = false) => {
         if (!isRefresh) setLoading(true);
         try {
-            const [data, userData] = await Promise.all([
+            const [data] = await Promise.all([
                 getPurchases(navigation),
-                getCurrentUser(),
             ]);
             const sorted = (data || []).sort((a, b) => new Date(b.date) - new Date(a.date));
             setPurchases(sorted);
-            setCurrentUser(userData);
         } catch (e) {
             Alert.alert('Erreur', e.message);
         } finally {
@@ -63,7 +56,7 @@ const PurchaseScreen = () => {
         ), [purchases, searchText]);
 
     const goToForm = (mode, purchase) => {
-        navigation.navigate('PurchaseForm', { mode, purchaseId: purchase ? purchase.id : null, onGoBack: fetchData });
+        navigation.navigate('PurchaseForm', { mode, purchaseId: purchase ? purchase.id : null });
     };
 
     const handleDelete = async () => {

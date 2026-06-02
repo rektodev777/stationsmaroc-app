@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
     View, Text, StyleSheet, SafeAreaView, ScrollView,
     TouchableOpacity, ActivityIndicator, TextInput,
-    KeyboardAvoidingView, Platform, Alert, Dimensions,
+    KeyboardAvoidingView, Platform, Alert,
 } from 'react-native';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useNavigation, useRoute } from '@react-navigation/native';
@@ -11,8 +11,6 @@ import { getProducts } from '../../services/productService';
 import { getSuppliers } from '../../services/supplierService';
 import { useAppTheme } from '../../theme/theme';
 import Header from '../../components/Header';
-
-const { width: SW } = Dimensions.get('window');
 
 const PAYMENT_STATUSES = [
     { label: 'Non payé',          value: 'unpaid',          color: '#DC2626' },
@@ -23,7 +21,7 @@ const PAYMENT_STATUSES = [
 const PurchaseFormScreen = () => {
     const navigation = useNavigation();
     const route      = useRoute();
-    const { purchaseId, mode = 'create', onGoBack } = route.params || {};
+    const { purchaseId, mode = 'create' } = route.params || {};
     const isView = mode === 'view';
     const isEdit = mode === 'edit';
     const { colors, scaleSize, scaleFont, isTablet } = useAppTheme();
@@ -135,7 +133,6 @@ const PurchaseFormScreen = () => {
             };
             if (isEdit) await updatePurchase(purchaseId, payload, navigation);
             else        await createPurchase(payload, navigation);
-            if (onGoBack) onGoBack();
             navigation.goBack();
         } catch (e) {
             Alert.alert('Erreur', e.message);

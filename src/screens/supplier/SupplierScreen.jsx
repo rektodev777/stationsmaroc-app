@@ -2,15 +2,13 @@ import React, { useState, useCallback, useRef } from 'react';
 import {
     View, Text, FlatList, StyleSheet, SafeAreaView,
     ActivityIndicator, TextInput, RefreshControl,
-    TouchableOpacity, Alert, Animated, Dimensions,
+    TouchableOpacity, Alert, Animated,
 } from 'react-native';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import Header from '../../components/Header';
 import { getSuppliers, deleteSupplier } from '../../services/supplierService';
 import { useAppTheme } from '../../theme/theme';
-
-const { width: SW } = Dimensions.get('window');
 
 const SupplierScreen = () => {
     const navigation = useNavigation();

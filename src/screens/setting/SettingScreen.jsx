@@ -1,7 +1,7 @@
-import React, { useEffect, useState, useRef } from 'react';
+import React from 'react';
 import {
     View, Text, StyleSheet, TouchableOpacity,
-    ScrollView, Switch, Platform, StatusBar,
+    ScrollView, Switch, Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
@@ -9,35 +9,18 @@ import {
     MaterialIcons, FontAwesome,
 } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
-import { logoutUser, getCurrentUser } from '../../services/authService';
-import { ROLES } from '../../constants';
+import { useAuth } from '../../context/AuthContext';
 import { useAppTheme } from '../../theme/theme';
 
 const SettingScreen = () => {
     const navigation = useNavigation();
     const { colors, isDarkMode, toggleTheme, scaleSize, scaleFont, isTablet } = useAppTheme();
-    const [user, setUser] = useState(null);
-    const isMounted = useRef(true);
-
-    useEffect(() => () => { isMounted.current = false; }, []);
-    useEffect(() => { getCurrentUser().then(u => { if (isMounted.current) setUser(u); }); }, []);
-
-    const hasRole = (...roles) => {
-        if (!user?.roles) return false;
-        const ur = Array.isArray(user.roles) ? user.roles : [user.roles];
-        return roles.some(r => ur.includes(r));
-    };
+    const { user, logout, hasPermission } = useAuth();
 
     const handleLogout = async () => {
-        try { await logoutUser(); if (isMounted.current) navigation.replace('Login'); }
+        try { await logout(); navigation.replace('Login'); }
         catch (e) { console.warn(e); }
     };
-
-    const canConfig = hasRole(ROLES.SYSADMIN, ROLES.SUPERADMIN, ROLES.ADMIN, ROLES.AGENT_SUPPORT);
-    const canAdmin = hasRole(ROLES.SYSADMIN, ROLES.SUPERADMIN, ROLES.ADMIN, ROLES.GERANT, ROLES.AGENT_SUPPORT);
-    const canStats = hasRole(ROLES.SUPERADMIN, ROLES.ADMIN);
-    const canPartners = hasRole(ROLES.SYSADMIN, ROLES.AGENT_SUPPORT);
-    const canUsers = hasRole(ROLES.SUPERADMIN, ROLES.SYSADMIN, ROLES.ADMIN, ROLES.GERANT);
 
     const s = makeStyles(colors, scaleSize, scaleFont, isTablet);
     const PAD = scaleSize(isTablet ? 24 : 14);
@@ -108,39 +91,77 @@ const SettingScreen = () => {
                 <MI icon="home-outline" label="Tableau de bord" onPress={nav('Home')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} />
 
                 {/* ── Achats ── */}
-                <SL title="GESTION DES ACHATS" s={s} pad={PAD} />
-                <MI icon="truck-delivery" label="Fournisseurs" onPress={nav('Supplier')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMC />
-                {/* <MI icon="cart-arrow-down" label="Achats" onPress={nav('Purchase')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMC /> */}
-                {/* <MI icon="cash-multiple" label="Paiements des crédits" onPress={nav('Payment')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMC /> */}
+                {hasPermission('suppliers') && (
+                    <>
+                        <SL title="GESTION DES ACHATS" s={s} pad={PAD} />
+                        <MI icon="truck-delivery" label="Fournisseurs" onPress={nav('Supplier')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMC />
+                        {hasPermission('purchases') && (
+                            <MI icon="cart-arrow-down" label="Achats" onPress={nav('Purchase')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMC />
+                        )}
+                        {hasPermission('payments') && (
+                            <MI icon="cash-multiple" label="Paiements des crédits" onPress={nav('Payment')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMC />
+                        )}
+                    </>
+                )}
 
                 {/* ── Ventes ── */}
-                <SL title="GESTION DES VENTES" s={s} pad={PAD} />
-                {/* <MI icon="cart-arrow-up" label="Ventes" onPress={nav('Sale')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMC /> */}
-                <MI icon="cash-minus" label="Charges" onPress={nav('Charge')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMC />
+                {hasPermission('sales') && (
+                    <>
+                        <SL title="GESTION DES VENTES" s={s} pad={PAD} />
+                        <MI icon="cart-arrow-up" label="Ventes" onPress={nav('Sale')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMC />
+                    </>
+                )}
+                {hasPermission('charges') && (
+                    <MI icon="cash-minus" label="Charges" onPress={nav('Charge')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMC />
+                )}
 
                 {/* ── Config ── */}
-                {/* {canConfig && (<> */}
-                <SL title="CONFIGURATION" s={s} pad={PAD} />
-                <MI icon="shape" label="Catégories" onPress={nav('Category')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMC />
-                <MI icon="layers-triple" label="Sous-catégories" onPress={nav('SubCategory')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMC />
-                <MI icon="package-variant" label="Produits" onPress={nav('Product')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMC />
-                <MI icon="gas-station" label="Bornes" onPress={nav('Borne')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMC />
-                <MI icon="warehouse" label="Stock" onPress={nav('Stock')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMC />
-                {/* </>)} */}
+                {hasPermission('categories') && (
+                    <>
+                        <SL title="CONFIGURATION" s={s} pad={PAD} />
+                        <MI icon="shape" label="Catégories" onPress={nav('Category')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMC />
+                        <MI icon="layers-triple" label="Sous-catégories" onPress={nav('SubCategory')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMC />
+                    </>
+                )}
+                {hasPermission('products') && (
+                    <MI icon="package-variant" label="Produits" onPress={nav('Product')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMC />
+                )}
+                {hasPermission('bornes') && (
+                    <MI icon="gas-station" label="Bornes" onPress={nav('Borne')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMC />
+                )}
+                {hasPermission('stocks') && (
+                    <MI icon="warehouse" label="Stock" onPress={nav('Stock')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMC />
+                )}
 
                 {/* ── Admin ── */}
-                {/* {canAdmin && (<> */}
                 <SL title="ADMINISTRATION" s={s} pad={PAD} />
-                {/* {canStats &&  */}
-                <MI icon="bank" label="Balance" onPress={nav('Balance')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMC />
-                {/* } */}
-                {/* <MI icon="bank-transfer" label="Transferts" onPress={nav('Transfer')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMC /> */}
-                {/* <MI icon="credit-card" label="Crédits" onPress={nav('Transaction')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isFA /> */}
-                <MI icon="people-alt" label="Clients" onPress={nav('Customer')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMI />
-                {/* {canPartners && <MI icon="laptop" label="Sessions" onPress={nav('Sessions')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMI />} */}
-                {/* {canPartners && <MI icon="business" label="Partenaires" onPress={nav('Partners')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMI />} */}
-                {/* {canUsers && <MI icon="account-group" label="Utilisateurs" onPress={nav('User')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMC />} */}
-                {/* </>)} */}
+                {hasPermission('balances') && (
+                    <MI icon="bank" label="Balance" onPress={nav('Balance')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMC />
+                )}
+                {hasPermission('transfers') && (
+                    <MI icon="bank-transfer" label="Transferts" onPress={nav('Transfer')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMC />
+                )}
+                {hasPermission('transactions') && (
+                    <MI icon="credit-card" label="Crédits" onPress={nav('Transaction')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isFA />
+                )}
+                {hasPermission('customers') && (
+                    <MI icon="people-alt" label="Clients" onPress={nav('Customer')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMI />
+                )}
+                {hasPermission('inventories') && (
+                    <MI icon="clipboard-list" label="Inventaire" onPress={nav('Inventory')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMC />
+                )}
+                {hasPermission('sessions') && (
+                    <MI icon="laptop" label="Sessions" onPress={nav('Sessions')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMI />
+                )}
+                {hasPermission('partners') && (
+                    <MI icon="business" label="Partenaires" onPress={nav('Partners')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMI />
+                )}
+                {hasPermission('users') && (
+                    <MI icon="account-group" label="Utilisateurs" onPress={nav('User')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMC />
+                )}
+                {hasPermission('statistics') && (
+                    <MI icon="chart-bar" label="Statistiques" onPress={nav('Statistics')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMC />
+                )}
 
                 {/* ── Compte ── */}
                 <SL title="COMPTE" s={s} pad={PAD} />
@@ -159,7 +180,6 @@ const SettingScreen = () => {
     );
 };
 
-/* ── Sub-components ─────────────────────────────────────── */
 const SL = ({ title, s, pad }) => (
     <Text style={[s.secLabel, { paddingHorizontal: pad }]}>{title}</Text>
 );
