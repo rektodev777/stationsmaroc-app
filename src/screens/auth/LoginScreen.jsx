@@ -70,7 +70,8 @@ const LoginScreen = () => {
     const s = useMemo(() => makeStyles(colors, scaleSize, scaleFont, isTablet, screenWidth, splitLayout),
         [colors, scaleSize, scaleFont, isTablet, screenWidth, splitLayout]);
 
-    const HeroPanel = () => (
+    // ── Hero JSX (inline) ──
+    const heroJSX = (
         <GradientView colors={[colors.heroBase, colors.heroDark]} style={s.hero}>
             <View style={s.geoDec1} />
             <View style={s.geoDec2} />
@@ -101,7 +102,8 @@ const LoginScreen = () => {
         </GradientView>
     );
 
-    const FormPanel = () => (
+    // ── Form JSX (inline) ──
+    const formJSX = (
         <Animated.View style={[
             s.formPanel,
             { opacity: fadeIn, transform: [{ translateX: shakeAnim }] },
@@ -120,11 +122,16 @@ const LoginScreen = () => {
                 </View>
             )}
 
+            {/* Email */}
             <View style={s.fieldWrap}>
                 <Text style={s.fieldLabel}>Adresse email</Text>
                 <View style={[s.inputBox, focusedField === 'email' && { borderColor: colors.primary, borderWidth: 1.5 }]}>
                     <View style={s.inputPre}>
-                        <Ionicons name="mail-outline" size={scaleSize(16)} color={focusedField === 'email' ? colors.primary : colors.textMuted} />
+                        <Ionicons
+                            name="mail-outline"
+                            size={scaleSize(16)}
+                            color={focusedField === 'email' ? colors.primary : colors.textMuted}
+                        />
                     </View>
                     <TextInput
                         style={[s.input, { color: colors.text }]}
@@ -143,11 +150,16 @@ const LoginScreen = () => {
                 </View>
             </View>
 
+            {/* Password */}
             <View style={s.fieldWrap}>
                 <Text style={s.fieldLabel}>Mot de passe</Text>
                 <View style={[s.inputBox, focusedField === 'password' && { borderColor: colors.primary, borderWidth: 1.5 }]}>
                     <View style={s.inputPre}>
-                        <Ionicons name="lock-closed-outline" size={scaleSize(16)} color={focusedField === 'password' ? colors.primary : colors.textMuted} />
+                        <Ionicons
+                            name="lock-closed-outline"
+                            size={scaleSize(16)}
+                            color={focusedField === 'password' ? colors.primary : colors.textMuted}
+                        />
                     </View>
                     <TextInput
                         ref={passwordRef}
@@ -172,6 +184,7 @@ const LoginScreen = () => {
                 </View>
             </View>
 
+            {/* Submit */}
             <TouchableOpacity
                 style={[s.btn, { backgroundColor: colors.primary }, loading && { opacity: 0.72 }]}
                 onPress={handleLogin}
@@ -203,13 +216,21 @@ const LoginScreen = () => {
             <StatusBar barStyle={colors.statusBar} backgroundColor={colors.card} />
 
             {splitLayout ? (
+                // ── Tablet landscape : side-by-side ──
                 <View style={s.splitWrap}>
-                    <View style={s.splitLeft}><HeroPanel /></View>
-                    <ScrollView style={s.splitRight} contentContainerStyle={s.splitRightContent} keyboardShouldPersistTaps="handled">
-                        <FormPanel />
+                    <View style={s.splitLeft}>
+                        {heroJSX}
+                    </View>
+                    <ScrollView
+                        style={s.splitRight}
+                        contentContainerStyle={s.splitRightContent}
+                        keyboardShouldPersistTaps="handled"
+                    >
+                        {formJSX}
                     </ScrollView>
                 </View>
             ) : (
+                // ── Phone / tablet portrait : stacked ──
                 <KeyboardAvoidingView
                     style={{ flex: 1 }}
                     behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -220,9 +241,9 @@ const LoginScreen = () => {
                         showsVerticalScrollIndicator={false}
                         bounces={false}
                     >
-                        <HeroPanel />
+                        {heroJSX}
                         <View style={s.formBody}>
-                            <FormPanel />
+                            {formJSX}
                         </View>
                     </ScrollView>
                 </KeyboardAvoidingView>
@@ -287,8 +308,7 @@ const makeStyles = (colors, scaleSize, scaleFont, isTablet, SW, splitLayout) => 
 
         logoRow: { flexDirection: 'row', alignItems: 'center', gap: scaleSize(30) },
         logoBox: {
-            width: scaleSize(90),
-            height: scaleSize(90),
+            width: scaleSize(90), height: scaleSize(90),
             borderRadius: scaleSize(22),
             backgroundColor: 'rgba(255,255,255,0.15)',
             borderWidth: 1, borderColor: 'rgba(255,255,255,0.2)',
@@ -309,21 +329,6 @@ const makeStyles = (colors, scaleSize, scaleFont, isTablet, SW, splitLayout) => 
             lineHeight: scaleFont(38), letterSpacing: -0.8,
         },
         heroSub: { fontSize: scaleFont(13), color: 'rgba(255,255,255,0.55)', lineHeight: scaleFont(20) },
-
-        statTiles: { flexDirection: 'row', gap: scaleSize(8) },
-        statTile: {
-            flex: 1, backgroundColor: 'rgba(255,255,255,0.08)',
-            borderRadius: scaleSize(12), padding: scaleSize(12),
-            borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)',
-            gap: scaleSize(4),
-        },
-        statTileIcon: {
-            width: scaleSize(28), height: scaleSize(28),
-            borderRadius: scaleSize(8), justifyContent: 'center', alignItems: 'center',
-            marginBottom: scaleSize(2),
-        },
-        statTileVal: { fontSize: scaleFont(18), fontWeight: '800', color: '#fff' },
-        statTileLabel: { fontSize: scaleFont(9), color: 'rgba(255,255,255,0.5)', fontWeight: '500' },
 
         formBody: {
             flex: 1,
