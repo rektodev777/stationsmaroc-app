@@ -2,7 +2,9 @@ import axios from 'axios';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { API_ENDPOINT } from '../constants';
 
-const AUTH_TIMEOUT = 15000; // 15 secondes
+const AUTH_TIMEOUT = 15000;
+const SESSION_DURATION = 60 * 60 * 1000; // 1 heure en ms
+const LOGIN_TIMESTAMP_KEY = 'loginTimestamp';
 
 const apiClient = axios.create({
   baseURL: API_ENDPOINT,
@@ -57,10 +59,12 @@ export const loginUser = async (email, password) => {
 
     const { token, user } = response.data;
 
+    const now = Date.now().toString();
     await AsyncStorage.multiSet([
       ['userToken', token],
       ['userData', JSON.stringify(user)],
-      ['userId', user.id.toString()]
+      ['userId', user.id.toString()],
+      [LOGIN_TIMESTAMP_KEY, now]
     ]);
 
     return { token, user };
@@ -88,7 +92,18 @@ export const loginUser = async (email, password) => {
 
 export const isLoggedIn = async () => {
   const token = await AsyncStorage.getItem('userToken');
-  return token !== null;
+  if (!token) return false;
+
+  const loginTimestamp = await AsyncStorage.getItem(LOGIN_TIMESTAMP_KEY);
+  if (!loginTimestamp) return false;
+
+  const elapsed = Date.now() - parseInt(loginTimestamp, 10);
+  if (elapsed >= SESSION_DURATION) {
+    await logoutUser();
+    return false;
+  }
+
+  return true;
 };
 
 export const getCurrentUser = async () => {
@@ -103,7 +118,7 @@ export const getCurrentUser = async () => {
 
 export const logoutUser = async () => {
   try {
-    await AsyncStorage.multiRemove(['userToken', 'userData', 'userId']);
+    await AsyncStorage.multiRemove(['userToken', 'userData', 'userId', LOGIN_TIMESTAMP_KEY]);
   } catch (error) {
     console.error('Logout error:', error);
     throw error;
