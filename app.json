@@ -6,36 +6,28 @@
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
-    "newArchEnabled": true,
+    "newArchEnabled": false,
     "splash": {
       "image": "./assets/splash-icon.png",
       "resizeMode": "contain",
       "backgroundColor": "#ffffff"
-    },
-    "ios": {
-      "supportsTablet": true,
-      "bundleIdentifier": "com.anonymous.stationsmarocapp",
-      "infoPlist": {
-        "ITSAppUsesNonExemptEncryption": false
-      }
     },
     "android": {
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#ffffff"
       },
-      "edgeToEdgeEnabled": true,
+      "edgeToEdgeEnabled": false,
       "predictiveBackGestureEnabled": false,
       "package": "com.anonymous.stationsmarocapp"
     },
-    "web": {
-      "favicon": "./assets/favicon.png"
-    },
     "extra": {
       "eas": {
-        "projectId": "f9a0f605-17bd-46b1-8c8e-0eb11afa121a"
+        "projectId": "cb208f72-2821-4d2a-a24a-bf5b05632e07"
       }
     },
-    "owner": "tahraouiachraf1s-organization"
+    "plugins": [
+      "expo-font"
+    ]
   }
 }
