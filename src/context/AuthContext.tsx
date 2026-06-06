@@ -34,7 +34,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     return Array.isArray(u.roles) ? u.roles : [u.roles];
   }, []);
 
-  const SESSION_DURATION = 60 * 60 * 1000;
+  const SESSION_DURATION = 30 * 60 * 1000;
   const expiryTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const clearExpiryTimer = () => {

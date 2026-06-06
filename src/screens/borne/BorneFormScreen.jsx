@@ -1,18 +1,16 @@
+import { SafeAreaView } from 'react-native-safe-area-context';
 import React, { useState, useCallback, useEffect } from 'react';
-import {
-    View, Text, TextInput, TouchableOpacity, StyleSheet,
-    SafeAreaView, ScrollView, ActivityIndicator, Alert, Switch,
-} from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, StyleSheet, ScrollView, ActivityIndicator, Alert, Switch,  } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import Header from '../../components/Header';
 import { createBorne, updateBorne, getBorne } from '../../services/borneService';
-import { useAppTheme } from '../../theme/theme';
+import { useAppTheme, scaleSize, scaleFont } from '../../theme/theme';
 
 const BorneFormScreen = () => {
     const navigation = useNavigation();
     const route      = useRoute();
-    const { colors, scaleSize, scaleFont, isTablet } = useAppTheme();
+    const { colors, isTablet } = useAppTheme();
 
     const { borneId, mode = 'create' } = route.params || {};
     const isEdit       = mode === 'edit';

@@ -1,18 +1,16 @@
+import { SafeAreaView } from 'react-native-safe-area-context';
 import React, { useState } from 'react';
-import {
-    View, Text, TextInput, TouchableOpacity, StyleSheet,
-    SafeAreaView, ScrollView, ActivityIndicator, Alert,
-} from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, StyleSheet, ScrollView, ActivityIndicator, Alert,  } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import Header from '../../components/Header';
 import { createProduct, updateProduct } from '../../services/productService';
-import { useAppTheme } from '../../theme/theme';
+import { useAppTheme, scaleSize } from '../../theme/theme';
 
 const ProductFormScreen = () => {
     const navigation = useNavigation();
     const route = useRoute();
-    const { colors, scaleSize } = useAppTheme();
+    const { colors } = useAppTheme();
 
     const existing = route.params?.product || null;
     const isEdit = !!existing;

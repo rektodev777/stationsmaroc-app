@@ -1,21 +1,18 @@
+import { SafeAreaView } from 'react-native-safe-area-context';
 import React, { useState, useEffect } from 'react';
-import {
-    View, Text, TextInput, TouchableOpacity, StyleSheet,
-    SafeAreaView, ScrollView, ActivityIndicator, Alert,
-    Switch, Image, Modal,
-} from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, StyleSheet, ScrollView, ActivityIndicator, Alert, Switch, Image, Modal,  } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import * as ImagePicker from 'expo-image-picker';
 import Header from '../../components/Header';
 import { createCategory, updateCategory, getCategoryById } from '../../services/categorieService';
-import { useAppTheme } from '../../theme/theme';
+import { useAppTheme, scaleSize, scaleFont } from '../../theme/theme';
 import { BASE_URL } from '../../constants';
 
 const CategoryFormScreen = () => {
     const navigation = useNavigation();
     const route      = useRoute();
-    const { colors, scaleSize, scaleFont, isTablet } = useAppTheme();
+    const { colors, isTablet } = useAppTheme();
 
     const { categoryId, mode = 'create' } = route.params || {};
     const isEdit     = mode === 'edit';

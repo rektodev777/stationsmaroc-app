@@ -1,14 +1,14 @@
+import { SafeAreaView } from 'react-native-safe-area-context';
 import React, { useState, useCallback, useRef } from 'react';
-import {
-    View, Text, FlatList, StyleSheet, SafeAreaView,
-    ActivityIndicator, TextInput, RefreshControl,
-    TouchableOpacity, Alert, Animated,
-} from 'react-native';
+import { View, Text, FlatList, StyleSheet, ActivityIndicator, TextInput, RefreshControl, TouchableOpacity, Alert, Animated,  } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import Header from '../../components/Header';
+import OptionsModal from '../../components/OptionsModal';
+import ConfirmDeleteModal from '../../components/ConfirmDeleteModal';
+import FloatingActionButton from '../../components/FloatingActionButton';
 import { getUsers, deleteUser } from '../../services/userService';
-import { useAppTheme } from '../../theme/theme';
+import { useAppTheme, scaleSize } from '../../theme/theme';
 
 const ROLE_COLORS = [
     '#7C3AED', '#DC2626', '#2563EB', '#059669',
@@ -25,12 +25,15 @@ const roleColor = (name) => {
 
 const UserScreen = () => {
     const navigation = useNavigation();
-    const { colors, scaleSize } = useAppTheme();
+    const { colors } = useAppTheme();
     const [users, setUsers] = useState([]);
     const [filtered, setFiltered] = useState([]);
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
     const [searchText, setSearchText] = useState('');
+    const [deleteItem, setDeleteItem] = useState(null);
+    const [selectedItem, setSelectedItem] = useState(null);
+    const [optionsVisible, setOptionsVisible] = useState(false);
     const scrollY = useRef(new Animated.Value(0)).current;
 
     const fetchData = useCallback(async () => {
@@ -60,17 +63,25 @@ const UserScreen = () => {
         ));
     };
 
-    const handleDelete = (item) => {
-        Alert.alert('Supprimer', `Supprimer l'utilisateur "${item.name}" ?`, [
-            { text: 'Annuler', style: 'cancel' },
-            {
-                text: 'Supprimer', style: 'destructive',
-                onPress: async () => {
-                    try { await deleteUser(item.id, navigation); fetchData(); }
-                    catch (e) { Alert.alert('Erreur', e.message); }
-                }
-            }
-        ]);
+    const openOptions = (item) => {
+        setSelectedItem(item);
+        setOptionsVisible(true);
+    };
+
+    const handleDeleteRequest = (item) => {
+        setOptionsVisible(false);
+        setDeleteItem(item);
+    };
+
+    const handleDelete = async () => {
+        try {
+            await deleteUser(deleteItem.id, navigation);
+            setDeleteItem(null);
+            setSelectedItem(null);
+            fetchData();
+        } catch (e) {
+            Alert.alert('Erreur', e.message);
+        }
     };
 
     const styles = makeStyles(colors, scaleSize);
@@ -78,10 +89,11 @@ const UserScreen = () => {
     const renderItem = ({ item }) => {
         const roles = Array.isArray(item.roles) ? item.roles : [item.roles];
         const primaryRole = roles[0] || 'Utilisateur';
-        const color = roleColor(primaryRole);
+        const roleName = typeof primaryRole === 'object' ? primaryRole.name || 'Utilisateur' : primaryRole;
+        const color = roleColor(roleName);
 
         return (
-            <View style={styles.item}>
+            <TouchableOpacity style={styles.item} onPress={() => openOptions(item)} activeOpacity={0.75}>
                 <View style={[styles.avatar, { backgroundColor: color + '20' }]}>
                     <Text style={[styles.avatarText, { color }]}>
                         {(item.name || 'U').charAt(0).toUpperCase()}
@@ -91,20 +103,10 @@ const UserScreen = () => {
                     <Text style={styles.name} numberOfLines={1}>{item.name}</Text>
                     <Text style={styles.email} numberOfLines={1}>{item.email}</Text>
                     <View style={[styles.roleBadge, { backgroundColor: color + '15' }]}>
-                        <Text style={[styles.roleText, { color }]}>{primaryRole}</Text>
+                        <Text style={[styles.roleText, { color }]}>{roleName}</Text>
                     </View>
                 </View>
-                <View style={styles.actions}>
-                    <TouchableOpacity style={[styles.actionBtn, { backgroundColor: colors.primaryLight + '20' }]}
-                        onPress={() => navigation.navigate('UserForm', { user: item })}>
-                        <Ionicons name="pencil-outline" size={scaleSize(16)} color={colors.primary} />
-                    </TouchableOpacity>
-                    <TouchableOpacity style={[styles.actionBtn, { backgroundColor: colors.danger + '20' }]}
-                        onPress={() => handleDelete(item)}>
-                        <Ionicons name="trash-outline" size={scaleSize(16)} color={colors.danger} />
-                    </TouchableOpacity>
-                </View>
-            </View>
+            </TouchableOpacity>
         );
     };
 
@@ -146,10 +148,21 @@ const UserScreen = () => {
                 />
             )}
 
-            <TouchableOpacity style={[styles.fab, { backgroundColor: colors.primary }]}
-                onPress={() => navigation.navigate('UserForm', { user: null })}>
-                <Ionicons name="add" size={scaleSize(28)} color="#fff" />
-            </TouchableOpacity>
+            <FloatingActionButton visible={true} onPress={() => navigation.navigate('UserForm', { user: null })} />
+
+            <OptionsModal
+                visible={optionsVisible}
+                onClose={() => { setOptionsVisible(false); setSelectedItem(null); }}
+                onView={selectedItem ? () => navigation.navigate('UserForm', { user: selectedItem }) : null}
+                onEdit={selectedItem ? () => navigation.navigate('UserForm', { user: selectedItem }) : null}
+                onDelete={selectedItem ? () => handleDeleteRequest(selectedItem) : null}
+            />
+            <ConfirmDeleteModal
+                visible={deleteItem !== null}
+                onCancel={() => setDeleteItem(null)}
+                onConfirm={handleDelete}
+                itemName={deleteItem ? deleteItem.name : ''}
+            />
         </SafeAreaView>
     );
 };
@@ -168,11 +181,8 @@ const makeStyles = (colors, scaleSize) => StyleSheet.create({
     email: { fontSize: scaleSize(13), color: colors.textSecondary, marginTop: scaleSize(2) },
     roleBadge: { alignSelf: 'flex-start', borderRadius: scaleSize(6), paddingHorizontal: scaleSize(8), paddingVertical: scaleSize(2), marginTop: scaleSize(4) },
     roleText: { fontSize: scaleSize(11), fontWeight: '600' },
-    actions: { flexDirection: 'row', gap: scaleSize(8) },
-    actionBtn: { width: scaleSize(34), height: scaleSize(34), borderRadius: scaleSize(8), justifyContent: 'center', alignItems: 'center' },
     empty: { flex: 1, justifyContent: 'center', alignItems: 'center', paddingTop: scaleSize(60) },
     emptyText: { fontSize: scaleSize(16), color: colors.textMuted, marginTop: scaleSize(12) },
-    fab: { position: 'absolute', bottom: scaleSize(24), right: scaleSize(20), width: scaleSize(56), height: scaleSize(56), borderRadius: scaleSize(28), justifyContent: 'center', alignItems: 'center', elevation: 6, shadowColor: '#000', shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.25, shadowRadius: 6 },
 });
 
 export default UserScreen;

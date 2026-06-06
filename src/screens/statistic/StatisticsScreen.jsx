@@ -7,7 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons, MaterialCommunityIcons, MaterialIcons } from '@expo/vector-icons';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { getStatistics } from '../../services/statisticService';
-import { useAppTheme } from '../../theme/theme';
+import { useAppTheme, scaleSize, scaleFont } from '../../theme/theme';
 import { useAuth } from '../../context/AuthContext';
 import Header from '../../components/Header';
 
@@ -31,7 +31,7 @@ const STAT_CARDS = [
 
 const StatisticsScreen = () => {
     const navigation = useNavigation();
-    const { colors, scaleSize, scaleFont, isTablet } = useAppTheme();
+    const { colors, isTablet } = useAppTheme();
     const { hasPermission } = useAuth();
 
     const [stats, setStats] = useState({});
@@ -54,7 +54,14 @@ const StatisticsScreen = () => {
         try {
             if (showLoader) setLoading(true);
             const data = await getStatistics();
-            setStats(data || {});
+            setStats({
+                total_sales:     data.totalVentes || 0,
+                total_purchases: data.totalAchats || 0,
+                total_charges:   data.totalCharges || 0,
+                profits:        (parseFloat(data.totalVentes) || 0) - (parseFloat(data.totalAchats) || 0),
+                active_users:   data.activeUsers || 0,
+                transactions:   data.transactions || 0,
+            });
         } catch (e) {
             setStats({});
         } finally {

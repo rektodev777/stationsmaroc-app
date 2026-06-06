@@ -1,24 +1,27 @@
+import { SafeAreaView } from 'react-native-safe-area-context';
 import React, { useState, useCallback, useRef } from 'react';
-import {
-    View, Text, FlatList, StyleSheet, SafeAreaView,
-    ActivityIndicator, TextInput, RefreshControl,
-    TouchableOpacity, Alert, Animated,
-} from 'react-native';
+import { View, Text, FlatList, StyleSheet, ActivityIndicator, TextInput, RefreshControl, TouchableOpacity, Alert, Animated,  } from 'react-native';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import Header from '../../components/Header';
+import OptionsModal from '../../components/OptionsModal';
+import ConfirmDeleteModal from '../../components/ConfirmDeleteModal';
+import FloatingActionButton from '../../components/FloatingActionButton';
 import { getCustomers, deleteCustomer } from '../../services/customerService';
-import { useAppTheme } from '../../theme/theme';
+import { useAppTheme, scaleSize, scaleFont } from '../../theme/theme';
 
 const CustomerScreen = () => {
     const navigation = useNavigation();
-    const { colors, scaleSize, scaleFont, isTablet } = useAppTheme();
+    const { colors, isTablet } = useAppTheme();
 
     const [customers,  setCustomers]  = useState([]);
     const [filtered,   setFiltered]   = useState([]);
     const [loading,    setLoading]    = useState(true);
     const [refreshing, setRefreshing] = useState(false);
     const [searchText, setSearchText] = useState('');
+    const [deleteItem, setDeleteItem] = useState(null);
+    const [selectedItem, setSelectedItem] = useState(null);
+    const [optionsVisible, setOptionsVisible] = useState(false);
     const scrollY = useRef(new Animated.Value(0)).current;
 
     const fetchData = useCallback(async () => {
@@ -45,14 +48,25 @@ const CustomerScreen = () => {
         ));
     };
 
-    const handleDelete = (item) => {
-        Alert.alert('Supprimer', `Supprimer le client "${item.name}" ?`, [
-            { text: 'Annuler', style: 'cancel' },
-            { text: 'Supprimer', style: 'destructive', onPress: async () => {
-                try { await deleteCustomer(item.id, navigation); fetchData(); }
-                catch (e) { Alert.alert('Erreur', e.message); }
-            }},
-        ]);
+    const openOptions = (item) => {
+        setSelectedItem(item);
+        setOptionsVisible(true);
+    };
+
+    const handleDeleteRequest = (item) => {
+        setOptionsVisible(false);
+        setDeleteItem(item);
+    };
+
+    const handleDelete = async () => {
+        try {
+            await deleteCustomer(deleteItem.id, navigation);
+            setDeleteItem(null);
+            setSelectedItem(null);
+            fetchData();
+        } catch (e) {
+            Alert.alert('Erreur', e.message);
+        }
     };
 
     const s = makeStyles(colors, scaleSize, scaleFont, isTablet);
@@ -60,7 +74,7 @@ const CustomerScreen = () => {
     const renderItem = ({ item }) => {
         const initials = (item.name || 'C').charAt(0).toUpperCase();
         return (
-            <View style={s.item}>
+            <TouchableOpacity style={s.item} onPress={() => openOptions(item)} activeOpacity={0.75}>
                 {/* Avatar */}
                 <View style={[s.avatar, { backgroundColor: colors.primarySoft }]}>
                     <Text style={[s.avatarTxt, { color: colors.primary }]}>{initials}</Text>
@@ -85,19 +99,7 @@ const CustomerScreen = () => {
                         ) : null}
                     </View>
                 </View>
-
-                {/* Actions */}
-                <View style={s.actions}>
-                    <TouchableOpacity style={[s.actionBtn, { backgroundColor: colors.primarySoft }]}
-                        onPress={() => navigation.navigate('CustomerForm', { customer: item })}>
-                        <Ionicons name="pencil-outline" size={scaleSize(15)} color={colors.primary} />
-                    </TouchableOpacity>
-                    <TouchableOpacity style={[s.actionBtn, { backgroundColor: colors.dangerSoft }]}
-                        onPress={() => handleDelete(item)}>
-                        <Ionicons name="trash-outline" size={scaleSize(15)} color={colors.danger} />
-                    </TouchableOpacity>
-                </View>
-            </View>
+            </TouchableOpacity>
         );
     };
 
@@ -174,10 +176,21 @@ const CustomerScreen = () => {
             )}
 
             {/* ── FAB ── */}
-            <TouchableOpacity style={[s.fab, { backgroundColor: colors.primary }]}
-                onPress={() => navigation.navigate('CustomerForm', { customer: null })}>
-                <Ionicons name="add" size={scaleSize(26)} color="#fff" />
-            </TouchableOpacity>
+            <FloatingActionButton visible={true} onPress={() => navigation.navigate('CustomerForm', { customer: null })} />
+
+            <OptionsModal
+                visible={optionsVisible}
+                onClose={() => { setOptionsVisible(false); setSelectedItem(null); }}
+                onView={selectedItem ? () => navigation.navigate('CustomerForm', { customer: selectedItem }) : null}
+                onEdit={selectedItem ? () => navigation.navigate('CustomerForm', { customer: selectedItem }) : null}
+                onDelete={selectedItem ? () => handleDeleteRequest(selectedItem) : null}
+            />
+            <ConfirmDeleteModal
+                visible={deleteItem !== null}
+                onCancel={() => setDeleteItem(null)}
+                onConfirm={handleDelete}
+                itemName={deleteItem ? deleteItem.name : ''}
+            />
         </SafeAreaView>
     );
 };
@@ -219,21 +232,11 @@ const makeStyles = (colors, scaleSize, scaleFont, isTablet) => StyleSheet.create
     tagRow:    { flexDirection: 'row', flexWrap: 'wrap', gap: scaleSize(5) },
     tag:       { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.surface2, borderRadius: scaleSize(6), paddingHorizontal: scaleSize(7), paddingVertical: scaleSize(2), gap: scaleSize(3) },
     tagTxt:    { fontSize: scaleFont(11), color: colors.textMuted },
-    actions:   { flexDirection: 'row', gap: scaleSize(7) },
-    actionBtn: { width: scaleSize(34), height: scaleSize(34), borderRadius: scaleSize(9), justifyContent: 'center', alignItems: 'center' },
-
     empty:      { flex: 1, justifyContent: 'center', alignItems: 'center', paddingTop: scaleSize(60) },
     emptyIcon:  { width: scaleSize(70), height: scaleSize(70), borderRadius: scaleSize(35), justifyContent: 'center', alignItems: 'center', marginBottom: scaleSize(14) },
     emptyTitle: { fontSize: scaleFont(17), fontWeight: '700', color: colors.text },
     emptySub:   { fontSize: scaleFont(13), color: colors.textMuted, marginTop: scaleSize(5) },
 
-    fab: {
-        position: 'absolute', bottom: scaleSize(24), right: scaleSize(20),
-        width: scaleSize(54), height: scaleSize(54), borderRadius: scaleSize(27),
-        justifyContent: 'center', alignItems: 'center',
-        elevation: 6, shadowColor: colors.primary,
-        shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 8,
-    },
 });
 
 export default CustomerScreen;

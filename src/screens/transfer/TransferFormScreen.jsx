@@ -1,14 +1,11 @@
+import { SafeAreaView } from 'react-native-safe-area-context';
 import React, { useState, useEffect } from 'react';
-import {
-    View, Text, StyleSheet, SafeAreaView, ScrollView,
-    TouchableOpacity, ActivityIndicator, TextInput,
-    KeyboardAvoidingView, Platform, Alert, Image,
-} from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, TextInput, KeyboardAvoidingView, Platform, Alert, Image,  } from 'react-native';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import * as ImagePicker from 'expo-image-picker';
 import { getTransferById, createTransfer, updateTransfer } from '../../services/transferService';
-import { useAppTheme } from '../../theme/theme';
+import { useAppTheme, scaleSize, scaleFont } from '../../theme/theme';
 import Header from '../../components/Header';
 import { PAYMENT_MODES } from '../../constants';
 
@@ -18,13 +15,13 @@ const TransferFormScreen = () => {
     const { transferId, mode = 'create' } = route.params || {};
     const isView = mode === 'view';
     const isEdit = mode === 'edit';
-    const { colors, scaleSize, scaleFont, isTablet } = useAppTheme();
+    const { colors, isTablet } = useAppTheme();
 
     const [form, setForm] = useState({
         amount:       '',
         date:         new Date().toISOString().split('T')[0],
         note:         '',
-        payment_mode: 'cash',
+            payment_mode: 'espece',
     });
     const [attachment,    setAttachment]   = useState(null);
     const [existingAttachment, setExistingAttachment] = useState(null);
@@ -43,7 +40,7 @@ const TransferFormScreen = () => {
                             amount:       (p.amount || '').toString(),
                             date:         p.date || new Date().toISOString().split('T')[0],
                             note:         p.note || p.notes || '',
-                            payment_mode: p.payment_mode || 'cash',
+                            payment_mode: p.payment_mode || 'espece',
                         });
                         if (p.piece_jointe) {
                             setExistingAttachment(p.piece_jointe);

@@ -1,7 +1,7 @@
 import React, { useCallback, useState, useMemo } from 'react';
 import {
     View, Text, ScrollView, StyleSheet,
-    TouchableOpacity, StatusBar, RefreshControl, useWindowDimensions,
+    TouchableOpacity, RefreshControl, useWindowDimensions,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
@@ -9,7 +9,7 @@ import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { useAuth } from '../../context/AuthContext';
 import { getBalance } from '../../services/balanceService';
 import { getDashboardData } from '../../services/dashboardService';
-import { useAppTheme } from '../../theme/theme';
+import { useAppTheme, scaleSize, scaleFont } from '../../theme/theme';
 import SkeletonLoader from '../../components/SkeletonLoader';
 import Header from '../../components/Header';
 
@@ -24,7 +24,7 @@ const STATS_CONFIG = [
 
 const HomeScreen = () => {
     const navigation = useNavigation();
-    const { colors, scaleSize, scaleFont, isTablet } = useAppTheme();
+    const { colors, isTablet } = useAppTheme();
     const { user: currentUser, hasPermission } = useAuth();
 
     const { width: screenWidth } = useWindowDimensions();
@@ -95,8 +95,8 @@ const HomeScreen = () => {
     );
 
     return (
-        <View style={s.container}>
-            <StatusBar barStyle={colors.statusBar} backgroundColor={colors.card} />
+        <SafeAreaView style={s.container}>
+
             <Header title="" showBackButton={false} showMenuButton
                 rightComponent={
                     <TouchableOpacity style={s.settingsBtn} onPress={() => navigation.navigate('Settings')}>
@@ -237,7 +237,7 @@ const HomeScreen = () => {
 
                 </ScrollView>
             )}
-        </View>
+        </SafeAreaView>
     );
 };
 

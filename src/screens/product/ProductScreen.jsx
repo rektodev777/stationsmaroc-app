@@ -1,23 +1,26 @@
+import { SafeAreaView } from 'react-native-safe-area-context';
 import React, { useState, useCallback, useRef } from 'react';
-import {
-    View, Text, FlatList, StyleSheet, SafeAreaView,
-    ActivityIndicator, TextInput, RefreshControl,
-    TouchableOpacity, Alert, Animated,
-} from 'react-native';
+import { View, Text, FlatList, StyleSheet, ActivityIndicator, TextInput, RefreshControl, TouchableOpacity, Alert, Animated,  } from 'react-native';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import Header from '../../components/Header';
+import OptionsModal from '../../components/OptionsModal';
+import ConfirmDeleteModal from '../../components/ConfirmDeleteModal';
+import FloatingActionButton from '../../components/FloatingActionButton';
 import { getProducts, deleteProduct } from '../../services/productService';
-import { useAppTheme } from '../../theme/theme';
+import { useAppTheme, scaleSize } from '../../theme/theme';
 
 const ProductScreen = () => {
     const navigation = useNavigation();
-    const { colors, scaleSize } = useAppTheme();
+    const { colors } = useAppTheme();
     const [products, setProducts] = useState([]);
     const [filtered, setFiltered] = useState([]);
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
     const [searchText, setSearchText] = useState('');
+    const [deleteItem, setDeleteItem] = useState(null);
+    const [selectedItem, setSelectedItem] = useState(null);
+    const [optionsVisible, setOptionsVisible] = useState(false);
     const scrollY = useRef(new Animated.Value(0)).current;
 
     const fetchData = useCallback(async () => {
@@ -47,17 +50,25 @@ const ProductScreen = () => {
         ));
     };
 
-    const handleDelete = (item) => {
-        Alert.alert('Supprimer', `Supprimer le produit "${item.name}" ?`, [
-            { text: 'Annuler', style: 'cancel' },
-            {
-                text: 'Supprimer', style: 'destructive',
-                onPress: async () => {
-                    try { await deleteProduct(item.id, navigation); fetchData(); }
-                    catch (e) { Alert.alert('Erreur', e.message); }
-                }
-            }
-        ]);
+    const openOptions = (item) => {
+        setSelectedItem(item);
+        setOptionsVisible(true);
+    };
+
+    const handleDeleteRequest = (item) => {
+        setOptionsVisible(false);
+        setDeleteItem(item);
+    };
+
+    const handleDelete = async () => {
+        try {
+            await deleteProduct(deleteItem.id, navigation);
+            setDeleteItem(null);
+            setSelectedItem(null);
+            fetchData();
+        } catch (e) {
+            Alert.alert('Erreur', e.message);
+        }
     };
 
     const formatCurrency = (v) => parseFloat(v || 0).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
@@ -65,7 +76,7 @@ const ProductScreen = () => {
     const styles = makeStyles(colors, scaleSize);
 
     const renderItem = ({ item }) => (
-        <View style={styles.item}>
+        <TouchableOpacity style={styles.item} onPress={() => openOptions(item)} activeOpacity={0.75}>
             <View style={styles.iconBox}>
                 <MaterialCommunityIcons name="package-variant" size={scaleSize(24)} color={colors.primary} />
             </View>
@@ -82,17 +93,7 @@ const ProductScreen = () => {
                     </Text>
                 </View>
             </View>
-            <View style={styles.actions}>
-                <TouchableOpacity style={[styles.actionBtn, { backgroundColor: colors.primaryLight + '20' }]}
-                    onPress={() => navigation.navigate('ProductForm', { product: item })}>
-                    <Ionicons name="pencil-outline" size={scaleSize(16)} color={colors.primary} />
-                </TouchableOpacity>
-                <TouchableOpacity style={[styles.actionBtn, { backgroundColor: colors.danger + '20' }]}
-                    onPress={() => handleDelete(item)}>
-                    <Ionicons name="trash-outline" size={scaleSize(16)} color={colors.danger} />
-                </TouchableOpacity>
-            </View>
-        </View>
+        </TouchableOpacity>
     );
 
     return (
@@ -133,10 +134,21 @@ const ProductScreen = () => {
                 />
             )}
 
-            <TouchableOpacity style={[styles.fab, { backgroundColor: colors.primary }]}
-                onPress={() => navigation.navigate('ProductForm', { product: null })}>
-                <Ionicons name="add" size={scaleSize(28)} color="#fff" />
-            </TouchableOpacity>
+            <FloatingActionButton visible={true} onPress={() => navigation.navigate('ProductForm', { product: null })} />
+
+            <OptionsModal
+                visible={optionsVisible}
+                onClose={() => { setOptionsVisible(false); setSelectedItem(null); }}
+                onView={selectedItem ? () => navigation.navigate('ProductForm', { product: selectedItem }) : null}
+                onEdit={selectedItem ? () => navigation.navigate('ProductForm', { product: selectedItem }) : null}
+                onDelete={selectedItem ? () => handleDeleteRequest(selectedItem) : null}
+            />
+            <ConfirmDeleteModal
+                visible={deleteItem !== null}
+                onCancel={() => setDeleteItem(null)}
+                onConfirm={handleDelete}
+                itemName={deleteItem ? deleteItem.name : ''}
+            />
         </SafeAreaView>
     );
 };
@@ -155,11 +167,8 @@ const makeStyles = (colors, scaleSize) => StyleSheet.create({
     badge: { backgroundColor: colors.primary + '20', borderRadius: scaleSize(6), paddingHorizontal: scaleSize(8), paddingVertical: scaleSize(2) },
     badgeText: { fontSize: scaleSize(11), color: colors.primary, fontWeight: '500' },
     price: { fontSize: scaleSize(14), fontWeight: '700' },
-    actions: { flexDirection: 'row', gap: scaleSize(8) },
-    actionBtn: { width: scaleSize(34), height: scaleSize(34), borderRadius: scaleSize(8), justifyContent: 'center', alignItems: 'center' },
     empty: { flex: 1, justifyContent: 'center', alignItems: 'center', paddingTop: scaleSize(60) },
     emptyText: { fontSize: scaleSize(16), color: colors.textMuted, marginTop: scaleSize(12) },
-    fab: { position: 'absolute', bottom: scaleSize(24), right: scaleSize(20), width: scaleSize(56), height: scaleSize(56), borderRadius: scaleSize(28), justifyContent: 'center', alignItems: 'center', elevation: 6, shadowColor: '#000', shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.25, shadowRadius: 6 },
 });
 
 export default ProductScreen;

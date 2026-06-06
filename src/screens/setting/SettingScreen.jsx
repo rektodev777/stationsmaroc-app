@@ -10,11 +10,11 @@ import {
 } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import { useAuth } from '../../context/AuthContext';
-import { useAppTheme } from '../../theme/theme';
+import { useAppTheme, scaleSize, scaleFont } from '../../theme/theme';
 
 const SettingScreen = () => {
     const navigation = useNavigation();
-    const { colors, isDarkMode, toggleTheme, scaleSize, scaleFont, isTablet } = useAppTheme();
+    const { colors, isDarkMode, toggleTheme, isTablet } = useAppTheme();
     const { user, logout, hasPermission } = useAuth();
 
     const handleLogout = async () => {
@@ -54,7 +54,10 @@ const SettingScreen = () => {
                     <View style={[s.rolePill, { backgroundColor: colors.primarySoft }]}>
                         <Text style={[s.roleText, { color: colors.primary }]}>
                             {user?.roles
-                                ? (Array.isArray(user.roles) ? user.roles[0] : user.roles)
+                                ? (() => {
+                                    const r = Array.isArray(user.roles) ? user.roles[0] : user.roles;
+                                    return typeof r === 'object' ? r?.name || 'Utilisateur' : r;
+                                  })()
                                 : 'Utilisateur'}
                         </Text>
                     </View>

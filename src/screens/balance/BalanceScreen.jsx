@@ -1,21 +1,18 @@
+import { SafeAreaView } from 'react-native-safe-area-context';
 import React, { useEffect, useState, useCallback, useRef } from 'react';
-import {
-    View, Text, StyleSheet, SafeAreaView, ActivityIndicator,
-    TextInput, RefreshControl, Animated, TouchableOpacity,
-    Alert, FlatList, Dimensions, ScrollView,
-} from 'react-native';
+import { View, Text, StyleSheet, ActivityIndicator, TextInput, RefreshControl, Animated, TouchableOpacity, Alert, FlatList, Dimensions, ScrollView,  } from 'react-native';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import Header from '../../components/Header';
 import { getBalance } from '../../services/balanceService';
 import { TRANSACTION_NATURES } from '../../constants';
-import { useAppTheme } from '../../theme/theme';
+import { useAppTheme, scaleSize, scaleFont } from '../../theme/theme';
 
 const { width: SW } = Dimensions.get('window');
 
 const BalanceScreen = () => {
     const navigation = useNavigation();
-    const { colors, scaleSize, scaleFont, isTablet } = useAppTheme();
+    const { colors, isTablet } = useAppTheme();
     const scrollY = useRef(new Animated.Value(0)).current;
 
     const [balance, setBalance] = useState(null);

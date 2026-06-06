@@ -1,15 +1,15 @@
+import { SafeAreaView } from 'react-native-safe-area-context';
 import React, { useState, useCallback, useMemo, useRef } from 'react';
-import {
-    View, Text, SectionList, StyleSheet, SafeAreaView,
-    ActivityIndicator, TextInput, RefreshControl,
-    TouchableOpacity, Alert, Animated,
-} from 'react-native';
+import { View, Text, SectionList, StyleSheet, ActivityIndicator, TextInput, RefreshControl, TouchableOpacity, Alert, Animated,  } from 'react-native';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import Header from '../../components/Header';
+import OptionsModal from '../../components/OptionsModal';
+import ConfirmDeleteModal from '../../components/ConfirmDeleteModal';
+import FloatingActionButton from '../../components/FloatingActionButton';
 import { getCharges, deleteCharge } from '../../services/chargeService';
 import { useAuth } from '../../context/AuthContext';
-import { useAppTheme } from '../../theme/theme';
+import { useAppTheme, scaleSize, scaleFont } from '../../theme/theme';
 
 const formatCurrency = (value) => {
     const amount = parseFloat(value);
@@ -33,13 +33,16 @@ const PAYMENT_LABELS = {
 
 const ChargeScreen = () => {
     const navigation = useNavigation();
-    const { colors, scaleSize, scaleFont, isTablet } = useAppTheme();
+    const { colors, isTablet } = useAppTheme();
     const { user: currentUser, hasPermission } = useAuth();
 
     const [charges,     setCharges]     = useState([]);
     const [loading,     setLoading]     = useState(true);
     const [refreshing,  setRefreshing]  = useState(false);
     const [searchText,  setSearchText]  = useState('');
+    const [deleteItem, setDeleteItem] = useState(null);
+    const [selectedItem, setSelectedItem] = useState(null);
+    const [optionsVisible, setOptionsVisible] = useState(false);
     const scrollY = useRef(new Animated.Value(0)).current;
 
     const canManage = hasPermission('charges');
@@ -48,13 +51,13 @@ const ChargeScreen = () => {
         try {
             setLoading(true);
             const [chargesData] = await Promise.all([
-                getCharges(navigation),
+                getCharges(),
             ]);
             const sorted = (chargesData || []).sort((a, b) => new Date(b.date) - new Date(a.date));
             setCharges(sorted);
         } catch (e) { Alert.alert('Erreur', e.message); }
         finally { setLoading(false); setRefreshing(false); }
-    }, [navigation]);
+    }, []);
 
     useFocusEffect(useCallback(() => { fetchData(); }, [fetchData]));
 
@@ -81,29 +84,30 @@ const ChargeScreen = () => {
     }, [filtered]);
 
     const navigateToForm = (mode, charge = null) => {
+        setOptionsVisible(false);
+        setSelectedItem(null);
         navigation.navigate('ChargeForm', { mode, chargeId: charge?.id });
     };
 
-    const handleDelete = (charge) => {
-        Alert.alert('Supprimer', 'Êtes-vous sûr de vouloir supprimer cette charge ?', [
-            { text: 'Annuler', style: 'cancel' },
-            {
-                text: 'Supprimer', style: 'destructive', onPress: async () => {
-                    try { await deleteCharge(charge.id, navigation); fetchData(); }
-                    catch (e) { Alert.alert('Erreur', e.message); }
-                }
-            },
-        ]);
+    const openOptions = (item) => {
+        setSelectedItem(item);
+        setOptionsVisible(true);
     };
 
-    const showOptions = (charge) => {
-        const options = [{ text: 'Voir', onPress: () => navigateToForm('view', charge) }];
-        if (canManage) {
-            options.push({ text: 'Modifier',   onPress: () => navigateToForm('edit', charge) });
-            options.push({ text: 'Supprimer',  onPress: () => handleDelete(charge), style: 'destructive' });
+    const handleDeleteRequest = (item) => {
+        setOptionsVisible(false);
+        setDeleteItem(item);
+    };
+
+    const handleDelete = async () => {
+        try {
+            await deleteCharge(deleteItem.id);
+            setDeleteItem(null);
+            setSelectedItem(null);
+            fetchData();
+        } catch (e) {
+            Alert.alert('Erreur', e.message);
         }
-        options.push({ text: 'Annuler', style: 'cancel' });
-        Alert.alert('Options', '', options);
     };
 
     const s = makeStyles(colors, scaleSize, scaleFont, isTablet);
@@ -128,7 +132,7 @@ const ChargeScreen = () => {
         const payLabel = PAYMENT_LABELS[item.payment_mode] || item.payment_mode;
 
         return (
-            <TouchableOpacity style={s.item} onPress={() => showOptions(item)} activeOpacity={0.75}>
+            <TouchableOpacity style={s.item} onPress={() => openOptions(item)} activeOpacity={0.75}>
                 {/* Date avatar */}
                 <View style={[s.dateBox, { backgroundColor: colors.dangerSoft }]}>
                     <Text style={[s.dateDay,   { color: colors.danger }]}>{day}</Text>
@@ -228,14 +232,21 @@ const ChargeScreen = () => {
             )}
 
             {/* ── FAB (admin only) ── */}
-            {canManage && (
-                <TouchableOpacity
-                    style={[s.fab, { backgroundColor: colors.primary }]}
-                    onPress={() => navigateToForm('create')}
-                >
-                    <Ionicons name="add" size={scaleSize(26)} color="#fff" />
-                </TouchableOpacity>
-            )}
+            <FloatingActionButton visible={canManage} onPress={() => navigateToForm('create')} />
+
+            <OptionsModal
+                visible={optionsVisible}
+                onClose={() => { setOptionsVisible(false); setSelectedItem(null); }}
+                onView={selectedItem ? () => navigateToForm('view', selectedItem) : null}
+                onEdit={selectedItem && canManage ? () => navigateToForm('edit', selectedItem) : null}
+                onDelete={selectedItem && canManage ? () => handleDeleteRequest(selectedItem) : null}
+            />
+            <ConfirmDeleteModal
+                visible={deleteItem !== null}
+                onCancel={() => setDeleteItem(null)}
+                onConfirm={handleDelete}
+                itemName={deleteItem ? deleteItem.commentaire : ''}
+            />
         </SafeAreaView>
     );
 };
@@ -297,13 +308,6 @@ const makeStyles = (colors, scaleSize, scaleFont, isTablet) => StyleSheet.create
     emptyTitle: { fontSize: scaleFont(17), fontWeight: '700', color: colors.text },
     emptySub:   { fontSize: scaleFont(13), color: colors.textMuted, marginTop: scaleSize(5) },
 
-    fab: {
-        position: 'absolute', bottom: scaleSize(24), right: scaleSize(20),
-        width: scaleSize(54), height: scaleSize(54), borderRadius: scaleSize(27),
-        justifyContent: 'center', alignItems: 'center',
-        elevation: 6, shadowColor: colors.primary,
-        shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 8,
-    },
 });
 
 export default ChargeScreen;

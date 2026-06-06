@@ -4,7 +4,7 @@ import {
     StyleSheet, ActivityIndicator, Dimensions,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useAppTheme } from '../theme/theme';
+import { useAppTheme, scaleSize, scaleFont } from '../theme/theme';
 
 const { width } = Dimensions.get('window');
 
@@ -15,7 +15,7 @@ const ConfirmDeleteModal = ({
     cancelText = 'Annuler',
     confirmText = 'Supprimer',
 }) => {
-    const { colors, scaleSize, scaleFont } = useAppTheme();
+    const { colors } = useAppTheme();
     const [isDeleting, setIsDeleting] = useState(false);
     const styles = makeStyles(colors, scaleSize, scaleFont);
 

@@ -1,13 +1,11 @@
+import { SafeAreaView } from 'react-native-safe-area-context';
 import React, { useState, useCallback } from 'react';
-import {
-    View, Text, FlatList, TouchableOpacity, SafeAreaView,
-    ActivityIndicator, RefreshControl, Alert, StyleSheet,
-} from 'react-native';
+import { View, Text, FlatList, TouchableOpacity, ActivityIndicator, RefreshControl, Alert, StyleSheet,  } from 'react-native';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { getSessions, terminateSession } from '../../services/sessionService';
 import { useAuth } from '../../context/AuthContext';
-import { useAppTheme } from '../../theme/theme';
+import { useAppTheme, scaleSize, scaleFont } from '../../theme/theme';
 import Header from '../../components/Header';
 
 const formatDate = (d) => {
@@ -23,7 +21,7 @@ const formatDate = (d) => {
 
 const SessionsScreen = () => {
     const navigation = useNavigation();
-    const { colors, scaleSize, scaleFont, isTablet } = useAppTheme();
+    const { colors, isTablet } = useAppTheme();
     const { hasPermission } = useAuth();
 
     const [sessions,  setSessions]  = useState([]);
