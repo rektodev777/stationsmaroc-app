@@ -22,10 +22,9 @@ export const TRANSACTION_NATURES = [
 ];
 
 export const PAYMENT_MODES = [
-    { value: 'cash', label: 'Espèces' },
-    { value: 'bank', label: 'Virement' },
-    { value: 'cheque', label: 'Chèque' },
-    { value: 'card', label: 'Carte bancaire' },
+    { value: 'espece',  label: 'Espèce'            },
+    { value: 'cheque',  label: 'Chèque'            },
+    { value: 'virement',label: 'Virement bancaire' },
 ];
 
 export const img = {

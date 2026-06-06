@@ -1,20 +1,19 @@
+import { SafeAreaView } from 'react-native-safe-area-context';
 import React, { useState, useCallback, useMemo } from 'react';
-import {
-    View, Text, FlatList, TouchableOpacity, SafeAreaView,
-    ActivityIndicator, TextInput, RefreshControl, Alert,
-    StyleSheet, Image,
-} from 'react-native';
+import { View, Text, FlatList, TouchableOpacity, ActivityIndicator, TextInput, RefreshControl, Alert, StyleSheet, Image,  } from 'react-native';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { getPartners, deletePartner } from '../../services/partnerService';
 import { useAuth } from '../../context/AuthContext';
-import { useAppTheme } from '../../theme/theme';
+import { useAppTheme, scaleSize, scaleFont } from '../../theme/theme';
 import Header from '../../components/Header';
+import OptionsModal from '../../components/OptionsModal';
 import ConfirmDeleteModal from '../../components/ConfirmDeleteModal';
+import FloatingActionButton from '../../components/FloatingActionButton';
 
 const PartnersScreen = () => {
     const navigation = useNavigation();
-    const { colors, scaleSize, scaleFont, isTablet } = useAppTheme();
+    const { colors, isTablet } = useAppTheme();
     const { hasPermission } = useAuth();
 
     const [partners,   setPartners]   = useState([]);
@@ -22,6 +21,8 @@ const PartnersScreen = () => {
     const [refreshing, setRefreshing] = useState(false);
     const [searchText, setSearchText] = useState('');
     const [deleteItem, setDeleteItem] = useState(null);
+    const [selectedItem, setSelectedItem] = useState(null);
+    const [optionsVisible, setOptionsVisible] = useState(false);
 
     const canManage = hasPermission('partners');
 
@@ -46,13 +47,26 @@ const PartnersScreen = () => {
         ), [partners, searchText]);
 
     const goToForm = (mode, partner) => {
+        setOptionsVisible(false);
+        setSelectedItem(null);
         navigation.navigate('PartnerForm', { mode, partnerId: partner ? partner.id : null });
+    };
+
+    const openOptions = (item) => {
+        setSelectedItem(item);
+        setOptionsVisible(true);
+    };
+
+    const handleDeleteRequest = (item) => {
+        setOptionsVisible(false);
+        setDeleteItem(item);
     };
 
     const handleDelete = async () => {
         try {
             await deletePartner(deleteItem.id);
             setDeleteItem(null);
+            setSelectedItem(null);
             fetchData();
         } catch (e) {
             Alert.alert('Erreur', e.message || 'Échec de la suppression');
@@ -64,7 +78,7 @@ const PartnersScreen = () => {
     const renderItem = ({ item }) => (
         <TouchableOpacity
             style={s.card}
-            onPress={() => goToForm('view', item)}
+            onPress={() => openOptions(item)}
             activeOpacity={0.75}
         >
             <View style={s.cardRow}>
@@ -96,25 +110,6 @@ const PartnersScreen = () => {
                 </View>
                 <View style={[s.statusDot, { backgroundColor: item.status === 'active' ? colors.success : colors.textMuted }]} />
             </View>
-
-            {canManage && (
-                <View style={s.actionsRow}>
-                    <TouchableOpacity
-                        style={[s.actionBtn, { backgroundColor: colors.primary + '12' }]}
-                        onPress={() => goToForm('edit', item)}
-                    >
-                        <Ionicons name="pencil-outline" size={scaleSize(14)} color={colors.primary} />
-                        <Text style={[s.actionText, { color: colors.primary }]}>Modifier</Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity
-                        style={[s.actionBtn, { backgroundColor: colors.danger + '12' }]}
-                        onPress={() => setDeleteItem(item)}
-                    >
-                        <Ionicons name="trash-outline" size={scaleSize(14)} color={colors.danger} />
-                        <Text style={[s.actionText, { color: colors.danger }]}>Supprimer</Text>
-                    </TouchableOpacity>
-                </View>
-            )}
         </TouchableOpacity>
     );
 
@@ -188,15 +183,15 @@ const PartnersScreen = () => {
                 />
             )}
 
-            {canManage && (
-                <TouchableOpacity
-                    style={[s.fab, { backgroundColor: colors.primary }]}
-                    onPress={() => goToForm('create', null)}
-                >
-                    <Ionicons name="add" size={scaleSize(28)} color="#fff" />
-                </TouchableOpacity>
-            )}
+            <FloatingActionButton visible={canManage} onPress={() => goToForm('create', null)} />
 
+            <OptionsModal
+                visible={optionsVisible}
+                onClose={() => { setOptionsVisible(false); setSelectedItem(null); }}
+                onView={selectedItem ? () => goToForm('view', selectedItem) : null}
+                onEdit={selectedItem && canManage ? () => goToForm('edit', selectedItem) : null}
+                onDelete={selectedItem && canManage ? () => handleDeleteRequest(selectedItem) : null}
+            />
             <ConfirmDeleteModal
                 visible={deleteItem !== null}
                 onCancel={() => setDeleteItem(null)}
@@ -255,17 +250,6 @@ const makeStyles = (colors, scaleSize, scaleFont, isTablet) => StyleSheet.create
         width: scaleSize(10), height: scaleSize(10),
         borderRadius: scaleSize(5), marginLeft: scaleSize(8),
     },
-    actionsRow: {
-        flexDirection: 'row', gap: scaleSize(8),
-        marginTop: scaleSize(10), paddingTop: scaleSize(10),
-        borderTopWidth: 1, borderTopColor: colors.border,
-    },
-    actionBtn: {
-        flex: 1, flexDirection: 'row', alignItems: 'center',
-        justifyContent: 'center', borderRadius: scaleSize(8),
-        paddingVertical: scaleSize(7), gap: scaleSize(5),
-    },
-    actionText:  { fontSize: scaleFont(12), fontWeight: '600' },
     empty: {
         flex: 1, justifyContent: 'center', alignItems: 'center',
         paddingTop: scaleSize(60),
@@ -276,13 +260,6 @@ const makeStyles = (colors, scaleSize, scaleFont, isTablet) => StyleSheet.create
     },
     emptyTitle:  { fontSize: scaleFont(18), fontWeight: '700', color: colors.text },
     emptySub:    { fontSize: scaleFont(13), color: colors.textMuted, marginTop: scaleSize(6) },
-    fab: {
-        position: 'absolute', bottom: scaleSize(24), right: scaleSize(20),
-        width: scaleSize(56), height: scaleSize(56), borderRadius: scaleSize(28),
-        justifyContent: 'center', alignItems: 'center',
-        elevation: 6, shadowColor: '#000',
-        shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.25, shadowRadius: 8,
-    },
 });
 
 export default PartnersScreen;

@@ -1,52 +1,52 @@
+import { SafeAreaView } from 'react-native-safe-area-context';
 import React, { useState, useEffect } from 'react';
-import {
-    View, Text, StyleSheet, SafeAreaView, ScrollView,
-    TouchableOpacity, ActivityIndicator, TextInput,
-    KeyboardAvoidingView, Platform, Alert,
-} from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, TextInput, KeyboardAvoidingView, Platform, Alert,  } from 'react-native';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { getPaymentById, createPayment, updatePayment } from '../../services/paymentService';
-import { getSuppliers } from '../../services/supplierService';
-import { useAppTheme } from '../../theme/theme';
-import { PAYMENT_MODES } from '../../constants';
+import { apiClient } from '../../services/authService';
+import { useAppTheme, scaleSize, scaleFont } from '../../theme/theme';
 import Header from '../../components/Header';
+
+const PAYMENT_MODES = [
+    { label: 'Espèce',            value: 'espece',   icon: 'cash-outline' },
+    { label: 'Chèque',            value: 'cheque',   icon: 'document-text-outline' },
+    { label: 'Virement bancaire', value: 'virement', icon: 'swap-horizontal-outline' },
+];
 
 const PaymentFormScreen = () => {
     const navigation = useNavigation();
     const route      = useRoute();
-    const { paymentId, mode = 'create', preselectedSupplierId } = route.params || {};
+    const { paymentId, mode = 'create' } = route.params || {};
     const isView = mode === 'view';
     const isEdit = mode === 'edit';
-    const { colors, scaleSize, scaleFont, isTablet } = useAppTheme();
+    const { colors, isTablet } = useAppTheme();
 
     const [form, setForm] = useState({
-        supplier_id:  preselectedSupplierId || null,
+        purchase_id:  null,
         amount:       '',
-        date:         new Date().toISOString().split('T')[0],
-        payment_mode: 'cash',
-        notes:        '',
+        payment_mode: 'espece',
+        payment_date: new Date().toISOString().split('T')[0],
     });
-    const [suppliers, setSuppliers]     = useState([]);
+    const [purchases, setPurchases]     = useState([]);
     const [errors,    setErrors]        = useState({});
     const [loading,   setLoading]       = useState(true);
     const [submitting,setSubmitting]    = useState(false);
-    const [showSupplierPicker, setShowSupplierPicker] = useState(false);
+    const [showPurchasePicker, setShowPurchasePicker] = useState(false);
 
     useEffect(() => {
         const init = async () => {
             try {
-                const supData = await getSuppliers(navigation).catch(() => []);
-                setSuppliers(supData || []);
+                const res = await apiClient.get('/paiements/pending');
+                setPurchases(res.data?.data || []);
 
                 if (paymentId) {
                     const p = await getPaymentById(paymentId, navigation);
                     setForm({
-                        supplier_id:  p.supplier_id,
+                        purchase_id:  p.purchase_id,
                         amount:       p.amount ? p.amount.toString() : '',
-                        date:         p.date,
-                        payment_mode: p.payment_mode || 'cash',
-                        notes:        p.notes || '',
+                        payment_mode: p.payment_mode || 'espece',
+                        payment_date: p.date || p.payment_date,
                     });
                 }
             } catch (e) {
@@ -63,11 +63,13 @@ const PaymentFormScreen = () => {
         if (errors[key]) setErrors(p => ({ ...p, [key]: null }));
     };
 
+    const selectedPurchase = purchases.find(p => p.id === form.purchase_id);
+
     const validate = () => {
         const e = {};
-        if (!form.supplier_id)       e.supplier_id  = 'Fournisseur requis';
+        if (!form.purchase_id)       e.purchase_id  = 'Achat requis';
         if (!form.amount || parseFloat(form.amount) <= 0) e.amount = 'Montant invalide';
-        if (!form.date)              e.date          = 'Date requise';
+        if (!form.payment_date)      e.payment_date = 'Date requise';
         setErrors(e);
         return Object.keys(e).length === 0;
     };
@@ -77,8 +79,10 @@ const PaymentFormScreen = () => {
         setSubmitting(true);
         try {
             const payload = {
-                ...form,
-                amount: parseFloat(form.amount),
+                purchase_id: form.purchase_id,
+                amount:      parseFloat(form.amount),
+                payment_mode: form.payment_mode,
+                payment_date: form.payment_date,
             };
             if (isEdit) await updatePayment(paymentId, payload, navigation);
             else        await createPayment(payload, navigation);
@@ -92,8 +96,6 @@ const PaymentFormScreen = () => {
 
     const s = makeStyles(colors, scaleSize, scaleFont, isTablet);
 
-    const selectedSupplier = suppliers.find(s => s.id === form.supplier_id);
-
     if (loading) return (
         <SafeAreaView style={s.container}>
             <Header title="Chargement..." showBackButton />
@@ -101,54 +103,55 @@ const PaymentFormScreen = () => {
         </SafeAreaView>
     );
 
+    const title = isView ? "Détail paiement" : isEdit ? "Modifier paiement" : "Nouveau paiement";
+    const supplierName = selectedPurchase?.supplier?.name || '';
+
     return (
         <SafeAreaView style={s.container}>
-            <Header
-                title={isView ? "Détail paiement" : isEdit ? "Modifier paiement" : "Nouveau paiement"}
-                showBackButton
-            />
+            <Header title={title} showBackButton />
             <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
                 <ScrollView
                     showsVerticalScrollIndicator={false}
                     keyboardShouldPersistTaps="handled"
                     contentContainerStyle={{ padding: scaleSize(16), paddingBottom: scaleSize(60) }}
                 >
-
                     <SectionCard title="INFORMATIONS" icon="information-outline" colors={colors} scaleSize={scaleSize} scaleFont={scaleFont}>
 
-                        <FieldLabel label="Fournisseur *" error={errors.supplier_id} scaleFont={scaleFont} colors={colors} />
+                        <FieldLabel label="Achat *" error={errors.purchase_id} scaleFont={scaleFont} colors={colors} />
                         {isView ? (
                             <View style={s.readonlyField}>
                                 <Text style={[s.readonlyText, { color: colors.text }]}>
-                                    {selectedSupplier ? selectedSupplier.name : 'Non défini'}
+                                    {supplierName || 'Non défini'}
                                 </Text>
                             </View>
                         ) : (
                             <>
                                 <TouchableOpacity
-                                    style={[s.pickerBtn, errors.supplier_id && { borderColor: colors.danger }]}
-                                    onPress={() => setShowSupplierPicker(!showSupplierPicker)}
+                                    style={[s.pickerBtn, errors.purchase_id && { borderColor: colors.danger }]}
+                                    onPress={() => setShowPurchasePicker(!showPurchasePicker)}
                                 >
-                                    <Ionicons name="business-outline" size={scaleSize(16)} color={colors.primary} style={{ marginRight: scaleSize(8) }} />
-                                    <Text style={[s.pickerBtnText, { color: selectedSupplier ? colors.text : colors.textMuted }]}>
-                                        {selectedSupplier ? selectedSupplier.name : 'Sélectionner un fournisseur'}
+                                    <Ionicons name="cart-outline" size={scaleSize(16)} color={colors.primary} style={{ marginRight: scaleSize(8) }} />
+                                    <Text style={[s.pickerBtnText, { color: selectedPurchase ? colors.text : colors.textMuted }]}>
+                                        {selectedPurchase
+                                            ? `${supplierName} - ${selectedPurchase.total_price || ''} MAD`
+                                            : 'Sélectionner un achat'}
                                     </Text>
-                                    <Ionicons name={showSupplierPicker ? 'chevron-up' : 'chevron-down'} size={scaleSize(16)} color={colors.textMuted} />
+                                    <Ionicons name={showPurchasePicker ? 'chevron-up' : 'chevron-down'} size={scaleSize(16)} color={colors.textMuted} />
                                 </TouchableOpacity>
-                                {showSupplierPicker && (
+                                {showPurchasePicker && (
                                     <View style={[s.dropdown, { backgroundColor: colors.card, borderColor: colors.border }]}>
-                                        {suppliers.map(sup => (
+                                        {purchases.map(p => (
                                             <TouchableOpacity
-                                                key={sup.id}
-                                                style={[s.dropdownItem, form.supplier_id === sup.id && { backgroundColor: colors.primary + '12' }]}
-                                                onPress={() => { setField('supplier_id', sup.id); setShowSupplierPicker(false); }}
+                                                key={p.id}
+                                                style={[s.dropdownItem, form.purchase_id === p.id && { backgroundColor: colors.primary + '12' }]}
+                                                onPress={() => { setField('purchase_id', p.id); setShowPurchasePicker(false); }}
                                             >
-                                                <Text style={[s.dropdownText, { color: form.supplier_id === sup.id ? colors.primary : colors.text }]}>
-                                                    {sup.name}
+                                                <Text style={[s.dropdownText, { color: form.purchase_id === p.id ? colors.primary : colors.text, flex: 1 }]}>
+                                                    {p.supplier?.name || 'Inconnu'}
                                                 </Text>
-                                                {form.supplier_id === sup.id && (
-                                                    <Ionicons name="checkmark" size={scaleSize(16)} color={colors.primary} />
-                                                )}
+                                                <Text style={[s.dropdownText, { color: colors.textMuted }]}>
+                                                    {p.total_price} MAD
+                                                </Text>
                                             </TouchableOpacity>
                                         ))}
                                     </View>
@@ -168,16 +171,16 @@ const PaymentFormScreen = () => {
                                 keyboardType="decimal-pad"
                                 editable={!isView}
                             />
-                            <Text style={[s.currency, { color: colors.textMuted }]}>MAD</Text>
+                            <Text style={[s.currencyLabel, { color: colors.textMuted }]}>MAD</Text>
                         </View>
 
-                        <FieldLabel label="Date *" error={errors.date} scaleFont={scaleFont} colors={colors} />
+                        <FieldLabel label="Date de paiement *" error={errors.payment_date} scaleFont={scaleFont} colors={colors} />
                         <View style={[s.inputRow, isView && { backgroundColor: colors.surface2 }]}>
                             <Ionicons name="calendar-outline" size={scaleSize(16)} color={colors.primary} style={{ marginRight: scaleSize(8) }} />
                             <TextInput
                                 style={[s.input, { color: colors.text }]}
-                                value={form.date}
-                                onChangeText={v => setField('date', v)}
+                                value={form.payment_date}
+                                onChangeText={v => setField('payment_date', v)}
                                 placeholder="YYYY-MM-DD"
                                 placeholderTextColor={colors.textMuted}
                                 editable={!isView}
@@ -202,28 +205,13 @@ const PaymentFormScreen = () => {
                                         onPress={() => !isView && setField('payment_mode', pm.value)}
                                         disabled={isView}
                                     >
-                                        <Text style={[
-                                            s.chipText,
-                                            { color: isActive ? '#fff' : colors.primary },
-                                        ]}>
+                                        <Ionicons name={pm.icon} size={scaleSize(14)} color={isActive ? '#fff' : colors.primary} style={{ marginRight: scaleSize(4) }} />
+                                        <Text style={[s.chipText, { color: isActive ? '#fff' : colors.primary }]}>
                                             {pm.label}
                                         </Text>
                                     </TouchableOpacity>
                                 );
                             })}
-                        </View>
-
-                        <FieldLabel label="Notes" scaleFont={scaleFont} colors={colors} />
-                        <View style={[s.inputRow, { alignItems: 'flex-start', paddingVertical: scaleSize(10) }, isView && { backgroundColor: colors.surface2 }]}>
-                            <TextInput
-                                style={[s.input, { color: colors.text, height: scaleSize(80), textAlignVertical: 'top' }]}
-                                value={form.notes}
-                                onChangeText={v => setField('notes', v)}
-                                placeholder="Notes optionnelles..."
-                                placeholderTextColor={colors.textMuted}
-                                multiline
-                                editable={!isView}
-                            />
                         </View>
                     </SectionCard>
 
@@ -311,7 +299,7 @@ const makeStyles = (colors, scaleSize, scaleFont, isTablet) => StyleSheet.create
         marginBottom: scaleSize(14),
     },
     input:          { flex: 1, fontSize: scaleFont(14) },
-    currency:       { fontSize: scaleFont(13), fontWeight: '600', marginLeft: scaleSize(8) },
+    currencyLabel:  { fontSize: scaleFont(13), fontWeight: '600', marginLeft: scaleSize(8) },
     readonlyField: {
         backgroundColor: colors.surface2, borderRadius: scaleSize(12),
         borderWidth: 1, borderColor: colors.border,
@@ -321,9 +309,9 @@ const makeStyles = (colors, scaleSize, scaleFont, isTablet) => StyleSheet.create
     readonlyText:   { fontSize: scaleFont(14) },
     chipRow:        { flexDirection: 'row', flexWrap: 'wrap', gap: scaleSize(8), marginBottom: scaleSize(14) },
     chip: {
+        flexDirection: 'row', alignItems: 'center',
         borderRadius: scaleSize(10), borderWidth: 1.5,
         paddingVertical: scaleSize(10), paddingHorizontal: scaleSize(16),
-        alignItems: 'center',
     },
     chipText:       { fontSize: scaleFont(12), fontWeight: '700' },
     submitBtn: {

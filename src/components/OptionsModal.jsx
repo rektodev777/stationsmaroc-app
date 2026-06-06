@@ -1,11 +1,15 @@
 import React from 'react';
-import { Modal, View, TouchableOpacity, Text, StyleSheet, StatusBar } from 'react-native';
+import { Modal, View, TouchableOpacity, Text, StyleSheet, Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useAppTheme } from '../theme/theme';
+import { useAppTheme, scaleSize, scaleFont } from '../theme/theme';
+
+const BOTTOM_SAFE = Platform.OS === 'ios' ? 34 : 16;
 
 const OptionsModal = ({ visible, onClose, onView, onEdit, onDelete }) => {
-    const { colors, scaleSize, scaleFont } = useAppTheme();
+    const { colors } = useAppTheme();
     const styles = makeStyles(colors, scaleSize, scaleFont);
+
+    const hasAny = onView || onEdit || onDelete;
 
     const Option = ({ text, icon, onPress, danger, cancel }) => (
         <TouchableOpacity
@@ -28,8 +32,7 @@ const OptionsModal = ({ visible, onClose, onView, onEdit, onDelete }) => {
     );
 
     return (
-        <Modal animationType="slide" transparent visible={visible} onRequestClose={onClose}>
-            <StatusBar barStyle="light-content" backgroundColor="rgba(0,0,0,0.5)" />
+        <Modal animationType="slide" transparent visible={visible} onRequestClose={onClose} statusBarTranslucent>
             <View style={styles.overlay}>
                 <TouchableOpacity style={StyleSheet.absoluteFill} onPress={onClose} activeOpacity={1} />
                 <View style={styles.sheet}>
@@ -37,7 +40,7 @@ const OptionsModal = ({ visible, onClose, onView, onEdit, onDelete }) => {
                     {onView && <Option text="Voir les détails" icon="eye-outline" onPress={onView} />}
                     {onEdit && <Option text="Modifier" icon="pencil-outline" onPress={onEdit} />}
                     {onDelete && <Option text="Supprimer" icon="trash-outline" onPress={onDelete} danger />}
-                    <View style={styles.separator} />
+                    {hasAny && <View style={styles.separator} />}
                     <Option text="Annuler" onPress={onClose} cancel />
                 </View>
             </View>
@@ -46,12 +49,12 @@ const OptionsModal = ({ visible, onClose, onView, onEdit, onDelete }) => {
 };
 
 const makeStyles = (colors, scaleSize, scaleFont) => StyleSheet.create({
-    overlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.5)' },
+    overlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.45)' },
     sheet: {
         backgroundColor: colors.card,
         borderTopLeftRadius: scaleSize(20),
         borderTopRightRadius: scaleSize(20),
-        paddingBottom: scaleSize(30),
+        paddingBottom: BOTTOM_SAFE,
         paddingTop: scaleSize(8),
     },
     handle: {
@@ -59,15 +62,20 @@ const makeStyles = (colors, scaleSize, scaleFont) => StyleSheet.create({
         borderRadius: scaleSize(2), backgroundColor: colors.border,
         alignSelf: 'center', marginBottom: scaleSize(12),
     },
+    separator: {
+        height: StyleSheet.hairlineWidth,
+        backgroundColor: colors.border,
+        marginHorizontal: scaleSize(20),
+        marginVertical: scaleSize(4),
+    },
     option: {
         flexDirection: 'row', alignItems: 'center',
         paddingVertical: scaleSize(15), paddingHorizontal: scaleSize(20),
-        borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border,
     },
     cancelOption: {
         marginHorizontal: scaleSize(16), marginTop: scaleSize(8),
         borderRadius: scaleSize(12), borderWidth: 1,
-        borderColor: colors.border, borderBottomWidth: 1,
+        borderColor: colors.border,
         backgroundColor: colors.background,
     },
     optionText: { fontSize: scaleFont(15), fontWeight: '500', color: colors.text },

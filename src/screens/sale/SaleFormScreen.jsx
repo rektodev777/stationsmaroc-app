@@ -1,13 +1,10 @@
+import { SafeAreaView } from 'react-native-safe-area-context';
 import React, { useState, useEffect } from 'react';
-import {
-    View, Text, StyleSheet, SafeAreaView, ScrollView,
-    TouchableOpacity, ActivityIndicator, TextInput,
-    KeyboardAvoidingView, Platform, Alert,
-} from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, TextInput, KeyboardAvoidingView, Platform, Alert,  } from 'react-native';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { getSaleById, createSale, updateSale } from '../../services/saleService';
-import { useAppTheme } from '../../theme/theme';
+import { useAppTheme, scaleSize, scaleFont } from '../../theme/theme';
 import Header from '../../components/Header';
 
 const SaleFormScreen = () => {
@@ -16,7 +13,7 @@ const SaleFormScreen = () => {
     const { saleId, mode = 'create' } = route.params || {};
     const isView = mode === 'view';
     const isEdit = mode === 'edit';
-    const { colors, scaleSize, scaleFont, isTablet } = useAppTheme();
+    const { colors, isTablet } = useAppTheme();
 
     const [form, setForm] = useState({
         start_date:         new Date().toISOString().split('T')[0],

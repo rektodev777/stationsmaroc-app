@@ -1,14 +1,11 @@
+import { SafeAreaView } from 'react-native-safe-area-context';
 import React, { useState, useEffect } from 'react';
-import {
-    View, Text, TextInput, TouchableOpacity, StyleSheet,
-    SafeAreaView, ScrollView, ActivityIndicator, Alert,
-    Platform,
-} from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, StyleSheet, ScrollView, ActivityIndicator, Alert, Platform,  } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import Header from '../../components/Header';
 import { createCharge, updateCharge, getChargeById } from '../../services/chargeService';
-import { useAppTheme } from '../../theme/theme';
+import { useAppTheme, scaleSize, scaleFont } from '../../theme/theme';
 import { format, parseISO } from 'date-fns';
 // import DatePickerField from '../../components/form/DatePickerField';
 
@@ -16,13 +13,12 @@ const PAYMENT_OPTIONS = [
     { label: 'Espèce',            value: 'espece',   icon: 'cash-outline'             },
     { label: 'Chèque',            value: 'cheque',   icon: 'document-text-outline'    },
     { label: 'Virement bancaire', value: 'virement', icon: 'swap-horizontal-outline'  },
-    { label: 'Carte bancaire',    value: 'carte',    icon: 'card-outline'             },
 ];
 
 const ChargeFormScreen = () => {
     const navigation = useNavigation();
     const route      = useRoute();
-    const { colors, scaleSize, scaleFont, isTablet } = useAppTheme();
+    const { colors, isTablet } = useAppTheme();
 
     const { chargeId, mode = 'create' } = route.params || {};
     const isEdit     = mode === 'edit';
@@ -43,12 +39,13 @@ const ChargeFormScreen = () => {
         if (!chargeId) return;
         (async () => {
             try {
-                const data = await getChargeById(chargeId, navigation);
+                const data = await getChargeById(chargeId);
+                const charge = data.charge || data;
                 setForm({
-                    montant:      data.montant?.toString() || '',
-                    payment_mode: data.payment_mode || 'espece',
-                    date:         data.date ? format(parseISO(data.date), 'yyyy-MM-dd') : format(new Date(), 'yyyy-MM-dd'),
-                    commentaire:  data.commentaire || '',
+                    montant:      charge.montant?.toString() || '',
+                    payment_mode: charge.payment_mode || 'espece',
+                    date:         charge.date ? format(parseISO(charge.date), 'yyyy-MM-dd') : format(new Date(), 'yyyy-MM-dd'),
+                    commentaire:  charge.commentaire || '',
                 });
             } catch (e) {
                 Alert.alert('Erreur', e.message);
@@ -76,8 +73,8 @@ const ChargeFormScreen = () => {
         if (isViewMode || !validate()) return;
         setSubmitting(true);
         try {
-            if (isEdit) await updateCharge(chargeId, form, navigation);
-            else        await createCharge(form, navigation);
+            if (isEdit) await updateCharge(chargeId, form);
+            else        await createCharge(form);
             navigation.goBack();
         } catch (e) { Alert.alert('Erreur', e.message); }
         finally     { setSubmitting(false); }
@@ -152,13 +149,20 @@ const ChargeFormScreen = () => {
                                 </Text>
                             </View>
                         ) : (
-                            <></>
-                            // <DatePickerField
-                            //     date={form.date}
-                            //     onDateChange={v => setField('date', v)}
-                            //     disabled={isViewMode}
-                            //     error={errors.date}
-                            // />
+                            <View style={[s.inputRow, errors.date && s.inputErr]}>
+                                <View style={s.inputIcon}>
+                                    <Ionicons name="calendar-outline" size={scaleSize(17)}
+                                        color={errors.date ? colors.danger : colors.primary} />
+                                </View>
+                                <TextInput
+                                    style={[s.input, { color: colors.text }]}
+                                    placeholder="AAAA-MM-JJ"
+                                    placeholderTextColor={colors.textMuted}
+                                    value={form.date}
+                                    onChangeText={v => setField('date', v)}
+                                    editable={!isViewMode}
+                                />
+                            </View>
                         )}
                         {errors.date ? (
                             <View style={s.errRow}>

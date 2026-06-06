@@ -1,18 +1,15 @@
+import { SafeAreaView } from 'react-native-safe-area-context';
 import React, { useState, useCallback, useRef } from 'react';
-import {
-    View, Text, FlatList, StyleSheet, SafeAreaView,
-    ActivityIndicator, TextInput, RefreshControl,
-    TouchableOpacity, Alert, Animated,
-} from 'react-native';
+import { View, Text, FlatList, StyleSheet, ActivityIndicator, TextInput, RefreshControl, TouchableOpacity, Alert, Animated,  } from 'react-native';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import Header from '../../components/Header';
 import { getStocks } from '../../services/stockService';
-import { useAppTheme } from '../../theme/theme';
+import { useAppTheme, scaleSize, scaleFont } from '../../theme/theme';
 
 const StockScreen = () => {
     const navigation = useNavigation();
-    const { colors, scaleSize, scaleFont, isTablet } = useAppTheme();
+    const { colors, isTablet } = useAppTheme();
 
     const [stocks,     setStocks]     = useState([]);
     const [filtered,   setFiltered]   = useState([]);

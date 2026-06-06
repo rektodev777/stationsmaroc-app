@@ -1,24 +1,26 @@
+import { SafeAreaView } from 'react-native-safe-area-context';
 import React, { useState, useEffect } from 'react';
-import {
-    View, Text, TextInput, TouchableOpacity, StyleSheet,
-    SafeAreaView, ScrollView, ActivityIndicator, Alert,
-} from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, StyleSheet, ScrollView, ActivityIndicator, Alert,  } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import Header from '../../components/Header';
 import { createUser, updateUser } from '../../services/userService';
 import { apiClient } from '../../services/authService';
 import { ROLES } from '../../constants';
-import { useAppTheme } from '../../theme/theme';
+import { useAppTheme, scaleSize } from '../../theme/theme';
 
 const UserFormScreen = () => {
     const navigation = useNavigation();
     const route = useRoute();
-    const { colors, scaleSize } = useAppTheme();
+    const { colors } = useAppTheme();
 
     const existing = route.params?.user || null;
     const isEdit = !!existing;
-    const existingRoles = existing?.roles ? (Array.isArray(existing.roles) ? existing.roles : [existing.roles]) : [];
+    const existingRoles = existing?.roles
+        ? (Array.isArray(existing.roles)
+            ? existing.roles.map(r => typeof r === 'object' ? r.name : r)
+            : [existing.roles].map(r => typeof r === 'object' ? r.name : r))
+        : [];
 
     const [availableRoles, setAvailableRoles] = useState(Object.values(ROLES));
     const [form, setForm] = useState({
@@ -66,8 +68,11 @@ const UserFormScreen = () => {
         if (!validate()) return;
         setLoading(true);
         try {
-            const payload = { ...form };
-            if (isEdit && !form.password) delete payload.password;
+            const payload = { ...form, password_confirmation: form.password };
+            if (isEdit && !form.password) {
+                delete payload.password;
+                delete payload.password_confirmation;
+            }
             if (isEdit) await updateUser(existing.id, payload, navigation);
             else await createUser(payload, navigation);
             navigation.goBack();

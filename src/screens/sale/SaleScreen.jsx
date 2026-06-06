@@ -1,26 +1,27 @@
+import { SafeAreaView } from 'react-native-safe-area-context';
 import React, { useState, useCallback, useMemo } from 'react';
-import {
-    View, Text, FlatList, TouchableOpacity, SafeAreaView,
-    ActivityIndicator, TextInput, RefreshControl, Alert,
-    StyleSheet,
-} from 'react-native';
+import { View, Text, FlatList, TouchableOpacity, ActivityIndicator, TextInput, RefreshControl, Alert, StyleSheet,  } from 'react-native';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { getSales, deleteSale } from '../../services/saleService';
-import { useAppTheme } from '../../theme/theme';
+import { useAppTheme, scaleSize, scaleFont } from '../../theme/theme';
 import { useAuth } from '../../context/AuthContext';
 import Header from '../../components/Header';
+import OptionsModal from '../../components/OptionsModal';
 import ConfirmDeleteModal from '../../components/ConfirmDeleteModal';
+import FloatingActionButton from '../../components/FloatingActionButton';
 
 const SaleScreen = () => {
     const navigation = useNavigation();
-    const { colors, scaleSize, scaleFont, isTablet } = useAppTheme();
-    const { user, hasPermission, hasRole } = useAuth();
+    const { colors, isTablet } = useAppTheme();
+    const { user, hasPermission } = useAuth();
 
     const [sales, setSales] = useState([]);
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
     const [searchText, setSearchText] = useState('');
+    const [selectedItem, setSelectedItem] = useState(null);
+    const [optionsVisible, setOptionsVisible] = useState(false);
     const [deleteItem, setDeleteItem] = useState(null);
 
     const canManage = hasPermission('sales');
@@ -50,17 +51,30 @@ const SaleScreen = () => {
         ), [sales, searchText]);
 
     const goToForm = (mode, sale) => {
+        setOptionsVisible(false);
+        setSelectedItem(null);
         navigation.navigate('SaleForm', { mode, saleId: sale ? sale.id : null });
+    };
+
+    const openOptions = (item) => {
+        setSelectedItem(item);
+        setOptionsVisible(true);
     };
 
     const handleDelete = async () => {
         try {
             await deleteSale(deleteItem.id, navigation);
             setDeleteItem(null);
+            setSelectedItem(null);
             fetchData();
         } catch (e) {
             Alert.alert('Erreur', e.message);
         }
+    };
+
+    const handleDeleteRequest = (item) => {
+        setOptionsVisible(false);
+        setDeleteItem(item);
     };
 
     const fmt = v => parseFloat(v || 0).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
@@ -84,14 +98,12 @@ const SaleScreen = () => {
         return (
             <TouchableOpacity
                 style={s.card}
-                onPress={() => goToForm('view', item)}
+                onPress={() => openOptions(item)}
                 activeOpacity={0.75}
             >
-                {/* Left accent */}
                 <View style={[s.cardAccent, { backgroundColor: colors.primary }]} />
 
                 <View style={s.cardBody}>
-                    {/* Row 1 — Date range + montant */}
                     <View style={s.cardRow}>
                         <View style={[s.supplierAvatar, { backgroundColor: colors.primary + '18' }]}>
                             <Text style={[s.supplierLetter, { color: colors.primary }]}>V</Text>
@@ -114,7 +126,6 @@ const SaleScreen = () => {
                         </View>
                     </View>
 
-                    {/* Row 2 — TPE + statut */}
                     <View style={[s.cardRow, { marginTop: scaleSize(10) }]}>
                         <View style={s.metaChip}>
                             <Ionicons name="card-outline" size={scaleSize(12)} color={colors.textMuted} />
@@ -132,26 +143,6 @@ const SaleScreen = () => {
                             </View>
                         )}
                     </View>
-
-                    {/* Actions */}
-                    {canManage && (
-                        <View style={s.actionsRow}>
-                            <TouchableOpacity
-                                style={[s.actionBtn, { backgroundColor: colors.primary + '12' }]}
-                                onPress={() => goToForm('edit', item)}
-                            >
-                                <Ionicons name="pencil-outline" size={scaleSize(14)} color={colors.primary} />
-                                <Text style={[s.actionText, { color: colors.primary }]}>Modifier</Text>
-                            </TouchableOpacity>
-                            <TouchableOpacity
-                                style={[s.actionBtn, { backgroundColor: colors.danger + '12' }]}
-                                onPress={() => setDeleteItem(item)}
-                            >
-                                <Ionicons name="trash-outline" size={scaleSize(14)} color={colors.danger} />
-                                <Text style={[s.actionText, { color: colors.danger }]}>Supprimer</Text>
-                            </TouchableOpacity>
-                        </View>
-                    )}
                 </View>
             </TouchableOpacity>
         );
@@ -227,14 +218,18 @@ const SaleScreen = () => {
                 />
             )}
 
-            {canManage && (
-                <TouchableOpacity
-                    style={[s.fab, { backgroundColor: colors.primary }]}
-                    onPress={() => goToForm('create', null)}
-                >
-                    <Ionicons name="add" size={scaleSize(28)} color="#fff" />
-                </TouchableOpacity>
-            )}
+            <FloatingActionButton
+                visible={canManage}
+                onPress={() => goToForm('create', null)}
+            />
+
+            <OptionsModal
+                visible={optionsVisible}
+                onClose={() => { setOptionsVisible(false); setSelectedItem(null); }}
+                onView={selectedItem ? () => goToForm('view', selectedItem) : null}
+                onEdit={selectedItem && canManage ? () => goToForm('edit', selectedItem) : null}
+                onDelete={selectedItem && canManage ? () => handleDeleteRequest(selectedItem) : null}
+            />
 
             <ConfirmDeleteModal
                 visible={deleteItem !== null}
@@ -295,17 +290,6 @@ const makeStyles = (colors, scaleSize, scaleFont, isTablet) => StyleSheet.create
     metaText:    { fontSize: scaleFont(11), color: colors.textMuted },
     statusBadge: { borderRadius: scaleSize(20), paddingHorizontal: scaleSize(10), paddingVertical: scaleSize(3), marginLeft: 'auto' },
     statusText:  { fontSize: scaleFont(11), fontWeight: '700' },
-    actionsRow: {
-        flexDirection: 'row', gap: scaleSize(8),
-        marginTop: scaleSize(10), paddingTop: scaleSize(10),
-        borderTopWidth: 1, borderTopColor: colors.border,
-    },
-    actionBtn: {
-        flex: 1, flexDirection: 'row', alignItems: 'center',
-        justifyContent: 'center', borderRadius: scaleSize(8),
-        paddingVertical: scaleSize(7), gap: scaleSize(5),
-    },
-    actionText:  { fontSize: scaleFont(12), fontWeight: '600' },
     empty: {
         flex: 1, justifyContent: 'center', alignItems: 'center',
         paddingTop: scaleSize(60),
@@ -316,13 +300,6 @@ const makeStyles = (colors, scaleSize, scaleFont, isTablet) => StyleSheet.create
     },
     emptyTitle:  { fontSize: scaleFont(18), fontWeight: '700', color: colors.text },
     emptySub:    { fontSize: scaleFont(13), color: colors.textMuted, marginTop: scaleSize(6) },
-    fab: {
-        position: 'absolute', bottom: scaleSize(24), right: scaleSize(20),
-        width: scaleSize(56), height: scaleSize(56), borderRadius: scaleSize(28),
-        justifyContent: 'center', alignItems: 'center',
-        elevation: 6, shadowColor: '#000',
-        shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.25, shadowRadius: 8,
-    },
 });
 
 export default SaleScreen;

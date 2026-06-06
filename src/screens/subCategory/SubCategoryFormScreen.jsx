@@ -1,13 +1,10 @@
+import { SafeAreaView } from 'react-native-safe-area-context';
 import React, { useState, useEffect } from 'react';
-import {
-    View, Text, StyleSheet, SafeAreaView, ScrollView,
-    TouchableOpacity, ActivityIndicator, TextInput,
-    KeyboardAvoidingView, Platform, Alert, Switch,
-} from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, TextInput, KeyboardAvoidingView, Platform, Alert, Switch,  } from 'react-native';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { getSubCategoryById, createSubCategory, updateSubCategory } from '../../services/subCategoryService';
-import { useAppTheme } from '../../theme/theme';
+import { useAppTheme, scaleSize, scaleFont } from '../../theme/theme';
 import Header from '../../components/Header';
 
 const SubCategoryFormScreen = () => {
@@ -16,7 +13,7 @@ const SubCategoryFormScreen = () => {
     const { id, mode = 'create', subCategoryData } = route.params || {};
     const isView = mode === 'view';
     const isEdit = mode === 'edit';
-    const { colors, scaleSize, scaleFont, isTablet } = useAppTheme();
+    const { colors, isTablet } = useAppTheme();
 
     const [name,       setName]       = useState('');
     const [active,     setActive]     = useState(true);

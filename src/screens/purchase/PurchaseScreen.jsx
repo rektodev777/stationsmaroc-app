@@ -1,16 +1,15 @@
+import { SafeAreaView } from 'react-native-safe-area-context';
 import React, { useState, useCallback, useMemo } from 'react';
-import {
-    View, Text, FlatList, TouchableOpacity, SafeAreaView,
-    ActivityIndicator, TextInput, RefreshControl, Alert,
-    StyleSheet,
-} from 'react-native';
+import { View, Text, FlatList, TouchableOpacity, ActivityIndicator, TextInput, RefreshControl, Alert, StyleSheet,  } from 'react-native';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { getPurchases, deletePurchase } from '../../services/purchaseService';
 import { useAuth } from '../../context/AuthContext';
-import { useAppTheme } from '../../theme/theme';
+import { useAppTheme, scaleSize, scaleFont } from '../../theme/theme';
 import Header from '../../components/Header';
+import OptionsModal from '../../components/OptionsModal';
 import ConfirmDeleteModal from '../../components/ConfirmDeleteModal';
+import FloatingActionButton from '../../components/FloatingActionButton';
 
 const STATUS_CONFIG = {
     paid:             { label: 'Payé',             color: '#059669', bg: '#D1FAE5' },
@@ -20,13 +19,15 @@ const STATUS_CONFIG = {
 
 const PurchaseScreen = () => {
     const navigation = useNavigation();
-    const { colors, scaleSize, scaleFont, isTablet } = useAppTheme();
+    const { colors, isTablet } = useAppTheme();
     const { user: currentUser, hasPermission } = useAuth();
 
     const [purchases,    setPurchases]    = useState([]);
     const [loading,      setLoading]      = useState(true);
     const [refreshing,   setRefreshing]   = useState(false);
     const [searchText,   setSearchText]   = useState('');
+    const [selectedItem, setSelectedItem] = useState(null);
+    const [optionsVisible, setOptionsVisible] = useState(false);
     const [deleteItem,   setDeleteItem]   = useState(null);
 
     const canManage = hasPermission('purchases');
@@ -37,7 +38,7 @@ const PurchaseScreen = () => {
             const [data] = await Promise.all([
                 getPurchases(navigation),
             ]);
-            const sorted = (data || []).sort((a, b) => new Date(b.date) - new Date(a.date));
+            const sorted = (data || []).sort((a, b) => new Date(b.purchase_date || b.date) - new Date(a.purchase_date || a.date));
             setPurchases(sorted);
         } catch (e) {
             Alert.alert('Erreur', e.message);
@@ -52,21 +53,34 @@ const PurchaseScreen = () => {
     const filtered = useMemo(() =>
         purchases.filter(p =>
             ((p.supplier && p.supplier.name) || '').toLowerCase().includes(searchText.toLowerCase()) ||
-            (p.reference || '').toLowerCase().includes(searchText.toLowerCase())
+            ((p.product && p.product.name) || '').toLowerCase().includes(searchText.toLowerCase())
         ), [purchases, searchText]);
 
     const goToForm = (mode, purchase) => {
+        setOptionsVisible(false);
+        setSelectedItem(null);
         navigation.navigate('PurchaseForm', { mode, purchaseId: purchase ? purchase.id : null });
+    };
+
+    const openOptions = (item) => {
+        setSelectedItem(item);
+        setOptionsVisible(true);
     };
 
     const handleDelete = async () => {
         try {
             await deletePurchase(deleteItem.id, navigation);
             setDeleteItem(null);
+            setSelectedItem(null);
             fetchData();
         } catch (e) {
             Alert.alert('Erreur', e.message);
         }
+    };
+
+    const handleDeleteRequest = (item) => {
+        setOptionsVisible(false);
+        setDeleteItem(item);
     };
 
     const fmt = v => parseFloat(v || 0).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
@@ -81,21 +95,19 @@ const PurchaseScreen = () => {
     const s = makeStyles(colors, scaleSize, scaleFont, isTablet);
 
     const renderItem = ({ item }) => {
-        const st = STATUS_CONFIG[item.payment_status] || STATUS_CONFIG.unpaid;
+        const st = STATUS_CONFIG[item.status || item.payment_status] || STATUS_CONFIG.unpaid;
         const supplierName = (item.supplier && item.supplier.name) || 'Fournisseur inconnu';
-        const itemCount = (item.items && item.items.length) || 0;
+        const productName = (item.product && item.product.name) || '';
 
         return (
             <TouchableOpacity
                 style={s.card}
-                onPress={() => goToForm('view', item)}
+                onPress={() => openOptions(item)}
                 activeOpacity={0.75}
             >
-                {/* Left accent */}
                 <View style={[s.cardAccent, { backgroundColor: st.color }]} />
 
                 <View style={s.cardBody}>
-                    {/* Row 1 — Fournisseur + montant */}
                     <View style={s.cardRow}>
                         <View style={[s.supplierAvatar, { backgroundColor: colors.primary + '18' }]}>
                             <Text style={[s.supplierLetter, { color: colors.primary }]}>
@@ -104,52 +116,31 @@ const PurchaseScreen = () => {
                         </View>
                         <View style={{ flex: 1 }}>
                             <Text style={s.supplierName} numberOfLines={1}>{supplierName}</Text>
-                            {item.reference ? (
-                                <Text style={s.reference}>Réf: {item.reference}</Text>
+                            {productName ? (
+                                <Text style={s.reference}>{productName}</Text>
                             ) : null}
                         </View>
                         <View style={{ alignItems: 'flex-end' }}>
                             <Text style={[s.amount, { color: colors.primary }]}>
-                                {fmt(item.total_amount)}
+                                {fmt(item.total_price || item.total_amount)}
                             </Text>
                             <Text style={s.currency}>MAD</Text>
                         </View>
                     </View>
 
-                    {/* Row 2 — Date + articles + statut */}
                     <View style={[s.cardRow, { marginTop: scaleSize(10) }]}>
                         <View style={s.metaChip}>
                             <Ionicons name="calendar-outline" size={scaleSize(12)} color={colors.textMuted} />
-                            <Text style={s.metaText}>{formatDate(item.date)}</Text>
+                            <Text style={s.metaText}>{formatDate(item.purchase_date || item.date)}</Text>
                         </View>
                         <View style={s.metaChip}>
                             <Ionicons name="cube-outline" size={scaleSize(12)} color={colors.textMuted} />
-                            <Text style={s.metaText}>{itemCount} article{itemCount > 1 ? 's' : ''}</Text>
+                            <Text style={s.metaText}>Qté: {item.quantity || 0}</Text>
                         </View>
                         <View style={[s.statusBadge, { backgroundColor: st.bg }]}>
                             <Text style={[s.statusText, { color: st.color }]}>{st.label}</Text>
                         </View>
                     </View>
-
-                    {/* Actions */}
-                    {canManage && (
-                        <View style={s.actionsRow}>
-                            <TouchableOpacity
-                                style={[s.actionBtn, { backgroundColor: colors.primary + '12' }]}
-                                onPress={() => goToForm('edit', item)}
-                            >
-                                <Ionicons name="pencil-outline" size={scaleSize(14)} color={colors.primary} />
-                                <Text style={[s.actionText, { color: colors.primary }]}>Modifier</Text>
-                            </TouchableOpacity>
-                            <TouchableOpacity
-                                style={[s.actionBtn, { backgroundColor: colors.danger + '12' }]}
-                                onPress={() => setDeleteItem(item)}
-                            >
-                                <Ionicons name="trash-outline" size={scaleSize(14)} color={colors.danger} />
-                                <Text style={[s.actionText, { color: colors.danger }]}>Supprimer</Text>
-                            </TouchableOpacity>
-                        </View>
-                    )}
                 </View>
             </TouchableOpacity>
         );
@@ -163,8 +154,8 @@ const PurchaseScreen = () => {
             <View style={s.statsBar}>
                 {[
                     { label: 'Total',    val: purchases.length,                                          color: colors.primary },
-                    { label: 'Payés',    val: purchases.filter(p => p.payment_status === 'paid').length, color: '#059669' },
-                    { label: 'En cours', val: purchases.filter(p => p.payment_status !== 'paid').length, color: '#DC2626' },
+                    { label: 'Payés',    val: purchases.filter(p => (p.status || p.payment_status) === 'paid').length, color: '#059669' },
+                    { label: 'En cours', val: purchases.filter(p => (p.status || p.payment_status) !== 'paid').length, color: '#DC2626' },
                 ].map(st => (
                     <View key={st.label} style={s.statItem}>
                         <Text style={[s.statNum, { color: st.color }]}>{st.val}</Text>
@@ -226,14 +217,18 @@ const PurchaseScreen = () => {
                 />
             )}
 
-            {canManage && (
-                <TouchableOpacity
-                    style={[s.fab, { backgroundColor: colors.primary }]}
-                    onPress={() => goToForm('create', null)}
-                >
-                    <Ionicons name="add" size={scaleSize(28)} color="#fff" />
-                </TouchableOpacity>
-            )}
+            <FloatingActionButton
+                visible={canManage}
+                onPress={() => goToForm('create', null)}
+            />
+
+            <OptionsModal
+                visible={optionsVisible}
+                onClose={() => { setOptionsVisible(false); setSelectedItem(null); }}
+                onView={selectedItem ? () => goToForm('view', selectedItem) : null}
+                onEdit={selectedItem && canManage ? () => goToForm('edit', selectedItem) : null}
+                onDelete={selectedItem && canManage ? () => handleDeleteRequest(selectedItem) : null}
+            />
 
             <ConfirmDeleteModal
                 visible={deleteItem !== null}
@@ -294,17 +289,6 @@ const makeStyles = (colors, scaleSize, scaleFont, isTablet) => StyleSheet.create
     metaText:    { fontSize: scaleFont(11), color: colors.textMuted },
     statusBadge: { borderRadius: scaleSize(20), paddingHorizontal: scaleSize(10), paddingVertical: scaleSize(3), marginLeft: 'auto' },
     statusText:  { fontSize: scaleFont(11), fontWeight: '700' },
-    actionsRow: {
-        flexDirection: 'row', gap: scaleSize(8),
-        marginTop: scaleSize(10), paddingTop: scaleSize(10),
-        borderTopWidth: 1, borderTopColor: colors.border,
-    },
-    actionBtn: {
-        flex: 1, flexDirection: 'row', alignItems: 'center',
-        justifyContent: 'center', borderRadius: scaleSize(8),
-        paddingVertical: scaleSize(7), gap: scaleSize(5),
-    },
-    actionText:  { fontSize: scaleFont(12), fontWeight: '600' },
     empty: {
         flex: 1, justifyContent: 'center', alignItems: 'center',
         paddingTop: scaleSize(60),
@@ -315,13 +299,6 @@ const makeStyles = (colors, scaleSize, scaleFont, isTablet) => StyleSheet.create
     },
     emptyTitle:  { fontSize: scaleFont(18), fontWeight: '700', color: colors.text },
     emptySub:    { fontSize: scaleFont(13), color: colors.textMuted, marginTop: scaleSize(6) },
-    fab: {
-        position: 'absolute', bottom: scaleSize(24), right: scaleSize(20),
-        width: scaleSize(56), height: scaleSize(56), borderRadius: scaleSize(28),
-        justifyContent: 'center', alignItems: 'center',
-        elevation: 6, shadowColor: '#000',
-        shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.25, shadowRadius: 8,
-    },
 });
 
 export default PurchaseScreen;

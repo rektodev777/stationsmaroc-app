@@ -1,11 +1,11 @@
 import React from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, Platform, StatusBar } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, StatusBar } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
-import { useAppTheme } from '../theme/theme';
+import { useAppTheme, scaleSize, scaleFont } from '../theme/theme';
 
 const Header = ({ title, showBackButton = true, showMenuButton = false, backDestination = null, rightComponent = null }) => {
-    const { colors, scaleSize, scaleFont, isTablet } = useAppTheme();
+    const { colors, isTablet } = useAppTheme();
     const navigation = useNavigation();
 
     const handleBack = () => {
@@ -61,7 +61,7 @@ const makeStyles = (colors, scaleSize, scaleFont, isTablet) => StyleSheet.create
     row: {
         flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
         paddingHorizontal: scaleSize(isTablet ? 20 : 12),
-        paddingTop: Platform.OS === 'ios' ? scaleSize(8) : (StatusBar.currentHeight || 0) + scaleSize(8),
+        paddingTop: scaleSize(8),
         paddingBottom: scaleSize(12),
     },
     center: { flex: 1, alignItems: 'center', paddingHorizontal: scaleSize(4) },

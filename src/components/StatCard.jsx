@@ -1,12 +1,12 @@
 import React from 'react';
 import { View, Text, TouchableOpacity, Dimensions, Platform, StyleSheet } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { useAppTheme } from '../theme/theme';
+import { useAppTheme, scaleSize, scaleFont } from '../theme/theme';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
 const StatCard = React.memo(({ title, value, color, iconName, onPress }) => {
-    const { scaleSize, scaleFont } = useAppTheme();
+    useAppTheme();
 
     const cols = SCREEN_WIDTH >= 1024 ? 4 : SCREEN_WIDTH >= 768 ? 3 : 2;
     const gutter = scaleSize(16) * (cols + 1);

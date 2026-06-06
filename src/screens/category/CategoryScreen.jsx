@@ -1,19 +1,19 @@
+import { SafeAreaView } from 'react-native-safe-area-context';
 import React, { useState, useCallback, useRef } from 'react';
-import {
-    View, Text, FlatList, StyleSheet, SafeAreaView,
-    ActivityIndicator, TextInput, RefreshControl,
-    TouchableOpacity, Alert, Animated,
-} from 'react-native';
+import { View, Text, FlatList, StyleSheet, ActivityIndicator, TextInput, RefreshControl, TouchableOpacity, Alert, Animated,  } from 'react-native';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import Header from '../../components/Header';
+import OptionsModal from '../../components/OptionsModal';
+import ConfirmDeleteModal from '../../components/ConfirmDeleteModal';
+import FloatingActionButton from '../../components/FloatingActionButton';
 import { getCategories, deleteCategory } from '../../services/categorieService';
 import { useAuth } from '../../context/AuthContext';
-import { useAppTheme } from '../../theme/theme';
+import { useAppTheme, scaleSize, scaleFont } from '../../theme/theme';
 
 const CategoryScreen = () => {
     const navigation = useNavigation();
-    const { colors, scaleSize, scaleFont, isTablet } = useAppTheme();
+    const { colors, isTablet } = useAppTheme();
     const { user: currentUser, hasPermission } = useAuth();
 
     const [categories,   setCategories]   = useState([]);
@@ -21,6 +21,9 @@ const CategoryScreen = () => {
     const [loading,      setLoading]      = useState(true);
     const [refreshing,   setRefreshing]   = useState(false);
     const [searchText,   setSearchText]   = useState('');
+    const [deleteItem, setDeleteItem] = useState(null);
+    const [selectedItem, setSelectedItem] = useState(null);
+    const [optionsVisible, setOptionsVisible] = useState(false);
     const scrollY = useRef(new Animated.Value(0)).current;
 
     const canManage = hasPermission('categories');
@@ -48,37 +51,37 @@ const CategoryScreen = () => {
     };
 
     const navigateToForm = (mode, category = null) => {
+        setOptionsVisible(false);
+        setSelectedItem(null);
         navigation.navigate('CategoryForm', { mode, categoryId: category?.id });
     };
 
     const navigateToSubCategories = (category) => {
+        setOptionsVisible(false);
         navigation.navigate('SubCategoryScreen', {
             categoryId: category.id, categoryName: category.name,
         });
     };
 
-    const handleDelete = (category) => {
-        Alert.alert('Supprimer', `Supprimer la catégorie "${category.name}" ?`, [
-            { text: 'Annuler', style: 'cancel' },
-            {
-                text: 'Supprimer', style: 'destructive', onPress: async () => {
-                    try { await deleteCategory(category.id, navigation); fetchData(); }
-                    catch (e) { Alert.alert('Erreur', e.message); }
-                }
-            },
-        ]);
+    const openOptions = (item) => {
+        setSelectedItem(item);
+        setOptionsVisible(true);
     };
 
-    const showOptions = (category) => {
-        const options = [
-            { text: 'Voir sous-catégories', onPress: () => navigateToSubCategories(category) },
-        ];
-        if (canManage) {
-            options.push({ text: 'Modifier',   onPress: () => navigateToForm('edit', category) });
-            options.push({ text: 'Supprimer',  onPress: () => handleDelete(category), style: 'destructive' });
+    const handleDeleteRequest = (item) => {
+        setOptionsVisible(false);
+        setDeleteItem(item);
+    };
+
+    const handleDelete = async () => {
+        try {
+            await deleteCategory(deleteItem.id, navigation);
+            setDeleteItem(null);
+            setSelectedItem(null);
+            fetchData();
+        } catch (e) {
+            Alert.alert('Erreur', e.message);
         }
-        options.push({ text: 'Annuler', style: 'cancel' });
-        Alert.alert(`Options — ${category.name}`, '', options);
     };
 
     const s = makeStyles(colors, scaleSize, scaleFont, isTablet);
@@ -88,7 +91,7 @@ const CategoryScreen = () => {
         const subCount = item.sub_categories_count ?? 0;
 
         return (
-            <TouchableOpacity style={s.item} onPress={() => showOptions(item)} activeOpacity={0.75}>
+            <TouchableOpacity style={s.item} onPress={() => openOptions(item)} activeOpacity={0.75}>
                 {/* Avatar */}
                 <View style={[s.avatar, { backgroundColor: colors.primarySoft }]}>
                     <Text style={[s.avatarTxt, { color: colors.primary }]}>{initials}</Text>
@@ -198,14 +201,21 @@ const CategoryScreen = () => {
             )}
 
             {/* ── FAB (admin only) ── */}
-            {canManage && (
-                <TouchableOpacity
-                    style={[s.fab, { backgroundColor: colors.primary }]}
-                    onPress={() => navigateToForm('create')}
-                >
-                    <Ionicons name="add" size={scaleSize(26)} color="#fff" />
-                </TouchableOpacity>
-            )}
+            <FloatingActionButton visible={canManage} onPress={() => navigateToForm('create')} />
+
+            <OptionsModal
+                visible={optionsVisible}
+                onClose={() => { setOptionsVisible(false); setSelectedItem(null); }}
+                onView={selectedItem ? () => navigateToForm('view', selectedItem) : null}
+                onEdit={selectedItem && canManage ? () => navigateToForm('edit', selectedItem) : null}
+                onDelete={selectedItem && canManage ? () => handleDeleteRequest(selectedItem) : null}
+            />
+            <ConfirmDeleteModal
+                visible={deleteItem !== null}
+                onCancel={() => setDeleteItem(null)}
+                onConfirm={handleDelete}
+                itemName={deleteItem ? deleteItem.name : ''}
+            />
         </SafeAreaView>
     );
 };
@@ -254,13 +264,6 @@ const makeStyles = (colors, scaleSize, scaleFont, isTablet) => StyleSheet.create
     emptyTitle: { fontSize: scaleFont(17), fontWeight: '700', color: colors.text },
     emptySub:   { fontSize: scaleFont(13), color: colors.textMuted, marginTop: scaleSize(5) },
 
-    fab: {
-        position: 'absolute', bottom: scaleSize(24), right: scaleSize(20),
-        width: scaleSize(54), height: scaleSize(54), borderRadius: scaleSize(27),
-        justifyContent: 'center', alignItems: 'center',
-        elevation: 6, shadowColor: colors.primary,
-        shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 8,
-    },
 });
 
 export default CategoryScreen;

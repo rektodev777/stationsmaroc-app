@@ -3,7 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { API_ENDPOINT } from '../constants';
 
 const AUTH_TIMEOUT = 15000;
-const SESSION_DURATION = 60 * 60 * 1000; // 1 heure en ms
+const SESSION_DURATION = 30 * 60 * 1000; // 30 min en ms
 const LOGIN_TIMESTAMP_KEY = 'loginTimestamp';
 
 const apiClient = axios.create({

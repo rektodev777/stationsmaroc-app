@@ -1,11 +1,11 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { View, Animated, Dimensions, StyleSheet } from 'react-native';
-import { useAppTheme } from '../theme/theme';
+import { useAppTheme, scaleSize } from '../theme/theme';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
 const SkeletonLoader = () => {
-    const { colors, scaleSize } = useAppTheme();
+    const { colors } = useAppTheme();
     const [opacity] = useState(new Animated.Value(0.4));
 
     useEffect(() => {
