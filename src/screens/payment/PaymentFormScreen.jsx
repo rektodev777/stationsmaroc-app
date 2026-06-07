@@ -36,20 +36,24 @@ const PaymentFormScreen = () => {
     const [loading,   setLoading]       = useState(true);
     const [submitting,setSubmitting]    = useState(false);
     const [showPurchasePicker, setShowPurchasePicker] = useState(false);
+    const [editPaymentData, setEditPaymentData] = useState(null);
 
     useEffect(() => {
         const init = async () => {
             try {
-                const res = await apiClient.get('/paiements/pending');
+                const [res, paymentData] = await Promise.all([
+                    apiClient.get('/paiements/pending'),
+                    paymentId ? getPaymentById(paymentId, navigation) : Promise.resolve(null),
+                ]);
                 setPurchases(res.data?.data || []);
 
-                if (paymentId) {
-                    const p = await getPaymentById(paymentId, navigation);
+                if (paymentData) {
+                    setEditPaymentData(paymentData);
                     setForm({
-                        purchase_id:  p.purchase_id,
-                        amount:       p.amount ? p.amount.toString() : '',
-                        payment_mode: p.payment_mode || 'espece',
-                        payment_date: p.date || p.payment_date,
+                        purchase_id:  paymentData.purchase_id,
+                        amount:       paymentData.amount ? paymentData.amount.toString() : '',
+                        payment_mode: paymentData.payment_mode || 'espece',
+                        payment_date: paymentData.date || paymentData.payment_date,
                     });
                 }
             } catch (e) {
@@ -66,7 +70,7 @@ const PaymentFormScreen = () => {
         if (errors[key]) setErrors(p => ({ ...p, [key]: null }));
     };
 
-    const selectedPurchase = purchases.find(p => p.id === form.purchase_id);
+    const selectedPurchase = purchases.find(p => p.id === form.purchase_id) || editPaymentData?.purchase;
 
     const validate = () => {
         const e = {};
@@ -107,7 +111,7 @@ const PaymentFormScreen = () => {
     );
 
     const title = isView ? "Détail paiement" : isEdit ? "Modifier paiement" : "Nouveau paiement";
-    const supplierName = selectedPurchase?.supplier?.name || '';
+    const supplierName = selectedPurchase?.supplier?.name || editPaymentData?.supplier?.name || '';
 
     return (
         <SafeAreaView style={s.container}>

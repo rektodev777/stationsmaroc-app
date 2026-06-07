@@ -1,6 +1,6 @@
 import React, { useCallback, useState, useMemo } from 'react';
 import {
-    View, Text, ScrollView, StyleSheet,
+    View, Text, ScrollView, StyleSheet, StatusBar,
     TouchableOpacity, RefreshControl, useWindowDimensions,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -80,7 +80,7 @@ const HomeScreen = () => {
 
     if (error && !loading) return (
         <SafeAreaView style={s.container}>
-            <Header title="" showBackButton={false} showMenuButton />
+            <StatusBar barStyle={colors.statusBar} backgroundColor={colors.card} />
             <View style={s.errWrap}>
                 <View style={[s.errIcon, { backgroundColor: colors.primarySoft }]}>
                     <Ionicons name="cloud-offline-outline" size={scaleSize(36)} color={colors.primary} />
@@ -96,14 +96,7 @@ const HomeScreen = () => {
 
     return (
         <SafeAreaView style={s.container}>
-
-            <Header title="" showBackButton={false} showMenuButton
-                rightComponent={
-                    <TouchableOpacity style={s.settingsBtn} onPress={() => navigation.navigate('Settings')}>
-                        <Ionicons name="settings-outline" size={scaleSize(20)} color={colors.text} />
-                    </TouchableOpacity>
-                }
-            />
+            <StatusBar barStyle={colors.statusBar} backgroundColor={colors.card} />
 
             {loading && !refreshing ? <SkeletonLoader /> : (
                 <ScrollView
@@ -127,11 +120,9 @@ const HomeScreen = () => {
                                 <Text style={s.username} numberOfLines={1}>{currentUser?.name ?? '...'}</Text>
                             </View>
                         </View>
-                        <View style={[s.dateBadge, { backgroundColor: colors.primarySoft }]}>
-                            <Text style={[s.dateText, { color: colors.primary }]}>
-                                {new Date().toLocaleDateString('fr-FR', { day: '2-digit', month: 'short' })}
-                            </Text>
-                        </View>
+                        <TouchableOpacity style={s.menuBtn} onPress={() => navigation.navigate('Settings')} hitSlop={{ top: 10, right: 10, bottom: 10, left: 10 }}>
+                            <Ionicons name="menu-outline" size={scaleSize(20)} color={colors.text} />
+                        </TouchableOpacity>
                     </View>
 
                     {/* ── Balance cards ── */}
@@ -252,12 +243,6 @@ const makeStyles = (colors, scaleSize, scaleFont, isTablet, SW) => {
         __balW: BAL_W,
         ...StyleSheet.create({
             container: { flex: 1, backgroundColor: colors.background },
-            settingsBtn: {
-                width: scaleSize(36), height: scaleSize(36), borderRadius: scaleSize(10),
-                justifyContent: 'center', alignItems: 'center',
-                backgroundColor: colors.surface2, borderWidth: 1, borderColor: colors.border,
-            },
-
             // ── Stats bar (same as PurchaseScreen) ──
             statsBar: {
                 flexDirection: 'row',
@@ -278,10 +263,13 @@ const makeStyles = (colors, scaleSize, scaleFont, isTablet, SW) => {
             greetLeft: { flexDirection: 'row', alignItems: 'center', gap: scaleSize(12) },
             avatar: { width: scaleSize(44), height: scaleSize(44), borderRadius: scaleSize(22), justifyContent: 'center', alignItems: 'center' },
             avatarTxt: { color: '#fff', fontWeight: '700', fontSize: scaleFont(18) },
-            greeting: { fontSize: scaleFont(12), color: colors.textMuted },
-            username: { fontSize: scaleFont(16), fontWeight: '700', color: colors.text, maxWidth: SW * 0.55 },
-            dateBadge: { borderRadius: scaleSize(10), paddingHorizontal: scaleSize(12), paddingVertical: scaleSize(6) },
-            dateText: { fontSize: scaleFont(12), fontWeight: '700', textTransform: 'capitalize' },
+            greeting: { fontSize: scaleFont(16), fontWeight: '600', color: colors.textMuted, letterSpacing: -0.3 },
+            username: { fontSize: scaleFont(22), fontWeight: '800', color: colors.text, maxWidth: SW * 0.55, letterSpacing: -0.5 },
+            menuBtn: {
+                width: scaleSize(34), height: scaleSize(34), borderRadius: scaleSize(9),
+                justifyContent: 'center', alignItems: 'center',
+                backgroundColor: colors.surface2, borderWidth: 1, borderColor: colors.border,
+            },
 
             // ── Sections ──
             section: { paddingHorizontal: PAD, paddingTop: scaleSize(16) },

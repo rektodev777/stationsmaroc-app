@@ -181,7 +181,7 @@ const SettingScreen = () => {
                 <View style={{ height: scaleSize(32) }} />
             </ScrollView>
 
-            <Text style={s.version}>v1.0.1 — StationsMaroc</Text>
+            <Text style={s.version}>v1.0.1 — Station Maroc</Text>
         </SafeAreaView>
     );
 };
