@@ -162,6 +162,9 @@ const SettingScreen = () => {
                 {hasPermission('users') && (
                     <MI icon="account-group" label="Utilisateurs" onPress={nav('User')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMC />
                 )}
+                {hasPermission('users') && (
+                    <MI icon="shield-account" label="Rôles" onPress={nav('Role')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMC />
+                )}
                 {hasPermission('statistics') && (
                     <MI icon="chart-bar" label="Statistiques" onPress={nav('Statistics')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMC />
                 )}

@@ -56,6 +56,8 @@ import PartnersFormScreen from '../screens/partner/PartnersFormScreen';
 
 import InventoryScreen from '../screens/inventory/InventoryScreen';
 import StatisticsScreen from '../screens/statistic/StatisticsScreen';
+import RoleScreen from '../screens/role/RoleScreen';
+import RoleFormScreen from '../screens/role/RoleFormScreen';
 
 export type RootStackParamList = {
     Login: undefined;
@@ -94,6 +96,8 @@ export type RootStackParamList = {
     PartnersForm: { partner: any | null };
     Inventory: undefined;
     Statistics: undefined;
+    Role: undefined;
+    RoleForm: { mode: string; id?: string; roleData?: any };
 };
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -152,6 +156,8 @@ const AppNavigator = () => {
             <Stack.Screen name="PartnersForm" component={PartnersFormScreen} />
             <Stack.Screen name="Inventory" component={InventoryScreen} />
             <Stack.Screen name="Statistics" component={StatisticsScreen} />
+            <Stack.Screen name="Role" component={RoleScreen} />
+            <Stack.Screen name="RoleForm" component={RoleFormScreen} />
         </Stack.Navigator>
     );
 };

@@ -1,9 +1,11 @@
 import { SafeAreaView } from 'react-native-safe-area-context';
 import React, { useState } from 'react';
-import { View, Text, TextInput, TouchableOpacity, StyleSheet, ScrollView, ActivityIndicator, Alert,  } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, StyleSheet, ScrollView, ActivityIndicator, Alert, KeyboardAvoidingView, Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import Header from '../../components/Header';
+import FormSection from '../../components/FormSection';
+import FormLabel from '../../components/FormLabel';
 import { createSupplier, updateSupplier } from '../../services/supplierService';
 import { useAppTheme, scaleSize, scaleFont } from '../../theme/theme';
 
@@ -61,110 +63,91 @@ const SupplierFormScreen = () => {
 
     return (
         <SafeAreaView style={s.container}>
-            <Header title={isEdit ? 'Modifier fournisseur' : 'Nouveau fournisseur'} />
-
-            <ScrollView
-                style={s.scroll}
-                contentContainerStyle={s.scrollContent}
-                keyboardShouldPersistTaps="handled"
-                showsVerticalScrollIndicator={false}
-            >
-                {/* ── Form card ── */}
-                <View style={s.card}>
-                    {FIELDS.map(({ label, field, placeholder, icon, kb }) => (
-                        <View key={field} style={s.fieldGroup}>
-                            <Text style={s.label}>{label}</Text>
-                            <View style={[s.inputRow, errors[field] && s.inputErr]}>
-                                <View style={s.inputIcon}>
-                                    <Ionicons
-                                        name={icon}
-                                        size={scaleSize(17)}
-                                        color={errors[field] ? colors.danger : colors.primary}
+            <Header title={isEdit ? 'Modifier fournisseur' : 'Nouveau fournisseur'} showBackButton />
+            <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+                <ScrollView
+                    showsVerticalScrollIndicator={false}
+                    keyboardShouldPersistTaps="handled"
+                    contentContainerStyle={{ padding: scaleSize(16), paddingBottom: scaleSize(60) }}
+                >
+                    <FormSection title="INFORMATIONS" icon="business-outline">
+                        {FIELDS.map(({ label, field, placeholder, icon, kb }) => (
+                            <View key={field}>
+                                <FormLabel label={label} error={errors[field]} />
+                                <View style={[s.inputRow, errors[field] && s.inputErr]}>
+                                    <View style={s.inputIcon}>
+                                        <Ionicons
+                                            name={icon}
+                                            size={scaleSize(17)}
+                                            color={errors[field] ? colors.danger : colors.primary}
+                                        />
+                                    </View>
+                                    <TextInput
+                                        style={[s.input, { color: colors.text }]}
+                                        placeholder={placeholder}
+                                        placeholderTextColor={colors.textMuted}
+                                        value={form[field]}
+                                        onChangeText={v => setField(field, v)}
+                                        keyboardType={kb}
+                                        autoCapitalize={kb === 'email-address' ? 'none' : 'sentences'}
+                                        autoCorrect={false}
                                     />
                                 </View>
-                                <TextInput
-                                    style={[s.input, { color: colors.text }]}
-                                    placeholder={placeholder}
-                                    placeholderTextColor={colors.textMuted}
-                                    value={form[field]}
-                                    onChangeText={v => setField(field, v)}
-                                    keyboardType={kb}
-                                    autoCapitalize={kb === 'email-address' ? 'none' : 'sentences'}
-                                    autoCorrect={false}
-                                />
+                                {errors[field] ? (
+                                    <View style={s.errRow}>
+                                        <Ionicons name="alert-circle-outline" size={scaleSize(13)} color={colors.danger} />
+                                        <Text style={s.errTxt}>{errors[field]}</Text>
+                                    </View>
+                                ) : null}
+                                {field !== FIELDS[FIELDS.length - 1].field ? <View style={{ height: scaleSize(14) }} /> : null}
                             </View>
-                            {errors[field] ? (
-                                <View style={s.errRow}>
-                                    <Ionicons name="alert-circle-outline" size={scaleSize(13)} color={colors.danger} />
-                                    <Text style={s.errTxt}>{errors[field]}</Text>
-                                </View>
-                            ) : null}
-                        </View>
-                    ))}
-                </View>
+                        ))}
+                    </FormSection>
 
-                {/* ── Submit ── */}
-                <TouchableOpacity
-                    style={[s.btn, { backgroundColor: colors.primary }, loading && { opacity: 0.7 }]}
-                    onPress={handleSubmit}
-                    disabled={loading}
-                    activeOpacity={0.85}
-                >
-                    {loading ? <ActivityIndicator color="#fff" /> : (
-                        <View style={s.btnRow}>
-                            <Ionicons name={isEdit ? 'checkmark' : 'add'} size={scaleSize(18)} color="#fff" />
-                            <Text style={s.btnTxt}>{isEdit ? 'Enregistrer les modifications' : 'Créer le fournisseur'}</Text>
-                        </View>
-                    )}
-                </TouchableOpacity>
-            </ScrollView>
+                    <TouchableOpacity
+                        style={[s.btn, { backgroundColor: colors.primary }, loading && { opacity: 0.7 }]}
+                        onPress={handleSubmit}
+                        disabled={loading}
+                        activeOpacity={0.85}
+                    >
+                        {loading ? <ActivityIndicator color="#fff" /> : (
+                            <View style={s.btnRow}>
+                                <Ionicons name={isEdit ? 'checkmark' : 'add'} size={scaleSize(18)} color="#fff" />
+                                <Text style={s.btnTxt}>{isEdit ? 'Enregistrer' : 'Créer le fournisseur'}</Text>
+                            </View>
+                        )}
+                    </TouchableOpacity>
+                </ScrollView>
+            </KeyboardAvoidingView>
         </SafeAreaView>
     );
 };
 
-const makeStyles = (colors, scaleSize, scaleFont, isTablet) => {
-    const PAD = scaleSize(isTablet ? 32 : 16);
-    return StyleSheet.create({
-        container:    { flex: 1, backgroundColor: colors.background },
-        scroll:       { flex: 1 },
-        scrollContent:{ padding: PAD, paddingBottom: scaleSize(40) },
-
-        card: {
-            backgroundColor: colors.card,
-            borderRadius: scaleSize(16),
-            borderWidth: 1, borderColor: colors.border,
-            padding: scaleSize(18),
-            marginBottom: scaleSize(16),
-            elevation: 1,
-        },
-
-        fieldGroup: { marginBottom: scaleSize(14) },
-        label:      { fontSize: scaleFont(13), fontWeight: '600', color: colors.textSecondary, marginBottom: scaleSize(7) },
-        inputRow: {
-            flexDirection: 'row', alignItems: 'center',
-            backgroundColor: colors.inputBg,
-            borderRadius: scaleSize(12), borderWidth: 1, borderColor: colors.border,
-            overflow: 'hidden',
-        },
-        inputErr:  { borderColor: colors.danger },
-        inputIcon: {
-            width: scaleSize(46), height: scaleSize(50),
-            justifyContent: 'center', alignItems: 'center',
-            borderRightWidth: 1, borderRightColor: colors.border,
-            backgroundColor: colors.primarySoft,
-        },
-        input:  { flex: 1, fontSize: scaleFont(14), paddingHorizontal: scaleSize(13), paddingVertical: scaleSize(14) },
-        errRow: { flexDirection: 'row', alignItems: 'center', gap: scaleSize(4), marginTop: scaleSize(4) },
-        errTxt: { fontSize: scaleFont(12), color: colors.danger, flex: 1 },
-
-        btn: {
-            borderRadius: scaleSize(14),
-            paddingVertical: scaleSize(16),
-            alignItems: 'center', justifyContent: 'center',
-        },
-        btnRow: { flexDirection: 'row', alignItems: 'center', gap: scaleSize(8) },
-        btnTxt: { color: '#fff', fontSize: scaleFont(15), fontWeight: '700' },
-    });
-};
+const makeStyles = (colors, scaleSize, scaleFont, isTablet) => StyleSheet.create({
+    container: { flex: 1, backgroundColor: colors.background },
+    inputRow: {
+        flexDirection: 'row', alignItems: 'center',
+        backgroundColor: colors.inputBg,
+        borderRadius: scaleSize(12), borderWidth: 1, borderColor: colors.border,
+        overflow: 'hidden',
+    },
+    inputErr:  { borderColor: colors.danger },
+    inputIcon: {
+        width: scaleSize(46), height: scaleSize(50),
+        justifyContent: 'center', alignItems: 'center',
+        borderRightWidth: 1, borderRightColor: colors.border,
+        backgroundColor: colors.primarySoft,
+    },
+    input:  { flex: 1, fontSize: scaleFont(14), paddingHorizontal: scaleSize(13), paddingVertical: scaleSize(14) },
+    errRow: { flexDirection: 'row', alignItems: 'center', gap: scaleSize(4), marginTop: scaleSize(4) },
+    errTxt: { fontSize: scaleFont(12), color: colors.danger, flex: 1 },
+    btn: {
+        borderRadius: scaleSize(14),
+        paddingVertical: scaleSize(16),
+        alignItems: 'center', justifyContent: 'center',
+    },
+    btnRow: { flexDirection: 'row', alignItems: 'center', gap: scaleSize(8) },
+    btnTxt: { color: '#fff', fontSize: scaleFont(15), fontWeight: '700' },
+});
 
 export default SupplierFormScreen;

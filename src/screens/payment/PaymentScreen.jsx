@@ -11,6 +11,7 @@ import Header from '../../components/Header';
 import OptionsModal from '../../components/OptionsModal';
 import ConfirmDeleteModal from '../../components/ConfirmDeleteModal';
 import FloatingActionButton from '../../components/FloatingActionButton';
+import ListSkeleton from '../../components/ListSkeleton';
 
 const PAYMENT_MODE_ICONS = {
     espece:  { icon: 'cash-outline', color: '#059669' },
@@ -179,9 +180,7 @@ const PaymentScreen = () => {
             </View>
 
             {loading ? (
-                <View style={s.loader}>
-                    <ActivityIndicator size="large" color={colors.primary} />
-                </View>
+                <ListSkeleton />
             ) : (
                 <FlatList
                     data={filtered}

@@ -9,6 +9,7 @@ import ConfirmDeleteModal from '../../components/ConfirmDeleteModal';
 import FloatingActionButton from '../../components/FloatingActionButton';
 import { getBornes, deleteBorne } from '../../services/borneService';
 import { useAppTheme, scaleSize, scaleFont } from '../../theme/theme';
+import ListSkeleton from '../../components/ListSkeleton';
 
 const BorneScreen = () => {
     const navigation = useNavigation();
@@ -150,7 +151,7 @@ const BorneScreen = () => {
 
             {/* ── List ── */}
             {loading ? (
-                <View style={s.loader}><ActivityIndicator size="large" color={colors.primary} /></View>
+                <ListSkeleton />
             ) : (
                 <Animated.FlatList
                     data={filtered}

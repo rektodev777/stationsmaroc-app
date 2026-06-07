@@ -6,7 +6,11 @@ import { useNavigation, useRoute } from '@react-navigation/native';
 import * as ImagePicker from 'expo-image-picker';
 import { getPartner, createPartner, updatePartner } from '../../services/partnerService';
 import { useAppTheme, scaleSize, scaleFont } from '../../theme/theme';
+import FormSkeleton from '../../components/FormSkeleton'
 import Header from '../../components/Header';
+import ImagePickerModal from '../../components/ImagePickerModal';
+import FormSection from '../../components/FormSection';
+import FormLabel from '../../components/FormLabel';
 
 const PartnersFormScreen = () => {
     const navigation = useNavigation();
@@ -28,6 +32,7 @@ const PartnersFormScreen = () => {
     const [errors,        setErrors]        = useState({});
     const [loading,       setLoading]       = useState(true);
     const [submitting,    setSubmitting]    = useState(false);
+    const [showPicker,    setShowPicker]    = useState(false);
 
     useEffect(() => {
         const init = async () => {
@@ -57,19 +62,31 @@ const PartnersFormScreen = () => {
         if (errors[key]) setErrors(p => ({ ...p, [key]: null }));
     };
 
-    const pickLogo = async () => {
-        const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
-        if (status !== 'granted') {
-            Alert.alert('Permission', 'Autorisation d\'accès à la galerie requise');
-            return;
-        }
-        const result = await ImagePicker.launchImageLibraryAsync({
-            mediaTypes: ImagePicker.MediaTypeOptions.Images,
-            quality: 0.8,
-        });
-        if (!result.canceled && result.assets && result.assets.length > 0) {
-            setLogo(result.assets[0]);
-            setExistingLogo(null);
+    const handleImageSelect = async (source) => {
+        setShowPicker(false);
+        try {
+            let result;
+            if (source === 'camera') {
+                const { status } = await ImagePicker.requestCameraPermissionsAsync();
+                if (status !== 'granted') {
+                    Alert.alert('Permission', 'Autorisation d\'accès à la caméra requise');
+                    return;
+                }
+                result = await ImagePicker.launchCameraAsync({ quality: 0.8 });
+            } else {
+                const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+                if (status !== 'granted') {
+                    Alert.alert('Permission', 'Autorisation d\'accès à la galerie requise');
+                    return;
+                }
+                result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ImagePicker.MediaTypeOptions.Images, quality: 0.8 });
+            }
+            if (!result.canceled && result.assets?.[0]) {
+                setLogo(result.assets[0]);
+                setExistingLogo(null);
+            }
+        } catch (e) {
+            Alert.alert('Erreur', "Impossible d'accéder à la source d'image");
         }
     };
 
@@ -119,7 +136,7 @@ const PartnersFormScreen = () => {
     if (loading) return (
         <SafeAreaView style={s.container}>
             <Header title="Chargement..." showBackButton />
-            <View style={s.loader}><ActivityIndicator size="large" color={colors.primary} /></View>
+            <FormSkeleton />
         </SafeAreaView>
     );
 
@@ -137,7 +154,7 @@ const PartnersFormScreen = () => {
                 >
 
                     {/* ── Logo ── */}
-                    <SectionCard title="LOGO" icon="image-outline" colors={colors} scaleSize={scaleSize} scaleFont={scaleFont}>
+                    <FormSection title="LOGO" icon="image-outline">
                         {existingLogo ? (
                             <View style={s.logoPreview}>
                                 <Image source={{ uri: existingLogo }} style={s.logoImage} />
@@ -158,7 +175,7 @@ const PartnersFormScreen = () => {
                             </View>
                         ) : (
                             !isView && (
-                                <TouchableOpacity style={[s.uploadBtn, { borderColor: colors.primary }]} onPress={pickLogo}>
+                                <TouchableOpacity style={[s.uploadBtn, { borderColor: colors.primary }]} onPress={() => setShowPicker(true)}>
                                     <Ionicons name="camera-outline" size={scaleSize(22)} color={colors.primary} />
                                     <Text style={[s.uploadBtnText, { color: colors.primary }]}>Ajouter un logo</Text>
                                 </TouchableOpacity>
@@ -167,12 +184,12 @@ const PartnersFormScreen = () => {
                         {isView && !existingLogo && !logo && (
                             <Text style={[s.noLogoText, { color: colors.textMuted }]}>Aucun logo</Text>
                         )}
-                    </SectionCard>
+                    </FormSection>
 
                     {/* ── Informations ── */}
-                    <SectionCard title="INFORMATIONS" icon="information-outline" colors={colors} scaleSize={scaleSize} scaleFont={scaleFont}>
+                    <FormSection title="INFORMATIONS" icon="information-outline">
 
-                        <FieldLabel label="Nom *" error={errors.name} scaleFont={scaleFont} colors={colors} />
+                        <FormLabel label="Nom *" error={errors.name} />
                         <View style={[s.inputRow, isView && { backgroundColor: colors.surface2 }]}>
                             <Ionicons name="business-outline" size={scaleSize(16)} color={colors.primary} style={{ marginRight: scaleSize(8) }} />
                             <TextInput
@@ -185,7 +202,7 @@ const PartnersFormScreen = () => {
                             />
                         </View>
 
-                        <FieldLabel label="Téléphone" scaleFont={scaleFont} colors={colors} />
+                        <FormLabel label="Téléphone" />
                         <View style={[s.inputRow, isView && { backgroundColor: colors.surface2 }]}>
                             <Ionicons name="call-outline" size={scaleSize(16)} color={colors.primary} style={{ marginRight: scaleSize(8) }} />
                             <TextInput
@@ -199,7 +216,7 @@ const PartnersFormScreen = () => {
                             />
                         </View>
 
-                        <FieldLabel label="Email" scaleFont={scaleFont} colors={colors} />
+                        <FormLabel label="Email" />
                         <View style={[s.inputRow, isView && { backgroundColor: colors.surface2 }]}>
                             <Ionicons name="mail-outline" size={scaleSize(16)} color={colors.primary} style={{ marginRight: scaleSize(8) }} />
                             <TextInput
@@ -214,7 +231,7 @@ const PartnersFormScreen = () => {
                             />
                         </View>
 
-                        <FieldLabel label="Adresse" scaleFont={scaleFont} colors={colors} />
+                        <FormLabel label="Adresse" />
                         <View style={[s.inputRow, isView && { backgroundColor: colors.surface2 }]}>
                             <Ionicons name="location-outline" size={scaleSize(16)} color={colors.primary} style={{ marginRight: scaleSize(8) }} />
                             <TextInput
@@ -227,7 +244,7 @@ const PartnersFormScreen = () => {
                             />
                         </View>
 
-                        <FieldLabel label="Site web" scaleFont={scaleFont} colors={colors} />
+                        <FormLabel label="Site web" />
                         <View style={[s.inputRow, isView && { backgroundColor: colors.surface2 }]}>
                             <Ionicons name="globe-outline" size={scaleSize(16)} color={colors.primary} style={{ marginRight: scaleSize(8) }} />
                             <TextInput
@@ -240,7 +257,7 @@ const PartnersFormScreen = () => {
                                 editable={!isView}
                             />
                         </View>
-                    </SectionCard>
+                    </FormSection>
 
                     {/* ── Submit ── */}
                     {!isView && (
@@ -261,42 +278,12 @@ const PartnersFormScreen = () => {
                     )}
                 </ScrollView>
             </KeyboardAvoidingView>
+            <ImagePickerModal visible={showPicker} onClose={() => setShowPicker(false)} onSelect={handleImageSelect} />
         </SafeAreaView>
     );
 };
 
-const SectionCard = ({ title, icon, children, colors, scaleSize, scaleFont }) => (
-    <View style={{
-        backgroundColor: colors.card, borderRadius: scaleSize(16),
-        borderWidth: 1, borderColor: colors.border,
-        marginBottom: scaleSize(14), overflow: 'hidden',
-        elevation: 1, shadowColor: '#000',
-        shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.04, shadowRadius: 4,
-    }}>
-        <View style={{
-            flexDirection: 'row', alignItems: 'center',
-            paddingHorizontal: scaleSize(16), paddingVertical: scaleSize(12),
-            borderBottomWidth: 1, borderBottomColor: colors.border,
-            backgroundColor: colors.primary + '08',
-            gap: scaleSize(8),
-        }}>
-            <MaterialCommunityIcons name={icon} size={scaleSize(16)} color={colors.primary} />
-            <Text style={{ fontSize: scaleFont(11), fontWeight: '700', color: colors.primary, letterSpacing: 1 }}>
-                {title}
-            </Text>
-        </View>
-        <View style={{ padding: scaleSize(16) }}>{children}</View>
-    </View>
-);
 
-const FieldLabel = ({ label, error, scaleFont, colors }) => (
-    <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: scaleSize(6) }}>
-        <Text style={{ fontSize: scaleFont(12), fontWeight: '600', color: error ? colors.danger : colors.textSecondary }}>
-            {label}
-        </Text>
-        {error ? <Text style={{ fontSize: scaleFont(11), color: colors.danger, marginLeft: 6 }}>{error}</Text> : null}
-    </View>
-);
 
 const makeStyles = (colors, scaleSize, scaleFont, isTablet) => StyleSheet.create({
     container:     { flex: 1, backgroundColor: colors.background },

@@ -10,6 +10,7 @@ import Header from '../../components/Header';
 import OptionsModal from '../../components/OptionsModal';
 import ConfirmDeleteModal from '../../components/ConfirmDeleteModal';
 import FloatingActionButton from '../../components/FloatingActionButton';
+import ListSkeleton from '../../components/ListSkeleton';
 
 const STATUS_CONFIG = {
     paid:             { label: 'Payé',             color: '#059669', bg: '#D1FAE5' },
@@ -182,9 +183,7 @@ const PurchaseScreen = () => {
             </View>
 
             {loading ? (
-                <View style={s.loader}>
-                    <ActivityIndicator size="large" color={colors.primary} />
-                </View>
+                <ListSkeleton />
             ) : (
                 <FlatList
                     data={filtered}

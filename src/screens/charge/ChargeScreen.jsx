@@ -10,6 +10,7 @@ import FloatingActionButton from '../../components/FloatingActionButton';
 import { getCharges, deleteCharge } from '../../services/chargeService';
 import { useAuth } from '../../context/AuthContext';
 import { useAppTheme, scaleSize, scaleFont } from '../../theme/theme';
+import ListSkeleton from '../../components/ListSkeleton';
 
 const formatCurrency = (value) => {
     const amount = parseFloat(value);
@@ -199,7 +200,7 @@ const ChargeScreen = () => {
 
             {/* ── List ── */}
             {loading ? (
-                <View style={s.loader}><ActivityIndicator size="large" color={colors.primary} /></View>
+                <ListSkeleton />
             ) : (
                 <SectionList
                     sections={sections}

@@ -1,12 +1,16 @@
 import { SafeAreaView } from 'react-native-safe-area-context';
 import React, { useState, useEffect } from 'react';
-import { View, Text, TextInput, TouchableOpacity, StyleSheet, ScrollView, ActivityIndicator, Alert, Switch, Image, Modal,  } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, StyleSheet, ScrollView, ActivityIndicator, Alert, Switch, Image, KeyboardAvoidingView, Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import * as ImagePicker from 'expo-image-picker';
 import Header from '../../components/Header';
+import FormSection from '../../components/FormSection';
+import FormLabel from '../../components/FormLabel';
+import ImagePickerModal from '../../components/ImagePickerModal';
 import { createCategory, updateCategory, getCategoryById } from '../../services/categorieService';
 import { useAppTheme, scaleSize, scaleFont } from '../../theme/theme';
+import FormSkeleton from '../../components/FormSkeleton'
 import { BASE_URL } from '../../constants';
 
 const CategoryFormScreen = () => {
@@ -21,7 +25,7 @@ const CategoryFormScreen = () => {
     const [form, setForm] = useState({
         name:         '',
         active:       true,
-        image:        null,   // { uri, name, type, isFromServer? }
+        image:        null,
         remove_image: false,
     });
     const [loading,    setLoading]    = useState(!!categoryId);
@@ -29,7 +33,6 @@ const CategoryFormScreen = () => {
     const [errors,     setErrors]     = useState({});
     const [modalVisible, setModalVisible] = useState(false);
 
-    /* ── Load existing ── */
     useEffect(() => {
         if (!categoryId) return;
         (async () => {
@@ -52,13 +55,11 @@ const CategoryFormScreen = () => {
         })();
     }, [categoryId]);
 
-    /* ── Field helpers ── */
     const setField = (field, value) => {
         setForm(p => ({ ...p, [field]: value }));
         if (errors[field]) setErrors(p => ({ ...p, [field]: null }));
     };
 
-    /* ── Image picker ── */
     const pickImage = async (source) => {
         setModalVisible(false);
         try {
@@ -86,7 +87,6 @@ const CategoryFormScreen = () => {
         setForm(p => ({ ...p, image: null, remove_image: !!p.image?.isFromServer }));
     };
 
-    /* ── Validation ── */
     const validate = () => {
         const e = {};
         if (!form.name.trim()) e.name = 'Le nom de la catégorie est requis';
@@ -94,7 +94,6 @@ const CategoryFormScreen = () => {
         return Object.keys(e).length === 0;
     };
 
-    /* ── Submit ── */
     const handleSubmit = async () => {
         if (isViewMode || !validate()) return;
         setSubmitting(true);
@@ -112,7 +111,7 @@ const CategoryFormScreen = () => {
         return (
             <SafeAreaView style={s.container}>
                 <Header title="Chargement..." />
-                <View style={s.loader}><ActivityIndicator size="large" color={colors.primary} /></View>
+                <FormSkeleton />
             </SafeAreaView>
         );
     }
@@ -121,19 +120,16 @@ const CategoryFormScreen = () => {
 
     return (
         <SafeAreaView style={s.container}>
-            <Header title={title} />
-
-            <ScrollView
-                style={s.scroll}
-                contentContainerStyle={s.scrollContent}
-                keyboardShouldPersistTaps="handled"
-                showsVerticalScrollIndicator={false}
-            >
-                <View style={s.card}>
-
-                    {/* ── Nom ── */}
-                    <View style={s.fieldGroup}>
-                        <Text style={s.label}>Nom *</Text>
+            <Header title={title} showBackButton />
+            <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+                <ScrollView
+                    showsVerticalScrollIndicator={false}
+                    keyboardShouldPersistTaps="handled"
+                    contentContainerStyle={{ padding: scaleSize(16), paddingBottom: scaleSize(60) }}
+                >
+                    <FormSection title="INFORMATIONS" icon="pricetag-outline">
+                        {/* ── Nom ── */}
+                        <FormLabel label="Nom *" error={errors.name} />
                         <View style={[s.inputRow, errors.name && s.inputErr]}>
                             <View style={s.inputIcon}>
                                 <Ionicons name="pricetag-outline" size={scaleSize(17)}
@@ -154,11 +150,11 @@ const CategoryFormScreen = () => {
                                 <Text style={s.errTxt}>{errors.name}</Text>
                             </View>
                         ) : null}
-                    </View>
 
-                    {/* ── Image ── */}
-                    <View style={s.fieldGroup}>
-                        <Text style={s.label}>Image (Optionnel)</Text>
+                        <View style={{ height: scaleSize(14) }} />
+
+                        {/* ── Image ── */}
+                        <FormLabel label="Image (Optionnel)" />
                         {form.image ? (
                             <View style={s.imagePreviewWrap}>
                                 <Image source={{ uri: form.image.uri }} style={s.imagePreview} resizeMode="cover" />
@@ -184,161 +180,104 @@ const CategoryFormScreen = () => {
                             )
                         )}
                         {isViewMode && !form.image && (
-                            <Text style={[s.input, { color: colors.textMuted, paddingVertical: scaleSize(14) }]}>
+                            <Text style={[s.input, { color: colors.textMuted, paddingVertical: scaleSize(14), paddingHorizontal: scaleSize(13) }]}>
                                 Aucune image
                             </Text>
                         )}
-                    </View>
 
-                    {/* ── Statut ── */}
-                    <View style={s.switchRow}>
-                        <View style={s.switchLeft}>
-                            <View style={s.inputIcon}>
-                                <Ionicons name="power-outline" size={scaleSize(17)} color={colors.primary} />
+                        <View style={{ height: scaleSize(14) }} />
+
+                        {/* ── Statut ── */}
+                        <FormLabel label="Statut" />
+                        <View style={s.switchRow}>
+                            <View style={s.switchLeft}>
+                                <View style={s.inputIcon}>
+                                    <Ionicons name="power-outline" size={scaleSize(17)} color={colors.primary} />
+                                </View>
+                                <Text style={{ fontSize: scaleFont(14), color: colors.text }}>Actif</Text>
                             </View>
-                            <Text style={[s.label, { marginBottom: 0 }]}>Statut actif</Text>
+                            {isViewMode ? (
+                                <View style={[
+                                    s.statusBadge,
+                                    { backgroundColor: form.active ? colors.successSoft ?? '#e6f9f0' : colors.dangerSoft },
+                                ]}>
+                                    <View style={[s.statusDot, { backgroundColor: form.active ? colors.success : colors.danger }]} />
+                                    <Text style={[s.statusTxt, { color: form.active ? colors.success : colors.danger }]}>
+                                        {form.active ? 'Actif' : 'Inactif'}
+                                    </Text>
+                                </View>
+                            ) : (
+                                <Switch
+                                    value={form.active}
+                                    onValueChange={v => setField('active', v)}
+                                    trackColor={{ false: colors.border, true: colors.primary + '66' }}
+                                    thumbColor={form.active ? colors.primary : colors.textMuted}
+                                />
+                            )}
                         </View>
-                        {isViewMode ? (
-                            <View style={[
-                                s.statusBadge,
-                                { backgroundColor: form.active ? colors.successSoft ?? '#e6f9f0' : colors.dangerSoft },
-                            ]}>
-                                <View style={[s.statusDot, { backgroundColor: form.active ? colors.success : colors.danger }]} />
-                                <Text style={[s.statusTxt, { color: form.active ? colors.success : colors.danger }]}>
-                                    {form.active ? 'Actif' : 'Inactif'}
-                                </Text>
-                            </View>
-                        ) : (
-                            <Switch
-                                value={form.active}
-                                onValueChange={v => setField('active', v)}
-                                trackColor={{ false: colors.border, true: colors.primary + '66' }}
-                                thumbColor={form.active ? colors.primary : colors.textMuted}
-                            />
-                        )}
-                    </View>
+                    </FormSection>
 
-                </View>
-
-                {/* ── Submit ── */}
-                {!isViewMode && (
-                    <TouchableOpacity
-                        style={[s.btn, { backgroundColor: colors.primary }, submitting && { opacity: 0.7 }]}
-                        onPress={handleSubmit}
-                        disabled={submitting}
-                        activeOpacity={0.85}
-                    >
-                        {submitting ? <ActivityIndicator color="#fff" /> : (
-                            <View style={s.btnRow}>
-                                <Ionicons name={isEdit ? 'checkmark' : 'add'} size={scaleSize(18)} color="#fff" />
-                                <Text style={s.btnTxt}>{isEdit ? 'Enregistrer les modifications' : 'Créer la catégorie'}</Text>
-                            </View>
-                        )}
-                    </TouchableOpacity>
-                )}
-            </ScrollView>
-
-            {/* ── Image source modal ── */}
-            <Modal transparent animationType="slide" visible={modalVisible} onRequestClose={() => setModalVisible(false)}>
-                <View style={s.modalOverlay}>
-                    <View style={[s.modalCard, { backgroundColor: colors.card }]}>
-                        <TouchableOpacity style={s.modalClose} onPress={() => setModalVisible(false)}>
-                            <Ionicons name="close" size={scaleSize(22)} color={colors.text} />
+                    {!isViewMode && (
+                        <TouchableOpacity
+                            style={[s.btn, { backgroundColor: colors.primary }, submitting && { opacity: 0.7 }]}
+                            onPress={handleSubmit}
+                            disabled={submitting}
+                            activeOpacity={0.85}
+                        >
+                            {submitting ? <ActivityIndicator color="#fff" /> : (
+                                <View style={s.btnRow}>
+                                    <Ionicons name={isEdit ? 'checkmark' : 'add'} size={scaleSize(18)} color="#fff" />
+                                    <Text style={s.btnTxt}>{isEdit ? 'Enregistrer' : 'Créer la catégorie'}</Text>
+                                </View>
+                            )}
                         </TouchableOpacity>
-                        <Text style={[s.modalTitle, { color: colors.text }]}>Sélectionner une source</Text>
-                        <View style={s.modalOptions}>
-                            {[
-                                { label: 'Caméra',  icon: 'camera-outline',  src: 'camera'   },
-                                { label: 'Galerie', icon: 'image-outline',   src: 'gallery'  },
-                            ].map(opt => (
-                                <TouchableOpacity key={opt.src} style={s.modalOption} onPress={() => pickImage(opt.src)}>
-                                    <View style={[s.modalOptionIcon, { backgroundColor: colors.primarySoft }]}>
-                                        <Ionicons name={opt.icon} size={scaleSize(24)} color={colors.primary} />
-                                    </View>
-                                    <Text style={[s.modalOptionTxt, { color: colors.text }]}>{opt.label}</Text>
-                                </TouchableOpacity>
-                            ))}
-                        </View>
-                    </View>
-                </View>
-            </Modal>
+                    )}
+                </ScrollView>
+            </KeyboardAvoidingView>
+            <ImagePickerModal visible={modalVisible} onClose={() => setModalVisible(false)} onSelect={pickImage} />
         </SafeAreaView>
     );
 };
 
-const makeStyles = (colors, scaleSize, scaleFont, isTablet) => {
-    const PAD = scaleSize(isTablet ? 32 : 16);
-    return StyleSheet.create({
-        container:    { flex: 1, backgroundColor: colors.background },
-        scroll:       { flex: 1 },
-        scrollContent:{ padding: PAD, paddingBottom: scaleSize(40) },
-        loader:       { flex: 1, justifyContent: 'center', alignItems: 'center' },
-
-        card: {
-            backgroundColor: colors.card,
-            borderRadius: scaleSize(16),
-            borderWidth: 1, borderColor: colors.border,
-            padding: scaleSize(18),
-            marginBottom: scaleSize(16),
-            elevation: 1,
-        },
-
-        fieldGroup:    { marginBottom: scaleSize(14) },
-        label:         { fontSize: scaleFont(13), fontWeight: '600', color: colors.textSecondary, marginBottom: scaleSize(7) },
-        inputRow: {
-            flexDirection: 'row', alignItems: 'center',
-            backgroundColor: colors.inputBg,
-            borderRadius: scaleSize(12), borderWidth: 1, borderColor: colors.border,
-            overflow: 'hidden',
-        },
-        inputErr:  { borderColor: colors.danger },
-        inputIcon: {
-            width: scaleSize(46), height: scaleSize(50),
-            justifyContent: 'center', alignItems: 'center',
-            borderRightWidth: 1, borderRightColor: colors.border,
-            backgroundColor: colors.primarySoft,
-        },
-        input:  { flex: 1, fontSize: scaleFont(14), paddingHorizontal: scaleSize(13), paddingVertical: scaleSize(14) },
-        errRow: { flexDirection: 'row', alignItems: 'center', gap: scaleSize(4), marginTop: scaleSize(4) },
-        errTxt: { fontSize: scaleFont(12), color: colors.danger, flex: 1 },
-
-        /* Image picker */
-        imagePicker: {
-            flexDirection: 'row', alignItems: 'center', gap: scaleSize(12),
-            borderWidth: 1, borderStyle: 'dashed', borderRadius: scaleSize(12),
-            padding: scaleSize(14),
-        },
-        imagePickerIcon: {
-            width: scaleSize(40), height: scaleSize(40), borderRadius: scaleSize(10),
-            justifyContent: 'center', alignItems: 'center',
-        },
-        imagePickerTxt: { fontSize: scaleFont(14) },
-        imagePreviewWrap: { borderRadius: scaleSize(12), overflow: 'hidden', position: 'relative' },
-        imagePreview:     { width: '100%', height: scaleSize(180), borderRadius: scaleSize(12) },
-        imageRemoveBtn:   { position: 'absolute', top: scaleSize(8), right: scaleSize(8) },
-
-        /* Switch row */
-        switchRow:   { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: scaleSize(4) },
-        switchLeft:  { flexDirection: 'row', alignItems: 'center', gap: scaleSize(10) },
-        statusBadge: { flexDirection: 'row', alignItems: 'center', gap: scaleSize(5), borderRadius: scaleSize(8), paddingHorizontal: scaleSize(10), paddingVertical: scaleSize(5) },
-        statusDot:   { width: scaleSize(7), height: scaleSize(7), borderRadius: scaleSize(4) },
-        statusTxt:   { fontSize: scaleFont(13), fontWeight: '600' },
-
-        /* Modal */
-        modalOverlay:    { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.45)' },
-        modalCard:       { borderTopLeftRadius: scaleSize(20), borderTopRightRadius: scaleSize(20), padding: scaleSize(20), paddingBottom: scaleSize(34) },
-        modalClose:      { alignSelf: 'flex-end', padding: scaleSize(6) },
-        modalTitle:      { fontSize: scaleFont(16), fontWeight: '700', textAlign: 'center', marginBottom: scaleSize(20) },
-        modalOptions:    { flexDirection: 'row', justifyContent: 'space-around' },
-        modalOption:     { alignItems: 'center', gap: scaleSize(10) },
-        modalOptionIcon: { width: scaleSize(56), height: scaleSize(56), borderRadius: scaleSize(16), justifyContent: 'center', alignItems: 'center' },
-        modalOptionTxt:  { fontSize: scaleFont(13), fontWeight: '600' },
-
-        /* Button */
-        btn:    { borderRadius: scaleSize(14), paddingVertical: scaleSize(16), alignItems: 'center', justifyContent: 'center' },
-        btnRow: { flexDirection: 'row', alignItems: 'center', gap: scaleSize(8) },
-        btnTxt: { color: '#fff', fontSize: scaleFont(15), fontWeight: '700' },
-    });
-};
+const makeStyles = (colors, scaleSize, scaleFont, isTablet) => StyleSheet.create({
+    container: { flex: 1, backgroundColor: colors.background },
+    inputRow: {
+        flexDirection: 'row', alignItems: 'center',
+        backgroundColor: colors.inputBg,
+        borderRadius: scaleSize(12), borderWidth: 1, borderColor: colors.border,
+        overflow: 'hidden',
+    },
+    inputErr:  { borderColor: colors.danger },
+    inputIcon: {
+        width: scaleSize(46), height: scaleSize(50),
+        justifyContent: 'center', alignItems: 'center',
+        borderRightWidth: 1, borderRightColor: colors.border,
+        backgroundColor: colors.primarySoft,
+    },
+    input:  { flex: 1, fontSize: scaleFont(14), paddingHorizontal: scaleSize(13), paddingVertical: scaleSize(14) },
+    errRow: { flexDirection: 'row', alignItems: 'center', gap: scaleSize(4), marginTop: scaleSize(4) },
+    errTxt: { fontSize: scaleFont(12), color: colors.danger, flex: 1 },
+    imagePicker: {
+        flexDirection: 'row', alignItems: 'center', gap: scaleSize(12),
+        borderWidth: 1, borderStyle: 'dashed', borderRadius: scaleSize(12),
+        padding: scaleSize(14),
+    },
+    imagePickerIcon: {
+        width: scaleSize(40), height: scaleSize(40), borderRadius: scaleSize(10),
+        justifyContent: 'center', alignItems: 'center',
+    },
+    imagePickerTxt: { fontSize: scaleFont(14) },
+    imagePreviewWrap: { borderRadius: scaleSize(12), overflow: 'hidden', position: 'relative' },
+    imagePreview:     { width: '100%', height: scaleSize(180), borderRadius: scaleSize(12) },
+    imageRemoveBtn:   { position: 'absolute', top: scaleSize(8), right: scaleSize(8) },
+    switchRow:   { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: scaleSize(4) },
+    switchLeft:  { flexDirection: 'row', alignItems: 'center', gap: scaleSize(10) },
+    statusBadge: { flexDirection: 'row', alignItems: 'center', gap: scaleSize(5), borderRadius: scaleSize(8), paddingHorizontal: scaleSize(10), paddingVertical: scaleSize(5) },
+    statusDot:   { width: scaleSize(7), height: scaleSize(7), borderRadius: scaleSize(4) },
+    statusTxt:   { fontSize: scaleFont(13), fontWeight: '600' },
+    btn:    { borderRadius: scaleSize(14), paddingVertical: scaleSize(16), alignItems: 'center', justifyContent: 'center' },
+    btnRow: { flexDirection: 'row', alignItems: 'center', gap: scaleSize(8) },
+    btnTxt: { color: '#fff', fontSize: scaleFont(15), fontWeight: '700' },
+});
 
 export default CategoryFormScreen;

@@ -7,6 +7,7 @@ import { getSessions, terminateSession } from '../../services/sessionService';
 import { useAuth } from '../../context/AuthContext';
 import { useAppTheme, scaleSize, scaleFont } from '../../theme/theme';
 import Header from '../../components/Header';
+import ListSkeleton from '../../components/ListSkeleton';
 
 const formatDate = (d) => {
     if (!d) return '';
@@ -128,9 +129,7 @@ const SessionsScreen = () => {
             </View>
 
             {loading ? (
-                <View style={s.loader}>
-                    <ActivityIndicator size="large" color={colors.primary} />
-                </View>
+                <ListSkeleton />
             ) : (
                 <FlatList
                     data={sessions}

@@ -9,6 +9,7 @@ import ConfirmDeleteModal from '../../components/ConfirmDeleteModal';
 import FloatingActionButton from '../../components/FloatingActionButton';
 import { getSuppliers, deleteSupplier } from '../../services/supplierService';
 import { useAppTheme, scaleSize, scaleFont } from '../../theme/theme';
+import ListSkeleton from '../../components/ListSkeleton';
 
 const SupplierScreen = () => {
     const navigation = useNavigation();
@@ -141,7 +142,7 @@ const SupplierScreen = () => {
 
             {/* ── List ── */}
             {loading ? (
-                <View style={s.loader}><ActivityIndicator size="large" color={colors.primary} /></View>
+                <ListSkeleton />
             ) : (
                 <Animated.FlatList
                     data={filtered}

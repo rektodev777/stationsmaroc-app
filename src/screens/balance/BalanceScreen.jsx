@@ -7,6 +7,7 @@ import Header from '../../components/Header';
 import { getBalance } from '../../services/balanceService';
 import { TRANSACTION_NATURES } from '../../constants';
 import { useAppTheme, scaleSize, scaleFont } from '../../theme/theme';
+import ListSkeleton from '../../components/ListSkeleton';
 
 const { width: SW } = Dimensions.get('window');
 
@@ -230,7 +231,7 @@ const BalanceScreen = () => {
 
             {/* ── Transactions list ── */}
             {loading ? (
-                <View style={s.loader}><ActivityIndicator size="large" color={colors.primary} /></View>
+                <ListSkeleton />
             ) : (
                 <Animated.FlatList
                     data={flatData}

@@ -4,8 +4,12 @@ import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { getSubCategoryById, createSubCategory, updateSubCategory } from '../../services/subCategoryService';
+import { getCategories } from '../../services/categorieService';
 import { useAppTheme, scaleSize, scaleFont } from '../../theme/theme';
+import FormSkeleton from '../../components/FormSkeleton'
 import Header from '../../components/Header';
+import FormSection from '../../components/FormSection';
+import FormLabel from '../../components/FormLabel';
 
 const SubCategoryFormScreen = () => {
     const navigation = useNavigation();
@@ -15,11 +19,22 @@ const SubCategoryFormScreen = () => {
     const isEdit = mode === 'edit';
     const { colors, isTablet } = useAppTheme();
 
-    const [name,       setName]       = useState('');
-    const [active,     setActive]     = useState(true);
-    const [errors,     setErrors]     = useState({});
-    const [loading,    setLoading]    = useState(false);
-    const [submitting, setSubmitting] = useState(false);
+    const [name,          setName]          = useState('');
+    const [active,        setActive]        = useState(true);
+    const [categoryId,    setCategoryId]    = useState(route.params?.categoryId || subCategoryData?.category_id || '');
+    const [categories,    setCategories]    = useState([]);
+    const [errors,        setErrors]        = useState({});
+    const [loading,       setLoading]       = useState(false);
+    const [submitting,    setSubmitting]    = useState(false);
+
+    useEffect(() => {
+        (async () => {
+            try {
+                const cats = await getCategories();
+                setCategories(Array.isArray(cats) ? cats : []);
+            } catch (_) {}
+        })();
+    }, []);
 
     useEffect(() => {
         const init = async () => {
@@ -28,12 +43,14 @@ const SubCategoryFormScreen = () => {
             try {
                 if (subCategoryData && (mode === 'view' || mode === 'edit')) {
                     setName(subCategoryData.name || '');
+                    setCategoryId(subCategoryData.category_id || '');
                     setActive(subCategoryData.active !== undefined ? subCategoryData.active : true);
                 } else {
                     const result = await getSubCategoryById(id);
                     if (result.success) {
-                        const p = result.data;
+                        const p = result.data?.subCategory || result.data;
                         setName(p.name || '');
+                        setCategoryId(p.category_id || '');
                         setActive(p.active !== undefined ? p.active : true);
                     } else {
                         Alert.alert('Erreur', result.message || 'Sous-catégorie introuvable');
@@ -51,6 +68,7 @@ const SubCategoryFormScreen = () => {
     const validate = () => {
         const e = {};
         if (!name || !name.trim()) e.name = 'Nom requis';
+        if (!categoryId) e.category = 'Catégorie parente requise';
         setErrors(e);
         return Object.keys(e).length === 0;
     };
@@ -61,9 +79,7 @@ const SubCategoryFormScreen = () => {
         try {
             const formData = new FormData();
             formData.append('name', name.trim());
-            if (subCategoryData?.category_id || route.params?.categoryId) {
-                formData.append('category_id', subCategoryData?.category_id || route.params?.categoryId);
-            }
+            formData.append('category_id', categoryId);
             formData.append('active', active ? '1' : '0');
 
             let result;
@@ -91,7 +107,7 @@ const SubCategoryFormScreen = () => {
     if (loading) return (
         <SafeAreaView style={s.container}>
             <Header title="Chargement..." showBackButton />
-            <View style={s.loader}><ActivityIndicator size="large" color={colors.primary} /></View>
+            <FormSkeleton />
         </SafeAreaView>
     );
 
@@ -108,9 +124,9 @@ const SubCategoryFormScreen = () => {
                     contentContainerStyle={{ padding: scaleSize(16), paddingBottom: scaleSize(60) }}
                 >
 
-                    <SectionCard title="INFORMATIONS" icon="shape-polygon-plus" colors={colors} scaleSize={scaleSize} scaleFont={scaleFont}>
+                    <FormSection title="INFORMATIONS" icon="shape-polygon-plus">
 
-                        <FieldLabel label="Nom *" error={errors.name} scaleFont={scaleFont} colors={colors} />
+                        <FormLabel label="Nom *" error={errors.name} />
                         <View style={[s.inputRow, isView && { backgroundColor: colors.surface2 }]}>
                             <Ionicons name="text-outline" size={scaleSize(16)} color={colors.primary} style={{ marginRight: scaleSize(8) }} />
                             <TextInput
@@ -123,7 +139,39 @@ const SubCategoryFormScreen = () => {
                             />
                         </View>
 
-                        <FieldLabel label="Actif" scaleFont={scaleFont} colors={colors} />
+                        <FormLabel label="Catégorie parente *" error={errors.category} />
+                        {isView ? (
+                            <View style={[s.inputRow, { backgroundColor: colors.surface2 }]}>
+                                <Ionicons name="pricetag-outline" size={scaleSize(16)} color={colors.primary} style={{ marginRight: scaleSize(8) }} />
+                                <Text style={[s.input, { color: colors.text }]}>
+                                    {categories.find(c => c.id === categoryId)?.name || 'Non définie'}
+                                </Text>
+                            </View>
+                        ) : (
+                            <View style={s.categoryRow}>
+                                {categories.map(cat => {
+                                    const active = cat.id === categoryId;
+                                    return (
+                                        <TouchableOpacity
+                                            key={cat.id}
+                                            style={[
+                                                s.categoryChip,
+                                                { borderColor: active ? colors.primary : colors.border },
+                                                active && { backgroundColor: colors.primary },
+                                            ]}
+                                            onPress={() => { setCategoryId(cat.id); if (errors.category) setErrors(p => ({ ...p, category: null })); }}
+                                        >
+                                            <Text style={[
+                                                s.categoryChipText,
+                                                { color: active ? '#fff' : colors.text },
+                                            ]}>{cat.name}</Text>
+                                        </TouchableOpacity>
+                                    );
+                                })}
+                            </View>
+                        )}
+
+                        <FormLabel label="Actif" />
                         <View style={s.switchRow}>
                             <Text style={[s.switchLabel, { color: colors.text }]}>
                                 {active ? 'Activée' : 'Désactivée'}
@@ -136,7 +184,7 @@ const SubCategoryFormScreen = () => {
                                 thumbColor={active ? colors.primary : colors.textMuted}
                             />
                         </View>
-                    </SectionCard>
+                    </FormSection>
 
                     {!isView && (
                         <TouchableOpacity
@@ -160,38 +208,7 @@ const SubCategoryFormScreen = () => {
     );
 };
 
-const SectionCard = ({ title, icon, children, colors, scaleSize, scaleFont }) => (
-    <View style={{
-        backgroundColor: colors.card, borderRadius: scaleSize(16),
-        borderWidth: 1, borderColor: colors.border,
-        marginBottom: scaleSize(14), overflow: 'hidden',
-        elevation: 1, shadowColor: '#000',
-        shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.04, shadowRadius: 4,
-    }}>
-        <View style={{
-            flexDirection: 'row', alignItems: 'center',
-            paddingHorizontal: scaleSize(16), paddingVertical: scaleSize(12),
-            borderBottomWidth: 1, borderBottomColor: colors.border,
-            backgroundColor: colors.primary + '08',
-            gap: scaleSize(8),
-        }}>
-            <MaterialCommunityIcons name={icon} size={scaleSize(16)} color={colors.primary} />
-            <Text style={{ fontSize: scaleFont(11), fontWeight: '700', color: colors.primary, letterSpacing: 1 }}>
-                {title}
-            </Text>
-        </View>
-        <View style={{ padding: scaleSize(16) }}>{children}</View>
-    </View>
-);
 
-const FieldLabel = ({ label, error, scaleFont, colors }) => (
-    <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: scaleSize(6) }}>
-        <Text style={{ fontSize: scaleFont(12), fontWeight: '600', color: error ? colors.danger : colors.textSecondary }}>
-            {label}
-        </Text>
-        {error ? <Text style={{ fontSize: scaleFont(11), color: colors.danger, marginLeft: 6 }}>{error}</Text> : null}
-    </View>
-);
 
 const makeStyles = (colors, scaleSize, scaleFont, isTablet) => StyleSheet.create({
     container:     { flex: 1, backgroundColor: colors.background },
@@ -204,6 +221,15 @@ const makeStyles = (colors, scaleSize, scaleFont, isTablet) => StyleSheet.create
         marginBottom: scaleSize(14),
     },
     input:          { flex: 1, fontSize: scaleFont(14) },
+    categoryRow: {
+        flexDirection: 'row', flexWrap: 'wrap', gap: scaleSize(8),
+        marginBottom: scaleSize(14),
+    },
+    categoryChip: {
+        borderRadius: scaleSize(10), borderWidth: 1.5,
+        paddingHorizontal: scaleSize(14), paddingVertical: scaleSize(10),
+    },
+    categoryChipText: { fontSize: scaleFont(13), fontWeight: '600' },
     switchRow: {
         flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
         backgroundColor: colors.inputBg, borderRadius: scaleSize(12),

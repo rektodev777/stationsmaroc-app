@@ -7,6 +7,7 @@ import Header from '../../components/Header';
 import { getInventories, updateInventory } from '../../services/inventoryService';
 import { useAppTheme, scaleSize, scaleFont } from '../../theme/theme';
 import { useAuth } from '../../context/AuthContext';
+import ListSkeleton from '../../components/ListSkeleton';
 
 const QTY_ADJUSTMENTS = [1, 5, 10, 50];
 
@@ -193,7 +194,7 @@ const InventoryScreen = () => {
             </View>
 
             {loading ? (
-                <View style={s.loader}><ActivityIndicator size="large" color={colors.primary} /></View>
+                <ListSkeleton />
             ) : (
                 <Animated.FlatList
                     data={filtered}
