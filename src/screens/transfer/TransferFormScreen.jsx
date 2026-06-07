@@ -6,8 +6,12 @@ import { useNavigation, useRoute } from '@react-navigation/native';
 import * as ImagePicker from 'expo-image-picker';
 import { getTransferById, createTransfer, updateTransfer } from '../../services/transferService';
 import { useAppTheme, scaleSize, scaleFont } from '../../theme/theme';
+import FormSkeleton from '../../components/FormSkeleton'
 import Header from '../../components/Header';
+import ImagePickerModal from '../../components/ImagePickerModal';
 import { PAYMENT_MODES } from '../../constants';
+import FormSection from '../../components/FormSection';
+import FormLabel from '../../components/FormLabel';
 
 const TransferFormScreen = () => {
     const navigation = useNavigation();
@@ -28,6 +32,7 @@ const TransferFormScreen = () => {
     const [errors,        setErrors]       = useState({});
     const [loading,       setLoading]      = useState(true);
     const [submitting,    setSubmitting]   = useState(false);
+    const [showPicker,    setShowPicker]   = useState(false);
 
     useEffect(() => {
         const init = async () => {
@@ -63,19 +68,31 @@ const TransferFormScreen = () => {
         if (errors[key]) setErrors(p => ({ ...p, [key]: null }));
     };
 
-    const pickImage = async () => {
-        const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
-        if (status !== 'granted') {
-            Alert.alert('Permission', 'Autorisation d\'accès à la galerie requise');
-            return;
-        }
-        const result = await ImagePicker.launchImageLibraryAsync({
-            mediaTypes: ImagePicker.MediaTypeOptions.Images,
-            quality: 0.8,
-        });
-        if (!result.canceled && result.assets && result.assets.length > 0) {
-            setAttachment(result.assets[0]);
-            setExistingAttachment(null);
+    const handleImageSelect = async (source) => {
+        setShowPicker(false);
+        try {
+            let result;
+            if (source === 'camera') {
+                const { status } = await ImagePicker.requestCameraPermissionsAsync();
+                if (status !== 'granted') {
+                    Alert.alert('Permission', 'Autorisation d\'accès à la caméra requise');
+                    return;
+                }
+                result = await ImagePicker.launchCameraAsync({ quality: 0.8 });
+            } else {
+                const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+                if (status !== 'granted') {
+                    Alert.alert('Permission', 'Autorisation d\'accès à la galerie requise');
+                    return;
+                }
+                result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ImagePicker.MediaTypeOptions.Images, quality: 0.8 });
+            }
+            if (!result.canceled && result.assets?.[0]) {
+                setAttachment(result.assets[0]);
+                setExistingAttachment(null);
+            }
+        } catch (e) {
+            Alert.alert('Erreur', "Impossible d'accéder à la source d'image");
         }
     };
 
@@ -137,7 +154,7 @@ const TransferFormScreen = () => {
     if (loading) return (
         <SafeAreaView style={s.container}>
             <Header title="Chargement..." showBackButton />
-            <View style={s.loader}><ActivityIndicator size="large" color={colors.primary} /></View>
+            <FormSkeleton />
         </SafeAreaView>
     );
 
@@ -155,9 +172,9 @@ const TransferFormScreen = () => {
                 >
 
                     {/* ── Informations ── */}
-                    <SectionCard title="INFORMATIONS" icon="information-outline" colors={colors} scaleSize={scaleSize} scaleFont={scaleFont}>
+                    <FormSection title="INFORMATIONS" icon="information-outline">
 
-                        <FieldLabel label="Montant *" error={errors.amount} scaleFont={scaleFont} colors={colors} />
+                        <FormLabel label="Montant *" error={errors.amount} />
                         <View style={[s.inputRow, isView && { backgroundColor: colors.surface2 }]}>
                             <Text style={[s.currencyPrefix, { color: colors.primary }]}>MAD</Text>
                             <TextInput
@@ -171,7 +188,7 @@ const TransferFormScreen = () => {
                             />
                         </View>
 
-                        <FieldLabel label="Date *" error={errors.date} scaleFont={scaleFont} colors={colors} />
+                        <FormLabel label="Date *" error={errors.date} />
                         <View style={[s.inputRow, isView && { backgroundColor: colors.surface2 }]}>
                             <Ionicons name="calendar-outline" size={scaleSize(16)} color={colors.primary} style={{ marginRight: scaleSize(8) }} />
                             <TextInput
@@ -184,7 +201,7 @@ const TransferFormScreen = () => {
                             />
                         </View>
 
-                        <FieldLabel label="Notes" scaleFont={scaleFont} colors={colors} />
+                        <FormLabel label="Notes" />
                         <View style={[s.inputRow, { alignItems: 'flex-start', paddingVertical: scaleSize(10) }, isView && { backgroundColor: colors.surface2 }]}>
                             <TextInput
                                 style={[s.input, { color: colors.text, height: scaleSize(80), textAlignVertical: 'top' }]}
@@ -198,7 +215,7 @@ const TransferFormScreen = () => {
                         </View>
 
                         {/* Mode de paiement */}
-                        <FieldLabel label="Mode de paiement" scaleFont={scaleFont} colors={colors} />
+                        <FormLabel label="Mode de paiement" />
                         <View style={s.statusRow}>
                             {PAYMENT_MODES.map(pm => (
                                 <TouchableOpacity
@@ -221,10 +238,10 @@ const TransferFormScreen = () => {
                                 </TouchableOpacity>
                             ))}
                         </View>
-                    </SectionCard>
+                    </FormSection>
 
                     {/* ── Pièce jointe ── */}
-                    <SectionCard title="PIÈCE JOINTE" icon="paperclip" colors={colors} scaleSize={scaleSize} scaleFont={scaleFont}>
+                    <FormSection title="PIÈCE JOINTE" icon="paperclip">
                         {existingAttachment ? (
                             <View style={s.attachPreview}>
                                 <Image source={{ uri: existingAttachment }} style={s.attachImage} />
@@ -245,8 +262,8 @@ const TransferFormScreen = () => {
                             </View>
                         ) : (
                             !isView && (
-                                <TouchableOpacity style={[s.attachBtn, { borderColor: colors.primary }]} onPress={pickImage}>
-                                    <Ionicons name="image-outline" size={scaleSize(22)} color={colors.primary} />
+                                <TouchableOpacity style={[s.attachBtn, { borderColor: colors.primary }]} onPress={() => setShowPicker(true)}>
+                                    <Ionicons name="camera-outline" size={scaleSize(22)} color={colors.primary} />
                                     <Text style={[s.attachBtnText, { color: colors.primary }]}>Ajouter une pièce jointe</Text>
                                 </TouchableOpacity>
                             )
@@ -254,7 +271,7 @@ const TransferFormScreen = () => {
                         {isView && !existingAttachment && !attachment && (
                             <Text style={[s.noAttachText, { color: colors.textMuted }]}>Aucune pièce jointe</Text>
                         )}
-                    </SectionCard>
+                    </FormSection>
 
                     {/* ── Submit ── */}
                     {!isView && (
@@ -275,42 +292,12 @@ const TransferFormScreen = () => {
                     )}
                 </ScrollView>
             </KeyboardAvoidingView>
+            <ImagePickerModal visible={showPicker} onClose={() => setShowPicker(false)} onSelect={handleImageSelect} />
         </SafeAreaView>
     );
 };
 
-const SectionCard = ({ title, icon, children, colors, scaleSize, scaleFont }) => (
-    <View style={{
-        backgroundColor: colors.card, borderRadius: scaleSize(16),
-        borderWidth: 1, borderColor: colors.border,
-        marginBottom: scaleSize(14), overflow: 'hidden',
-        elevation: 1, shadowColor: '#000',
-        shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.04, shadowRadius: 4,
-    }}>
-        <View style={{
-            flexDirection: 'row', alignItems: 'center',
-            paddingHorizontal: scaleSize(16), paddingVertical: scaleSize(12),
-            borderBottomWidth: 1, borderBottomColor: colors.border,
-            backgroundColor: colors.primary + '08',
-            gap: scaleSize(8),
-        }}>
-            <MaterialCommunityIcons name={icon} size={scaleSize(16)} color={colors.primary} />
-            <Text style={{ fontSize: scaleFont(11), fontWeight: '700', color: colors.primary, letterSpacing: 1 }}>
-                {title}
-            </Text>
-        </View>
-        <View style={{ padding: scaleSize(16) }}>{children}</View>
-    </View>
-);
 
-const FieldLabel = ({ label, error, scaleFont, colors }) => (
-    <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: scaleSize(6) }}>
-        <Text style={{ fontSize: scaleFont(12), fontWeight: '600', color: error ? colors.danger : colors.textSecondary }}>
-            {label}
-        </Text>
-        {error ? <Text style={{ fontSize: scaleFont(11), color: colors.danger, marginLeft: 6 }}>{error}</Text> : null}
-    </View>
-);
 
 const makeStyles = (colors, scaleSize, scaleFont, isTablet) => StyleSheet.create({
     container:     { flex: 1, backgroundColor: colors.background },

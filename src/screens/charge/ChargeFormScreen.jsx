@@ -1,13 +1,15 @@
 import { SafeAreaView } from 'react-native-safe-area-context';
 import React, { useState, useEffect } from 'react';
-import { View, Text, TextInput, TouchableOpacity, StyleSheet, ScrollView, ActivityIndicator, Alert, Platform,  } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, StyleSheet, ScrollView, ActivityIndicator, Alert, KeyboardAvoidingView, Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import Header from '../../components/Header';
+import FormSection from '../../components/FormSection';
+import FormLabel from '../../components/FormLabel';
 import { createCharge, updateCharge, getChargeById } from '../../services/chargeService';
 import { useAppTheme, scaleSize, scaleFont } from '../../theme/theme';
+import FormSkeleton from '../../components/FormSkeleton'
 import { format, parseISO } from 'date-fns';
-// import DatePickerField from '../../components/form/DatePickerField';
 
 const PAYMENT_OPTIONS = [
     { label: 'Espèce',            value: 'espece',   icon: 'cash-outline'             },
@@ -34,7 +36,6 @@ const ChargeFormScreen = () => {
     const [submitting,  setSubmitting]  = useState(false);
     const [errors,      setErrors]      = useState({});
 
-    /* ── Load existing ── */
     useEffect(() => {
         if (!chargeId) return;
         (async () => {
@@ -56,7 +57,6 @@ const ChargeFormScreen = () => {
         })();
     }, [chargeId]);
 
-    /* ── Validation ── */
     const validate = () => {
         const e = {};
         if (!form.montant || isNaN(Number(form.montant)) || Number(form.montant) <= 0)
@@ -68,7 +68,6 @@ const ChargeFormScreen = () => {
         return Object.keys(e).length === 0;
     };
 
-    /* ── Submit ── */
     const handleSubmit = async () => {
         if (isViewMode || !validate()) return;
         setSubmitting(true);
@@ -91,7 +90,7 @@ const ChargeFormScreen = () => {
         return (
             <SafeAreaView style={s.container}>
                 <Header title="Chargement..." />
-                <View style={s.loader}><ActivityIndicator size="large" color={colors.primary} /></View>
+                <FormSkeleton />
             </SafeAreaView>
         );
     }
@@ -100,19 +99,16 @@ const ChargeFormScreen = () => {
 
     return (
         <SafeAreaView style={s.container}>
-            <Header title={title} />
-
-            <ScrollView
-                style={s.scroll}
-                contentContainerStyle={s.scrollContent}
-                keyboardShouldPersistTaps="handled"
-                showsVerticalScrollIndicator={false}
-            >
-                <View style={s.card}>
-
-                    {/* ── Montant ── */}
-                    <View style={s.fieldGroup}>
-                        <Text style={s.label}>Montant (MAD) *</Text>
+            <Header title={title} showBackButton />
+            <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+                <ScrollView
+                    showsVerticalScrollIndicator={false}
+                    keyboardShouldPersistTaps="handled"
+                    contentContainerStyle={{ padding: scaleSize(16), paddingBottom: scaleSize(60) }}
+                >
+                    <FormSection title="DÉTAILS DE LA CHARGE" icon="cash-outline">
+                        {/* ── Montant ── */}
+                        <FormLabel label="Montant (MAD) *" error={errors.montant} />
                         <View style={[s.inputRow, errors.montant && s.inputErr]}>
                             <View style={s.inputIcon}>
                                 <Ionicons name="cash-outline" size={scaleSize(17)}
@@ -134,13 +130,13 @@ const ChargeFormScreen = () => {
                                 <Text style={s.errTxt}>{errors.montant}</Text>
                             </View>
                         ) : null}
-                    </View>
 
-                    {/* ── Date ── */}
-                    <View style={s.fieldGroup}>
-                        <Text style={s.label}>Date *</Text>
+                        <View style={{ height: scaleSize(14) }} />
+
+                        {/* ── Date ── */}
+                        <FormLabel label="Date *" error={errors.date} />
                         {isViewMode ? (
-                            <View style={[s.inputRow]}>
+                            <View style={s.inputRow}>
                                 <View style={s.inputIcon}>
                                     <Ionicons name="calendar-outline" size={scaleSize(17)} color={colors.primary} />
                                 </View>
@@ -160,7 +156,6 @@ const ChargeFormScreen = () => {
                                     placeholderTextColor={colors.textMuted}
                                     value={form.date}
                                     onChangeText={v => setField('date', v)}
-                                    editable={!isViewMode}
                                 />
                             </View>
                         )}
@@ -170,11 +165,11 @@ const ChargeFormScreen = () => {
                                 <Text style={s.errTxt}>{errors.date}</Text>
                             </View>
                         ) : null}
-                    </View>
 
-                    {/* ── Mode de paiement ── */}
-                    <View style={s.fieldGroup}>
-                        <Text style={s.label}>Mode de paiement *</Text>
+                        <View style={{ height: scaleSize(14) }} />
+
+                        {/* ── Mode de paiement ── */}
+                        <FormLabel label="Mode de paiement *" error={errors.payment_mode} />
                         <View style={s.paymentRow}>
                             {PAYMENT_OPTIONS.map(opt => {
                                 const active = form.payment_mode === opt.value;
@@ -208,11 +203,11 @@ const ChargeFormScreen = () => {
                                 <Text style={s.errTxt}>{errors.payment_mode}</Text>
                             </View>
                         ) : null}
-                    </View>
 
-                    {/* ── Commentaire ── */}
-                    <View style={s.fieldGroup}>
-                        <Text style={s.label}>Commentaire / Description *</Text>
+                        <View style={{ height: scaleSize(14) }} />
+
+                        {/* ── Commentaire ── */}
+                        <FormLabel label="Commentaire / Description *" error={errors.commentaire} />
                         <View style={[s.inputRow, s.inputMultiRow, errors.commentaire && s.inputErr]}>
                             <View style={[s.inputIcon, { alignSelf: 'flex-start', paddingTop: scaleSize(14) }]}>
                                 <Ionicons name="chatbox-outline" size={scaleSize(17)}
@@ -235,88 +230,63 @@ const ChargeFormScreen = () => {
                                 <Text style={s.errTxt}>{errors.commentaire}</Text>
                             </View>
                         ) : null}
-                    </View>
+                    </FormSection>
 
-                </View>
-
-                {/* ── Submit ── */}
-                {!isViewMode && (
-                    <TouchableOpacity
-                        style={[s.btn, { backgroundColor: colors.primary }, submitting && { opacity: 0.7 }]}
-                        onPress={handleSubmit}
-                        disabled={submitting}
-                        activeOpacity={0.85}
-                    >
-                        {submitting ? <ActivityIndicator color="#fff" /> : (
-                            <View style={s.btnRow}>
-                                <Ionicons name={isEdit ? 'checkmark' : 'add'} size={scaleSize(18)} color="#fff" />
-                                <Text style={s.btnTxt}>{isEdit ? 'Enregistrer les modifications' : 'Créer la charge'}</Text>
-                            </View>
-                        )}
-                    </TouchableOpacity>
-                )}
-            </ScrollView>
+                    {!isViewMode && (
+                        <TouchableOpacity
+                            style={[s.btn, { backgroundColor: colors.primary }, submitting && { opacity: 0.7 }]}
+                            onPress={handleSubmit}
+                            disabled={submitting}
+                            activeOpacity={0.85}
+                        >
+                            {submitting ? <ActivityIndicator color="#fff" /> : (
+                                <View style={s.btnRow}>
+                                    <Ionicons name={isEdit ? 'checkmark' : 'add'} size={scaleSize(18)} color="#fff" />
+                                    <Text style={s.btnTxt}>{isEdit ? 'Enregistrer' : 'Créer la charge'}</Text>
+                                </View>
+                            )}
+                        </TouchableOpacity>
+                    )}
+                </ScrollView>
+            </KeyboardAvoidingView>
         </SafeAreaView>
     );
 };
 
-const makeStyles = (colors, scaleSize, scaleFont, isTablet) => {
-    const PAD = scaleSize(isTablet ? 32 : 16);
-    return StyleSheet.create({
-        container:    { flex: 1, backgroundColor: colors.background },
-        scroll:       { flex: 1 },
-        scrollContent:{ padding: PAD, paddingBottom: scaleSize(40) },
-        loader:       { flex: 1, justifyContent: 'center', alignItems: 'center' },
-
-        card: {
-            backgroundColor: colors.card,
-            borderRadius: scaleSize(16),
-            borderWidth: 1, borderColor: colors.border,
-            padding: scaleSize(18),
-            marginBottom: scaleSize(16),
-            elevation: 1,
-        },
-
-        fieldGroup:    { marginBottom: scaleSize(14) },
-        label:         { fontSize: scaleFont(13), fontWeight: '600', color: colors.textSecondary, marginBottom: scaleSize(7) },
-
-        inputRow: {
-            flexDirection: 'row', alignItems: 'center',
-            backgroundColor: colors.inputBg,
-            borderRadius: scaleSize(12), borderWidth: 1, borderColor: colors.border,
-            overflow: 'hidden',
-        },
-        inputMultiRow: { alignItems: 'flex-start' },
-        inputErr:      { borderColor: colors.danger },
-        inputIcon: {
-            width: scaleSize(46), height: scaleSize(50),
-            justifyContent: 'center', alignItems: 'center',
-            borderRightWidth: 1, borderRightColor: colors.border,
-            backgroundColor: colors.primarySoft,
-        },
-        input:      { flex: 1, fontSize: scaleFont(14), paddingHorizontal: scaleSize(13), paddingVertical: scaleSize(14) },
-        inputMulti: { height: scaleSize(100), textAlignVertical: 'top' },
-        errRow:     { flexDirection: 'row', alignItems: 'center', gap: scaleSize(4), marginTop: scaleSize(4) },
-        errTxt:     { fontSize: scaleFont(12), color: colors.danger, flex: 1 },
-
-        /* Payment chips */
-        paymentRow: { flexDirection: 'row', flexWrap: 'wrap', gap: scaleSize(8) },
-        paymentChip: {
-            flexDirection: 'row', alignItems: 'center', gap: scaleSize(5),
-            borderRadius: scaleSize(10), borderWidth: 1,
-            paddingHorizontal: scaleSize(12), paddingVertical: scaleSize(8),
-        },
-        paymentChipTxt: { fontSize: scaleFont(12), fontWeight: '600' },
-
-        /* Button */
-        btn: {
-            borderRadius: scaleSize(14),
-            paddingVertical: scaleSize(16),
-            alignItems: 'center', justifyContent: 'center',
-        },
-        btnRow: { flexDirection: 'row', alignItems: 'center', gap: scaleSize(8) },
-        btnTxt: { color: '#fff', fontSize: scaleFont(15), fontWeight: '700' },
-    });
-};
+const makeStyles = (colors, scaleSize, scaleFont, isTablet) => StyleSheet.create({
+    container: { flex: 1, backgroundColor: colors.background },
+    inputRow: {
+        flexDirection: 'row', alignItems: 'center',
+        backgroundColor: colors.inputBg,
+        borderRadius: scaleSize(12), borderWidth: 1, borderColor: colors.border,
+        overflow: 'hidden',
+    },
+    inputMultiRow: { alignItems: 'flex-start' },
+    inputErr:      { borderColor: colors.danger },
+    inputIcon: {
+        width: scaleSize(46), height: scaleSize(50),
+        justifyContent: 'center', alignItems: 'center',
+        borderRightWidth: 1, borderRightColor: colors.border,
+        backgroundColor: colors.primarySoft,
+    },
+    input:      { flex: 1, fontSize: scaleFont(14), paddingHorizontal: scaleSize(13), paddingVertical: scaleSize(14) },
+    inputMulti: { height: scaleSize(100), textAlignVertical: 'top' },
+    errRow:     { flexDirection: 'row', alignItems: 'center', gap: scaleSize(4), marginTop: scaleSize(4) },
+    errTxt:     { fontSize: scaleFont(12), color: colors.danger, flex: 1 },
+    paymentRow: { flexDirection: 'row', flexWrap: 'wrap', gap: scaleSize(8) },
+    paymentChip: {
+        flexDirection: 'row', alignItems: 'center', gap: scaleSize(5),
+        borderRadius: scaleSize(10), borderWidth: 1,
+        paddingHorizontal: scaleSize(12), paddingVertical: scaleSize(8),
+    },
+    paymentChipTxt: { fontSize: scaleFont(12), fontWeight: '600' },
+    btn: {
+        borderRadius: scaleSize(14),
+        paddingVertical: scaleSize(16),
+        alignItems: 'center', justifyContent: 'center',
+    },
+    btnRow: { flexDirection: 'row', alignItems: 'center', gap: scaleSize(8) },
+    btnTxt: { color: '#fff', fontSize: scaleFont(15), fontWeight: '700' },
+});
 
 export default ChargeFormScreen;

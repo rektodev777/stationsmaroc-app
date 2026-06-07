@@ -9,6 +9,7 @@ import ConfirmDeleteModal from '../../components/ConfirmDeleteModal';
 import FloatingActionButton from '../../components/FloatingActionButton';
 import { getProducts, deleteProduct } from '../../services/productService';
 import { useAppTheme, scaleSize } from '../../theme/theme';
+import ListSkeleton from '../../components/ListSkeleton';
 
 const ProductScreen = () => {
     const navigation = useNavigation();
@@ -116,7 +117,7 @@ const ProductScreen = () => {
             </View>
 
             {loading ? (
-                <View style={styles.loader}><ActivityIndicator size="large" color={colors.primary} /></View>
+                <ListSkeleton />
             ) : (
                 <Animated.FlatList
                     data={filtered}

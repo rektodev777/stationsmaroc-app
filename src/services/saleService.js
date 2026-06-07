@@ -6,53 +6,25 @@ const handleApiError = (error, defaultMessage, navigation) => {
     if (error.response?.status === 401 && navigation) {
         navigation.navigate('Login');
     }
-    throw error; // Rethrow for the caller to handle response details
+    throw error;
 };
 
-// FormData builder utility
 const createSaleFormData = (data) => {
     const formData = new FormData();
 
-    // Append main fields
-    formData.append('start_date', data.start_date);
-    formData.append('end_date', data.end_date);
-    formData.append('total_sales_amount', data.total_sales_amount.toString());
-    formData.append('total_tpe_amount', data.total_tpe_amount.toString());
+    formData.append('dateDebut', data.dateDebut);
+    formData.append('dateFin', data.dateFin);
 
-    // Append user IDs
-    if (Array.isArray(data.user_ids)) {
-        data.user_ids.forEach(id => formData.append('user_ids[]', id));
-    }
+    data.userIds.forEach(id => formData.append('user[]', id));
 
-    // Append sale items (products)
-    if (Array.isArray(data.items)) {
-        data.items.forEach((item, index) => {
-            formData.append(`items[${index}][product_id]`, item.product_id);
-            formData.append(`items[${index}][quantity]`, item.quantity.toString());
-            formData.append(`items[${index}][price]`, item.price.toString());
-        });
-    }
-    
-    // Append credit sales
-    if (Array.isArray(data.credits)) {
-        data.credits.forEach((credit, index) => {
-            formData.append(`credits[${index}][client_id]`, credit.client_id);
-            formData.append(`credits[${index}][amount]`, credit.amount.toString());
-            if (credit.attachment) {
-                formData.append(`credits[${index}][attachment]`, {
-                    uri: credit.attachment.uri,
-                    name: credit.attachment.name || `credit_${index}.jpg`,
-                    type: credit.attachment.type || 'image/jpeg',
-                });
-            }
-        });
-    }
+    formData.append('nbVentesTPE', String(data.nbVentesTPE));
+    formData.append('total', String(data.total));
+    formData.append('nbCredits', String(data.nbCredits));
 
-    // Append TPE attachments
-    if (Array.isArray(data.tpe_attachments)) {
-        data.tpe_attachments.forEach((file, index) => {
+    if (Array.isArray(data.tpeAttachments)) {
+        data.tpeAttachments.forEach((file, index) => {
             if (file.uri) {
-                 formData.append(`tpe_attachments[${index}]`, {
+                formData.append(`piece_jointe[${index}]`, {
                     uri: file.uri,
                     name: file.name || `tpe_${index}.jpg`,
                     type: file.type || 'image/jpeg',
@@ -61,10 +33,45 @@ const createSaleFormData = (data) => {
         });
     }
 
+    if (Array.isArray(data.products)) {
+        data.products.forEach((product, pIdx) => {
+            formData.append(`products[${pIdx}][id]`, product.id);
+            if (product.quantity) {
+                formData.append(`products[${pIdx}][quantity]`, String(product.quantity));
+            }
+            if (Array.isArray(product.bornes)) {
+                product.bornes.forEach((borne, bIdx) => {
+                    formData.append(`products[${pIdx}][bornes][${bIdx}][id]`, borne.id);
+                    formData.append(`products[${pIdx}][bornes][${bIdx}][quantity]`, String(borne.quantity));
+                    if (borne.image?.uri) {
+                        formData.append(`products[${pIdx}][bornes][${bIdx}][images]`, {
+                            uri: borne.image.uri,
+                            name: borne.image.name || `borne_${bIdx}.jpg`,
+                            type: borne.image.type || 'image/jpeg',
+                        });
+                    }
+                });
+            }
+        });
+    }
+
+    if (Array.isArray(data.credits)) {
+        data.credits.forEach((credit, cIdx) => {
+            formData.append(`credits[${cIdx}][client]`, credit.client);
+            formData.append(`credits[${cIdx}][montant]`, String(credit.montant));
+            if (credit.attachment?.uri) {
+                formData.append(`credits[${cIdx}][piece_jointe]`, {
+                    uri: credit.attachment.uri,
+                    name: credit.attachment.name || `credit_${cIdx}.jpg`,
+                    type: credit.attachment.type || 'image/jpeg',
+                });
+            }
+        });
+    }
+
     return formData;
 };
 
-// API Functions
 export const getSales = async (navigation) => {
     try {
         const response = await apiClient.get('/sales');
@@ -101,7 +108,7 @@ export const createSale = async (saleData, navigation) => {
 export const updateSale = async (id, saleData, navigation) => {
     try {
         const formData = createSaleFormData(saleData);
-        formData.append('_method', 'PUT'); // Method spoofing for files
+        formData.append('_method', 'PUT');
         const response = await apiClient.post(`/sales/${id}`, formData, {
             headers: { 'Content-Type': 'multipart/form-data' },
         });

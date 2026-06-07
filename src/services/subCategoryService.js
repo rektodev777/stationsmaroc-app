@@ -3,7 +3,11 @@ import { apiClient } from './authService';
 export const getSubCategories = async () => {
     try {
         const response = await apiClient.get('/subcategories');
-        return response.data.data;
+        const d = response.data.data || {};
+        return {
+            subCategories: Array.isArray(d.subCategories) ? d.subCategories : [],
+            categories:    Array.isArray(d.categories)    ? d.categories    : [],
+        };
     } catch (error) {
         console.error('Erreur lors du chargement des sous-catégories:', error);
         return {

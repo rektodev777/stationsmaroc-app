@@ -7,7 +7,10 @@ import { getPurchaseById, createPurchase, updatePurchase } from '../../services/
 import { getProducts } from '../../services/productService';
 import { getSuppliers } from '../../services/supplierService';
 import { useAppTheme, scaleSize, scaleFont } from '../../theme/theme';
+import FormSkeleton from '../../components/FormSkeleton'
 import Header from '../../components/Header';
+import FormSection from '../../components/FormSection';
+import FormLabel from '../../components/FormLabel';
 
 const PAYMENT_MODES = [
     { label: 'Espèce',            value: 'espece',   icon: 'cash-outline' },
@@ -139,7 +142,7 @@ const PurchaseFormScreen = () => {
     if (loading) return (
         <SafeAreaView style={s.container}>
             <Header title="Chargement..." showBackButton />
-            <View style={s.loader}><ActivityIndicator size="large" color={colors.primary} /></View>
+            <FormSkeleton />
         </SafeAreaView>
     );
 
@@ -157,9 +160,9 @@ const PurchaseFormScreen = () => {
                 >
 
                     {/* ── Fournisseur ── */}
-                    <SectionCard title="INFORMATIONS" icon="information-outline" colors={colors} scaleSize={scaleSize} scaleFont={scaleFont}>
+                    <FormSection title="INFORMATIONS" icon="information-outline">
 
-                        <FieldLabel label="Fournisseur *" error={errors.supplier_id} scaleFont={scaleFont} colors={colors} />
+                        <FormLabel label="Fournisseur *" error={errors.supplier_id} />
                         {isView ? (
                             <View style={s.readonlyField}>
                                 <Text style={[s.readonlyText, { color: colors.text }]}>
@@ -199,7 +202,7 @@ const PurchaseFormScreen = () => {
                             </>
                         )}
 
-                        <FieldLabel label="Date d'achat *" error={errors.purchase_date} scaleFont={scaleFont} colors={colors} />
+                        <FormLabel label="Date d'achat *" error={errors.purchase_date} />
                         <View style={[s.inputRow, isView && { backgroundColor: colors.surface2 }]}>
                             <Ionicons name="calendar-outline" size={scaleSize(16)} color={colors.primary} style={{ marginRight: scaleSize(8) }} />
                             <TextInput
@@ -211,11 +214,11 @@ const PurchaseFormScreen = () => {
                                 editable={!isView}
                             />
                         </View>
-                    </SectionCard>
+                    </FormSection>
 
                     {/* ── Produit ── */}
-                    <SectionCard title="PRODUIT" icon="cube-outline" colors={colors} scaleSize={scaleSize} scaleFont={scaleFont}>
-                        <FieldLabel label="Produit *" error={errors.product_id} scaleFont={scaleFont} colors={colors} />
+                    <FormSection title="PRODUIT" icon="cube-outline">
+                        <FormLabel label="Produit *" error={errors.product_id} />
                         {isView ? (
                             <View style={s.readonlyField}>
                                 <Text style={[s.readonlyText, { color: colors.text }]}>{selectedProduct ? selectedProduct.name : 'Inconnu'}</Text>
@@ -240,7 +243,7 @@ const PurchaseFormScreen = () => {
 
                         <View style={s.itemRow}>
                             <View style={{ flex: 1 }}>
-                                <FieldLabel label="Quantité *" error={errors.quantity} scaleFont={scaleFont} colors={colors} />
+                                <FormLabel label="Quantité *" error={errors.quantity} />
                                 <View style={[s.inputRow, { marginBottom: 0 }, isView && { backgroundColor: colors.surface2 }]}>
                                     <TextInput
                                         style={[s.input, { color: colors.text }]}
@@ -252,7 +255,7 @@ const PurchaseFormScreen = () => {
                                 </View>
                             </View>
                             <View style={{ flex: 2, marginHorizontal: scaleSize(8) }}>
-                                <FieldLabel label="Prix unit. *" error={errors.price_per_unit} scaleFont={scaleFont} colors={colors} />
+                                <FormLabel label="Prix unit. *" error={errors.price_per_unit} />
                                 <View style={[s.inputRow, { marginBottom: 0 }, isView && { backgroundColor: colors.surface2 }]}>
                                     <TextInput
                                         style={[s.input, { color: colors.text }]}
@@ -264,7 +267,7 @@ const PurchaseFormScreen = () => {
                                 </View>
                             </View>
                             <View style={{ flex: 1 }}>
-                                <FieldLabel label="TVA %" scaleFont={scaleFont} colors={colors} />
+                                <FormLabel label="TVA %" />
                                 <View style={[s.inputRow, { marginBottom: 0 }, isView && { backgroundColor: colors.surface2 }]}>
                                     <TextInput
                                         style={[s.input, { color: colors.text }]}
@@ -281,11 +284,11 @@ const PurchaseFormScreen = () => {
                             <Text style={[s.totalLabel, { color: colors.textSecondary }]}>Total TTC</Text>
                             <Text style={[s.totalValue, { color: colors.primary }]}>{totalAmount} MAD</Text>
                         </View>
-                    </SectionCard>
+                    </FormSection>
 
                     {/* ── Paiement ── */}
-                    <SectionCard title="PAIEMENT" icon="card-outline" colors={colors} scaleSize={scaleSize} scaleFont={scaleFont}>
-                        <FieldLabel label="Montant payé *" error={errors.amount} scaleFont={scaleFont} colors={colors} />
+                    <FormSection title="PAIEMENT" icon="card-outline">
+                        <FormLabel label="Montant payé *" error={errors.amount} />
                         <View style={[s.inputRow, isView && { backgroundColor: colors.surface2 }]}>
                             <Ionicons name="wallet-outline" size={scaleSize(16)} color={colors.primary} style={{ marginRight: scaleSize(8) }} />
                             <TextInput
@@ -300,7 +303,7 @@ const PurchaseFormScreen = () => {
                             <Text style={[s.currencyLabel, { color: colors.textMuted }]}>MAD</Text>
                         </View>
 
-                        <FieldLabel label="Mode de paiement *" scaleFont={scaleFont} colors={colors} />
+                        <FormLabel label="Mode de paiement *" />
                         <View style={s.chipRow}>
                             {PAYMENT_MODES.map(pm => {
                                 const isActive = form.payment_mode === pm.value;
@@ -325,7 +328,7 @@ const PurchaseFormScreen = () => {
                             })}
                         </View>
 
-                        <FieldLabel label="Date de paiement *" error={errors.payment_date} scaleFont={scaleFont} colors={colors} />
+                        <FormLabel label="Date de paiement *" error={errors.payment_date} />
                         <View style={[s.inputRow, isView && { backgroundColor: colors.surface2 }]}>
                             <Ionicons name="calendar-outline" size={scaleSize(16)} color={colors.primary} style={{ marginRight: scaleSize(8) }} />
                             <TextInput
@@ -337,7 +340,7 @@ const PurchaseFormScreen = () => {
                                 editable={!isView}
                             />
                         </View>
-                    </SectionCard>
+                    </FormSection>
 
                     {/* ── Submit ── */}
                     {!isView && (
@@ -363,38 +366,7 @@ const PurchaseFormScreen = () => {
 };
 
 // ── Sous-composants ────────────────────────────────────
-const SectionCard = ({ title, icon, children, colors, scaleSize, scaleFont }) => (
-    <View style={{
-        backgroundColor: colors.card, borderRadius: scaleSize(16),
-        borderWidth: 1, borderColor: colors.border,
-        marginBottom: scaleSize(14), overflow: 'hidden',
-        elevation: 1, shadowColor: '#000',
-        shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.04, shadowRadius: 4,
-    }}>
-        <View style={{
-            flexDirection: 'row', alignItems: 'center',
-            paddingHorizontal: scaleSize(16), paddingVertical: scaleSize(12),
-            borderBottomWidth: 1, borderBottomColor: colors.border,
-            backgroundColor: colors.primary + '08',
-            gap: scaleSize(8),
-        }}>
-            <MaterialCommunityIcons name={icon} size={scaleSize(16)} color={colors.primary} />
-            <Text style={{ fontSize: scaleFont(11), fontWeight: '700', color: colors.primary, letterSpacing: 1 }}>
-                {title}
-            </Text>
-        </View>
-        <View style={{ padding: scaleSize(16) }}>{children}</View>
-    </View>
-);
 
-const FieldLabel = ({ label, error, scaleFont, colors }) => (
-    <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: scaleSize(6) }}>
-        <Text style={{ fontSize: scaleFont(12), fontWeight: '600', color: error ? colors.danger : colors.textSecondary }}>
-            {label}
-        </Text>
-        {error ? <Text style={{ fontSize: scaleFont(11), color: colors.danger, marginLeft: 6 }}>{error}</Text> : null}
-    </View>
-);
 
 const makeStyles = (colors, scaleSize, scaleFont, isTablet) => StyleSheet.create({
     container:     { flex: 1, backgroundColor: colors.background },

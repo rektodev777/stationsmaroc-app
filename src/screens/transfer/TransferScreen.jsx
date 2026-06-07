@@ -11,6 +11,7 @@ import OptionsModal from '../../components/OptionsModal';
 import ConfirmDeleteModal from '../../components/ConfirmDeleteModal';
 import FloatingActionButton from '../../components/FloatingActionButton';
 import { PAYMENT_MODES } from '../../constants';
+import ListSkeleton from '../../components/ListSkeleton';
 
 const MODE_ICON = {
     espece:  'cash-outline',
@@ -191,9 +192,7 @@ const TransferScreen = () => {
             </View>
 
             {loading ? (
-                <View style={s.loader}>
-                    <ActivityIndicator size="large" color={colors.primary} />
-                </View>
+                <ListSkeleton />
             ) : (
                 <FlatList
                     data={filtered}

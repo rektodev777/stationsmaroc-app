@@ -9,6 +9,7 @@ import ConfirmDeleteModal from '../../components/ConfirmDeleteModal';
 import FloatingActionButton from '../../components/FloatingActionButton';
 import { getUsers, deleteUser } from '../../services/userService';
 import { useAppTheme, scaleSize } from '../../theme/theme';
+import ListSkeleton from '../../components/ListSkeleton';
 
 const ROLE_COLORS = [
     '#7C3AED', '#DC2626', '#2563EB', '#059669',
@@ -130,7 +131,7 @@ const UserScreen = () => {
             </View>
 
             {loading ? (
-                <View style={styles.loader}><ActivityIndicator size="large" color={colors.primary} /></View>
+                <ListSkeleton />
             ) : (
                 <Animated.FlatList
                     data={filtered}

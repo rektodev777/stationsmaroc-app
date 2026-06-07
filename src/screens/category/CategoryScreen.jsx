@@ -10,6 +10,7 @@ import FloatingActionButton from '../../components/FloatingActionButton';
 import { getCategories, deleteCategory } from '../../services/categorieService';
 import { useAuth } from '../../context/AuthContext';
 import { useAppTheme, scaleSize, scaleFont } from '../../theme/theme';
+import ListSkeleton from '../../components/ListSkeleton';
 
 const CategoryScreen = () => {
     const navigation = useNavigation();
@@ -165,7 +166,7 @@ const CategoryScreen = () => {
 
             {/* ── List ── */}
             {loading ? (
-                <View style={s.loader}><ActivityIndicator size="large" color={colors.primary} /></View>
+                <ListSkeleton />
             ) : (
                 <Animated.FlatList
                     data={filtered}

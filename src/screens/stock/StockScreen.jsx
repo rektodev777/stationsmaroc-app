@@ -6,6 +6,7 @@ import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import Header from '../../components/Header';
 import { getStocks } from '../../services/stockService';
 import { useAppTheme, scaleSize, scaleFont } from '../../theme/theme';
+import ListSkeleton from '../../components/ListSkeleton';
 
 const StockScreen = () => {
     const navigation = useNavigation();
@@ -122,7 +123,7 @@ const StockScreen = () => {
 
             {/* ── List ── */}
             {loading ? (
-                <View style={s.loader}><ActivityIndicator size="large" color={colors.primary} /></View>
+                <ListSkeleton />
             ) : (
                 <Animated.FlatList
                     data={filtered}

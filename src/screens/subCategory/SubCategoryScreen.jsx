@@ -9,6 +9,7 @@ import ConfirmDeleteModal from '../../components/ConfirmDeleteModal';
 import FloatingActionButton from '../../components/FloatingActionButton';
 import { getSubCategories, deleteSubCategory } from '../../services/subCategoryService';
 import { useAppTheme, scaleSize, scaleFont } from '../../theme/theme';
+import ListSkeleton from '../../components/ListSkeleton';
 
 const SubCategoryScreen = () => {
     const navigation = useNavigation();
@@ -30,13 +31,13 @@ const SubCategoryScreen = () => {
     const fetchData = useCallback(async () => {
         try {
             setLoading(true);
-            const data = await getSubCategories(categoryId);
-            const list = Array.isArray(data) ? data : [];
+            const result = await getSubCategories();
+            const list = Array.isArray(result.subCategories) ? result.subCategories : [];
             setSubCategories(list);
             setFiltered(list);
         } catch (e) { Alert.alert('Erreur', e.message || 'Impossible de charger les sous-catégories'); }
         finally { setLoading(false); setRefreshing(false); }
-    }, [categoryId]);
+    }, []);
 
     useFocusEffect(useCallback(() => { fetchData(); }, [fetchData]));
 
@@ -161,7 +162,7 @@ const SubCategoryScreen = () => {
 
             {/* ── List ── */}
             {loading ? (
-                <View style={s.loader}><ActivityIndicator size="large" color={colors.primary} /></View>
+                <ListSkeleton />
             ) : (
                 <Animated.FlatList
                     data={filtered}

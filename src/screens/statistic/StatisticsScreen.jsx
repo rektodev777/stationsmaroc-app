@@ -21,12 +21,12 @@ const DATE_RANGES = [
 ];
 
 const STAT_CARDS = [
-    { key: 'total_sales',    label: 'Ventes',       icon: 'cart-outline',             iconSet: 'Ionicons',             color: '#0095FF' },
-    { key: 'total_purchases',label: 'Achats',        icon: 'truck-outline',            iconSet: 'Ionicons',             color: '#FF6B6B' },
-    { key: 'total_charges',  label: 'Charges',       icon: 'receipt-outline',          iconSet: 'Ionicons',             color: '#FFB946' },
-    { key: 'profits',        label: 'Profits',       icon: 'trending-up',              iconSet: 'MaterialCommunityIcons', color: '#00C48C' },
-    { key: 'active_users',   label: 'Utilisateurs actifs', icon: 'account-group-outline', iconSet: 'MaterialCommunityIcons', color: '#6C63FF' },
-    { key: 'transactions',   label: 'Transactions',  icon: 'swap-horizontal-outline',  iconSet: 'Ionicons',             color: '#FF7AC6' },
+    { key: 'total_sales',    label: 'Ventes',      icon: 'cart-outline',             iconSet: 'Ionicons',             color: '#0095FF' },
+    { key: 'total_purchases',label: 'Achats',       icon: 'truck-outline',            iconSet: 'Ionicons',             color: '#FF6B6B' },
+    { key: 'total_charges',  label: 'Charges',      icon: 'receipt-outline',          iconSet: 'Ionicons',             color: '#FFB946' },
+    { key: 'profits',        label: 'Profits',      icon: 'trending-up',              iconSet: 'MaterialCommunityIcons', color: '#00C48C' },
+    { key: 'total_credit',   label: 'Crédits',      icon: 'arrow-up-circle-outline', iconSet: 'Ionicons',             color: '#6C63FF' },
+    { key: 'total_debit',    label: 'Débits',       icon: 'arrow-down-circle-outline',iconSet: 'Ionicons',             color: '#FF7AC6' },
 ];
 
 const StatisticsScreen = () => {
@@ -54,13 +54,16 @@ const StatisticsScreen = () => {
         try {
             if (showLoader) setLoading(true);
             const data = await getStatistics();
+            const charges = Array.isArray(data.balancesByMonth?.charges)
+                ? data.balancesByMonth.charges.reduce((a, b) => a + (parseFloat(b) || 0), 0)
+                : 0;
             setStats({
-                total_sales:     data.totalVentes || 0,
-                total_purchases: data.totalAchats || 0,
-                total_charges:   data.totalCharges || 0,
+                total_sales:     parseFloat(data.totalVentes) || 0,
+                total_purchases: parseFloat(data.totalAchats) || 0,
+                total_charges:   charges,
                 profits:        (parseFloat(data.totalVentes) || 0) - (parseFloat(data.totalAchats) || 0),
-                active_users:   data.activeUsers || 0,
-                transactions:   data.transactions || 0,
+                total_credit:   parseFloat(data.totalCredit) || 0,
+                total_debit:    parseFloat(data.totalDebit) || 0,
             });
         } catch (e) {
             setStats({});
@@ -70,7 +73,8 @@ const StatisticsScreen = () => {
         }
     }, [hasPermission]);
 
-    useFocusEffect(useCallback(() => { if (!loading) fetchData(false); }, [fetchData]));
+    useEffect(() => { fetchData(); }, []);
+    useFocusEffect(useCallback(() => { fetchData(false); }, [fetchData]));
 
     const fmt = v => parseFloat(v || 0).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
     const fmtInt = v => Number(v || 0).toLocaleString('fr-FR');
@@ -89,9 +93,8 @@ const StatisticsScreen = () => {
 
     const getVal = (card) => {
         const val = stats[card.key];
-        const monetary = ['total_sales', 'total_purchases', 'total_charges', 'profits'];
+        const monetary = ['total_sales', 'total_purchases', 'total_charges', 'profits', 'total_credit', 'total_debit'];
         if (monetary.includes(card.key)) return fmt(val) + ' MAD';
-        if (card.key === 'transactions') return fmtInt(val);
         return fmtInt(val);
     };
 
@@ -111,7 +114,7 @@ const StatisticsScreen = () => {
     );
 
     return (
-        <View style={s.container}>
+        <SafeAreaView style={s.container}>
             <Header title="Statistiques" showBackButton />
 
             {loading && !refreshing ? (
@@ -207,7 +210,7 @@ const StatisticsScreen = () => {
                     </View>
                 </ScrollView>
             )}
-        </View>
+        </SafeAreaView>
     );
 };
 
