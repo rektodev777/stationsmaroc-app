@@ -7,6 +7,7 @@ import * as ImagePicker from 'expo-image-picker';
 import Header from '../../components/Header';
 import FormSection from '../../components/FormSection';
 import FormLabel from '../../components/FormLabel';
+import ReadOnlyField from '../../components/ReadOnlyField';
 import ImagePickerModal from '../../components/ImagePickerModal';
 import { createCategory, updateCategory, getCategoryById } from '../../services/categorieService';
 import { useAppTheme, scaleSize, scaleFont } from '../../theme/theme';
@@ -28,6 +29,7 @@ const CategoryFormScreen = () => {
         image:        null,
         remove_image: false,
     });
+    const [subCategories, setSubCategories] = useState([]);
     const [loading,    setLoading]    = useState(!!categoryId);
     const [submitting, setSubmitting] = useState(false);
     const [errors,     setErrors]     = useState({});
@@ -37,12 +39,14 @@ const CategoryFormScreen = () => {
         if (!categoryId) return;
         (async () => {
             try {
-                const data = await getCategoryById(categoryId, navigation);
+                const data = await getCategoryById(categoryId);
+                const cat = data?.category || data;
+                setSubCategories(data?.subCategories || []);
                 setForm({
-                    name:   data.name   || '',
-                    active: data.active !== false,
-                    image:  data.image
-                        ? { uri: `${BASE_URL}${data.image.startsWith('/') ? '' : '/'}${data.image}`, name: data.image.split('/').pop(), type: 'image/jpeg', isFromServer: true }
+                    name:   cat.name   || '',
+                    active: cat.active !== false,
+                    image:  cat.image
+                        ? { uri: `${BASE_URL}${cat.image.startsWith('/') ? '' : '/'}${cat.image}`, name: cat.image.split('/').pop(), type: 'image/jpeg', isFromServer: true }
                         : null,
                     remove_image: false,
                 });
@@ -94,12 +98,26 @@ const CategoryFormScreen = () => {
         return Object.keys(e).length === 0;
     };
 
+    const buildFormData = () => {
+        const fd = new FormData();
+        fd.append('name', form.name.trim());
+        fd.append('active', form.active ? '1' : '0');
+        if (form.image && !form.image.isFromServer) {
+            fd.append('image', { uri: form.image.uri, name: form.image.name, type: form.image.type });
+        }
+        if (form.remove_image) {
+            fd.append('remove_image', '1');
+        }
+        return fd;
+    };
+
     const handleSubmit = async () => {
         if (isViewMode || !validate()) return;
         setSubmitting(true);
         try {
-            if (isEdit) await updateCategory(categoryId, form, navigation);
-            else        await createCategory(form, navigation);
+            const fd = buildFormData();
+            if (isEdit) await updateCategory(categoryId, fd, navigation);
+            else        await createCategory(fd, navigation);
             navigation.goBack();
         } catch (e) { Alert.alert('Erreur', e.message); }
         finally     { setSubmitting(false); }
@@ -130,26 +148,31 @@ const CategoryFormScreen = () => {
                     <FormSection title="INFORMATIONS" icon="pricetag-outline">
                         {/* ── Nom ── */}
                         <FormLabel label="Nom *" error={errors.name} />
-                        <View style={[s.inputRow, errors.name && s.inputErr]}>
-                            <View style={s.inputIcon}>
-                                <Ionicons name="pricetag-outline" size={scaleSize(17)}
-                                    color={errors.name ? colors.danger : colors.primary} />
-                            </View>
-                            <TextInput
-                                style={[s.input, { color: isViewMode ? colors.textMuted : colors.text }]}
-                                placeholder="Ex: Électronique"
-                                placeholderTextColor={colors.textMuted}
-                                value={form.name}
-                                onChangeText={v => setField('name', v)}
-                                editable={!isViewMode}
-                            />
-                        </View>
-                        {errors.name ? (
-                            <View style={s.errRow}>
-                                <Ionicons name="alert-circle-outline" size={scaleSize(13)} color={colors.danger} />
-                                <Text style={s.errTxt}>{errors.name}</Text>
-                            </View>
-                        ) : null}
+                        {isViewMode ? (
+                            <ReadOnlyField icon="pricetag-outline" value={form.name} />
+                        ) : (
+                            <>
+                                <View style={[s.inputRow, errors.name && s.inputErr]}>
+                                    <View style={s.inputIcon}>
+                                        <Ionicons name="pricetag-outline" size={scaleSize(17)}
+                                            color={errors.name ? colors.danger : colors.primary} />
+                                    </View>
+                                    <TextInput
+                                        style={[s.input, { color: colors.text }]}
+                                        placeholder="Ex: Électronique"
+                                        placeholderTextColor={colors.textMuted}
+                                        value={form.name}
+                                        onChangeText={v => setField('name', v)}
+                                    />
+                                </View>
+                                {errors.name ? (
+                                    <View style={s.errRow}>
+                                        <Ionicons name="alert-circle-outline" size={scaleSize(13)} color={colors.danger} />
+                                        <Text style={s.errTxt}>{errors.name}</Text>
+                                    </View>
+                                ) : null}
+                            </>
+                        )}
 
                         <View style={{ height: scaleSize(14) }} />
 
@@ -180,9 +203,7 @@ const CategoryFormScreen = () => {
                             )
                         )}
                         {isViewMode && !form.image && (
-                            <Text style={[s.input, { color: colors.textMuted, paddingVertical: scaleSize(14), paddingHorizontal: scaleSize(13) }]}>
-                                Aucune image
-                            </Text>
+                            <ReadOnlyField icon="image-outline" value="Aucune image" />
                         )}
 
                         <View style={{ height: scaleSize(14) }} />
@@ -216,6 +237,31 @@ const CategoryFormScreen = () => {
                             )}
                         </View>
                     </FormSection>
+
+                    {isViewMode && subCategories.length > 0 && (
+                        <FormSection title="SOUS-CATÉGORIES LIÉES" icon="layers-outline">
+                            <View style={s.subCatList}>
+                                {subCategories.map(sc => (
+                                    <View key={sc.id} style={[s.subCatItem, { backgroundColor: colors.inputBg, borderColor: colors.border }]}>
+                                        <View style={s.subCatLeft}>
+                                            <View style={[s.subCatDot, { backgroundColor: colors.primary + '25' }]}>
+                                                <Ionicons name="layers-outline" size={scaleSize(14)} color={colors.primary} />
+                                            </View>
+                                            <View>
+                                                <Text style={[s.subCatName, { color: colors.text }]}>{sc.name}</Text>
+                                                <Text style={[s.subCatStatus, { color: sc.active !== false ? colors.success : colors.danger }]}>
+                                                    {sc.active !== false ? 'Actif' : 'Inactif'}
+                                                </Text>
+                                            </View>
+                                        </View>
+                                        <View style={[s.subCatBadge, { backgroundColor: sc.active !== false ? colors.successSoft : colors.dangerSoft }]}>
+                                            <View style={[s.statusDot, { backgroundColor: sc.active !== false ? colors.success : colors.danger }]} />
+                                        </View>
+                                    </View>
+                                ))}
+                            </View>
+                        </FormSection>
+                    )}
 
                     {!isViewMode && (
                         <TouchableOpacity
@@ -275,6 +321,17 @@ const makeStyles = (colors, scaleSize, scaleFont, isTablet) => StyleSheet.create
     statusBadge: { flexDirection: 'row', alignItems: 'center', gap: scaleSize(5), borderRadius: scaleSize(8), paddingHorizontal: scaleSize(10), paddingVertical: scaleSize(5) },
     statusDot:   { width: scaleSize(7), height: scaleSize(7), borderRadius: scaleSize(4) },
     statusTxt:   { fontSize: scaleFont(13), fontWeight: '600' },
+    subCatList: { gap: scaleSize(8) },
+    subCatItem: {
+        flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+        borderRadius: scaleSize(10), borderWidth: 1,
+        paddingHorizontal: scaleSize(12), paddingVertical: scaleSize(10),
+    },
+    subCatLeft:  { flexDirection: 'row', alignItems: 'center', gap: scaleSize(10), flex: 1 },
+    subCatDot:   { width: scaleSize(28), height: scaleSize(28), borderRadius: scaleSize(8), justifyContent: 'center', alignItems: 'center' },
+    subCatName:  { fontSize: scaleFont(14), fontWeight: '600' },
+    subCatStatus: { fontSize: scaleFont(11), marginTop: scaleSize(1) },
+    subCatBadge: { borderRadius: scaleSize(6), paddingHorizontal: scaleSize(6), paddingVertical: scaleSize(4) },
     btn:    { borderRadius: scaleSize(14), paddingVertical: scaleSize(16), alignItems: 'center', justifyContent: 'center' },
     btnRow: { flexDirection: 'row', alignItems: 'center', gap: scaleSize(8) },
     btnTxt: { color: '#fff', fontSize: scaleFont(15), fontWeight: '700' },

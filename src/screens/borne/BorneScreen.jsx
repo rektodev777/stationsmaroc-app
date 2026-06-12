@@ -52,6 +52,12 @@ const BorneScreen = () => {
         setOptionsVisible(true);
     };
 
+    const goToForm = (mode, borne) => {
+        setOptionsVisible(false);
+        setSelectedItem(null);
+        navigation.navigate('BorneForm', { mode, borneId: borne ? borne.id : null });
+    };
+
     const handleDeleteRequest = (item) => {
         setOptionsVisible(false);
         setDeleteItem(item);
@@ -187,13 +193,13 @@ const BorneScreen = () => {
             )}
 
             {/* ── FAB ── */}
-            <FloatingActionButton visible={true} onPress={() => navigation.navigate('BorneForm', { mode: 'create' })} />
+            <FloatingActionButton visible={true} onPress={() => goToForm('create')} />
 
             <OptionsModal
                 visible={optionsVisible}
                 onClose={() => { setOptionsVisible(false); setSelectedItem(null); }}
-                onView={selectedItem ? () => navigation.navigate('BorneForm', { mode: 'edit', borneId: selectedItem.id }) : null}
-                onEdit={selectedItem ? () => navigation.navigate('BorneForm', { mode: 'edit', borneId: selectedItem.id }) : null}
+                onView={selectedItem ? () => goToForm('view', selectedItem) : null}
+                onEdit={selectedItem ? () => goToForm('edit', selectedItem) : null}
                 onDelete={selectedItem ? () => handleDeleteRequest(selectedItem) : null}
             />
             <ConfirmDeleteModal

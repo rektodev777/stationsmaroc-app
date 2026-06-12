@@ -49,6 +49,12 @@ const SupplierScreen = () => {
         ));
     };
 
+    const goToForm = (mode, supplier) => {
+        setOptionsVisible(false);
+        setSelectedItem(null);
+        navigation.navigate('SupplierForm', { mode, supplier: supplier || null });
+    };
+
     const openOptions = (item) => {
         setSelectedItem(item);
         setOptionsVisible(true);
@@ -178,13 +184,13 @@ const SupplierScreen = () => {
             )}
 
             {/* ── FAB ── */}
-            <FloatingActionButton visible={true} onPress={() => navigation.navigate('SupplierForm', { supplier: null })} />
+            <FloatingActionButton visible={true} onPress={() => goToForm('create')} />
 
             <OptionsModal
                 visible={optionsVisible}
                 onClose={() => { setOptionsVisible(false); setSelectedItem(null); }}
-                onView={selectedItem ? () => navigation.navigate('SupplierForm', { supplier: selectedItem }) : null}
-                onEdit={selectedItem ? () => navigation.navigate('SupplierForm', { supplier: selectedItem }) : null}
+                onView={selectedItem ? () => goToForm('view', selectedItem) : null}
+                onEdit={selectedItem ? () => goToForm('edit', selectedItem) : null}
                 onDelete={selectedItem ? () => handleDeleteRequest(selectedItem) : null}
             />
             <ConfirmDeleteModal

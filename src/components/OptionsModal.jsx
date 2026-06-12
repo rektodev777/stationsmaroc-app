@@ -1,13 +1,13 @@
 import React from 'react';
-import { Modal, View, TouchableOpacity, Text, StyleSheet, Platform } from 'react-native';
+import { Modal, View, TouchableOpacity, Text, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppTheme, scaleSize, scaleFont } from '../theme/theme';
-
-const BOTTOM_SAFE = Platform.OS === 'ios' ? 34 : 16;
 
 const OptionsModal = ({ visible, onClose, onView, onEdit, onDelete }) => {
     const { colors } = useAppTheme();
-    const styles = makeStyles(colors, scaleSize, scaleFont);
+    const insets = useSafeAreaInsets();
+    const styles = makeStyles(colors, scaleSize, scaleFont, insets);
 
     const hasAny = onView || onEdit || onDelete;
 
@@ -48,13 +48,13 @@ const OptionsModal = ({ visible, onClose, onView, onEdit, onDelete }) => {
     );
 };
 
-const makeStyles = (colors, scaleSize, scaleFont) => StyleSheet.create({
+const makeStyles = (colors, scaleSize, scaleFont, insets) => StyleSheet.create({
     overlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.45)' },
     sheet: {
         backgroundColor: colors.card,
         borderTopLeftRadius: scaleSize(20),
         borderTopRightRadius: scaleSize(20),
-        paddingBottom: BOTTOM_SAFE,
+        paddingBottom: Math.max(insets.bottom, 16) + 8,
         paddingTop: scaleSize(8),
     },
     handle: {

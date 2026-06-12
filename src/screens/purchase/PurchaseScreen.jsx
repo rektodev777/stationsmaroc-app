@@ -121,6 +121,12 @@ const PurchaseScreen = () => {
                                 <Text style={s.reference}>{productName}</Text>
                             ) : null}
                         </View>
+                        {item.supplier?.partner ? (
+                            <View style={s.partnerBadge}>
+                                <Ionicons name="business-outline" size={scaleSize(12)} color="#fff" />
+                                <Text style={s.partnerText}>{item.supplier.partner.name}</Text>
+                            </View>
+                        ) : null}
                         <View style={{ alignItems: 'flex-end' }}>
                             <Text style={[s.amount, { color: colors.primary }]}>
                                 {fmt(item.total_price || item.total_amount)}
@@ -286,6 +292,13 @@ const makeStyles = (colors, scaleSize, scaleFont, isTablet) => StyleSheet.create
         marginRight: scaleSize(6), gap: scaleSize(4),
     },
     metaText:    { fontSize: scaleFont(11), color: colors.textMuted },
+    partnerBadge: {
+        flexDirection: 'row', alignItems: 'center',
+        backgroundColor: colors.primary, borderRadius: scaleSize(6),
+        paddingHorizontal: scaleSize(8), paddingVertical: scaleSize(3),
+        marginTop: scaleSize(6), alignSelf: 'flex-start', gap: scaleSize(4),
+    },
+    partnerText: { fontSize: scaleFont(10), color: '#fff', fontWeight: '600' },
     statusBadge: { borderRadius: scaleSize(20), paddingHorizontal: scaleSize(10), paddingVertical: scaleSize(3), marginLeft: 'auto' },
     statusText:  { fontSize: scaleFont(11), fontWeight: '700' },
     empty: {

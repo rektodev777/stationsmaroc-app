@@ -55,12 +55,14 @@ const LoginScreen = () => {
             <StatusBar barStyle={colors.statusBar} backgroundColor={colors.card} />
             <KeyboardAvoidingView
                 style={{ flex: 1 }}
-                behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+                behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+                keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 0}
             >
                 <ScrollView
                     contentContainerStyle={s.scroll}
                     keyboardShouldPersistTaps="handled"
                     showsVerticalScrollIndicator={false}
+                    bounces={false}
                 >
                     <Animated.View style={[s.formPanel, { transform: [{ translateX: shakeAnim }] }]}>
                         <View style={s.logoWrap}>

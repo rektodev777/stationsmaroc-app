@@ -1,6 +1,6 @@
 import { SafeAreaView } from 'react-native-safe-area-context';
 import React, { useState, useCallback, useRef } from 'react';
-import { View, Text, FlatList, StyleSheet, ActivityIndicator, TextInput, RefreshControl, TouchableOpacity, Alert, Animated,  } from 'react-native';
+import { View, Text, FlatList, StyleSheet, ActivityIndicator, TextInput, RefreshControl, TouchableOpacity, Alert, Animated } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import Header from '../../components/Header';
@@ -92,6 +92,7 @@ const UserScreen = () => {
         const primaryRole = roles[0] || 'Utilisateur';
         const roleName = typeof primaryRole === 'object' ? primaryRole.name || 'Utilisateur' : primaryRole;
         const color = roleColor(roleName);
+        const isActive = item.active !== undefined ? item.active : true;
 
         return (
             <TouchableOpacity style={styles.item} onPress={() => openOptions(item)} activeOpacity={0.75}>
@@ -101,10 +102,18 @@ const UserScreen = () => {
                     </Text>
                 </View>
                 <View style={styles.info}>
-                    <Text style={styles.name} numberOfLines={1}>{item.name}</Text>
+                    <View style={styles.nameRow}>
+                        <Text style={styles.name} numberOfLines={1}>{item.name}</Text>
+                        <View style={[styles.activeDot, { backgroundColor: isActive ? colors.success : colors.danger }]} />
+                    </View>
                     <Text style={styles.email} numberOfLines={1}>{item.email}</Text>
-                    <View style={[styles.roleBadge, { backgroundColor: color + '15' }]}>
-                        <Text style={[styles.roleText, { color }]}>{roleName}</Text>
+                    <View style={styles.tagRow}>
+                        <View style={[styles.roleBadge, { backgroundColor: color + '15' }]}>
+                            <Text style={[styles.roleText, { color }]}>{roleName}</Text>
+                        </View>
+                        <Text style={[styles.statusText, { color: isActive ? colors.success : colors.danger }]}>
+                            {isActive ? 'Actif' : 'Inactif'}
+                        </Text>
                     </View>
                 </View>
             </TouchableOpacity>
@@ -149,13 +158,13 @@ const UserScreen = () => {
                 />
             )}
 
-            <FloatingActionButton visible={true} onPress={() => navigation.navigate('UserForm', { user: null })} />
+            <FloatingActionButton visible={true} onPress={() => navigation.navigate('UserForm', { user: null, mode: 'create' })} />
 
             <OptionsModal
                 visible={optionsVisible}
                 onClose={() => { setOptionsVisible(false); setSelectedItem(null); }}
-                onView={selectedItem ? () => navigation.navigate('UserForm', { user: selectedItem }) : null}
-                onEdit={selectedItem ? () => navigation.navigate('UserForm', { user: selectedItem }) : null}
+                onView={selectedItem ? () => navigation.navigate('UserForm', { user: selectedItem, mode: 'view' }) : null}
+                onEdit={selectedItem ? () => navigation.navigate('UserForm', { user: selectedItem, mode: 'edit' }) : null}
                 onDelete={selectedItem ? () => handleDeleteRequest(selectedItem) : null}
             />
             <ConfirmDeleteModal
@@ -178,10 +187,14 @@ const makeStyles = (colors, scaleSize) => StyleSheet.create({
     avatar: { width: scaleSize(46), height: scaleSize(46), borderRadius: scaleSize(23), justifyContent: 'center', alignItems: 'center', marginRight: scaleSize(12) },
     avatarText: { fontWeight: 'bold', fontSize: scaleSize(20) },
     info: { flex: 1 },
-    name: { fontSize: scaleSize(16), fontWeight: '600', color: colors.text },
+    name: { fontSize: scaleSize(16), fontWeight: '600', color: colors.text, flex: 1 },
+    nameRow: { flexDirection: 'row', alignItems: 'center', gap: scaleSize(6) },
+    activeDot: { width: scaleSize(8), height: scaleSize(8), borderRadius: scaleSize(4) },
     email: { fontSize: scaleSize(13), color: colors.textSecondary, marginTop: scaleSize(2) },
-    roleBadge: { alignSelf: 'flex-start', borderRadius: scaleSize(6), paddingHorizontal: scaleSize(8), paddingVertical: scaleSize(2), marginTop: scaleSize(4) },
+    tagRow: { flexDirection: 'row', alignItems: 'center', gap: scaleSize(8), marginTop: scaleSize(4) },
+    roleBadge: { borderRadius: scaleSize(6), paddingHorizontal: scaleSize(8), paddingVertical: scaleSize(2) },
     roleText: { fontSize: scaleSize(11), fontWeight: '600' },
+    statusText: { fontSize: scaleSize(11), fontWeight: '500' },
     empty: { flex: 1, justifyContent: 'center', alignItems: 'center', paddingTop: scaleSize(60) },
     emptyText: { fontSize: scaleSize(16), color: colors.textMuted, marginTop: scaleSize(12) },
 });

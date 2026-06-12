@@ -11,6 +11,7 @@ import { TRANSACTION_NATURES } from '../../constants';
 import Header from '../../components/Header';
 import FormSection from '../../components/FormSection';
 import FormLabel from '../../components/FormLabel';
+import ReadOnlyField from '../../components/ReadOnlyField';
 
 const TransactionFormScreen = () => {
     const navigation = useNavigation();
@@ -118,11 +119,7 @@ const TransactionFormScreen = () => {
 
                         <FormLabel label="Client *" error={errors.customer_id} />
                         {isView ? (
-                            <View style={s.readonlyField}>
-                                <Text style={[s.readonlyText, { color: colors.text }]}>
-                                    {selectedCustomer ? selectedCustomer.name : 'Non défini'}
-                                </Text>
-                            </View>
+                            <ReadOnlyField icon="people-outline" value={selectedCustomer ? selectedCustomer.name : 'Non défini'} />
                         ) : (
                             <>
                                 <TouchableOpacity
@@ -157,74 +154,85 @@ const TransactionFormScreen = () => {
                         )}
 
                         <FormLabel label="Montant *" error={errors.amount} />
-                        <View style={[s.inputRow, isView && { backgroundColor: colors.surface2 }]}>
-                            <Ionicons name="wallet-outline" size={scaleSize(16)} color={colors.primary} style={{ marginRight: scaleSize(8) }} />
-                            <TextInput
-                                style={[s.input, { color: colors.text }]}
-                                value={form.amount}
-                                onChangeText={v => setField('amount', v)}
-                                placeholder="0.00"
-                                placeholderTextColor={colors.textMuted}
-                                keyboardType="decimal-pad"
-                                editable={!isView}
-                            />
-                            <Text style={[s.currency, { color: colors.textMuted }]}>MAD</Text>
-                        </View>
+                        {isView ? (
+                            <ReadOnlyField icon="wallet-outline" value={`${form.amount} MAD`} />
+                        ) : (
+                            <View style={[s.inputRow]}>
+                                <Ionicons name="wallet-outline" size={scaleSize(16)} color={colors.primary} style={{ marginRight: scaleSize(8) }} />
+                                <TextInput
+                                    style={[s.input, { color: colors.text }]}
+                                    value={form.amount}
+                                    onChangeText={v => setField('amount', v)}
+                                    placeholder="0.00"
+                                    placeholderTextColor={colors.textMuted}
+                                    keyboardType="decimal-pad"
+                                />
+                                <Text style={[s.currency, { color: colors.textMuted }]}>MAD</Text>
+                            </View>
+                        )}
 
                         <FormLabel label="Date *" error={errors.date} />
-                        <View style={[s.inputRow, isView && { backgroundColor: colors.surface2 }]}>
-                            <Ionicons name="calendar-outline" size={scaleSize(16)} color={colors.primary} style={{ marginRight: scaleSize(8) }} />
-                            <TextInput
-                                style={[s.input, { color: colors.text }]}
-                                value={form.date}
-                                onChangeText={v => setField('date', v)}
-                                placeholder="YYYY-MM-DD"
-                                placeholderTextColor={colors.textMuted}
-                                editable={!isView}
-                            />
-                        </View>
+                        {isView ? (
+                            <ReadOnlyField icon="calendar-outline" value={form.date} />
+                        ) : (
+                            <View style={[s.inputRow]}>
+                                <Ionicons name="calendar-outline" size={scaleSize(16)} color={colors.primary} style={{ marginRight: scaleSize(8) }} />
+                                <TextInput
+                                    style={[s.input, { color: colors.text }]}
+                                    value={form.date}
+                                    onChangeText={v => setField('date', v)}
+                                    placeholder="YYYY-MM-DD"
+                                    placeholderTextColor={colors.textMuted}
+                                />
+                            </View>
+                        )}
                     </FormSection>
 
                     <FormSection title="TRANSACTION" icon="swap-horizontal-bold">
                         <FormLabel label="Nature" />
-                        <View style={s.chipRow}>
-                            {TRANSACTION_NATURES.map(nat => {
-                                const isActive = form.nature === nat.value;
-                                return (
-                                    <TouchableOpacity
-                                        key={nat.value}
-                                        style={[
-                                            s.chip,
-                                            { borderColor: colors.primary },
-                                            isActive && { backgroundColor: colors.primary },
-                                            isView && !isActive && { opacity: 0.4 },
-                                        ]}
-                                        onPress={() => !isView && setField('nature', nat.value)}
-                                        disabled={isView}
-                                    >
-                                        <Text style={[
-                                            s.chipText,
-                                            { color: isActive ? '#fff' : colors.primary },
-                                        ]}>
-                                            {nat.label}
-                                        </Text>
-                                    </TouchableOpacity>
-                                );
-                            })}
-                        </View>
+                        {isView ? (
+                            <ReadOnlyField icon="swap-horizontal-bold" value={TRANSACTION_NATURES.find(n => n.value === form.nature)?.label || form.nature} />
+                        ) : (
+                            <View style={s.chipRow}>
+                                {TRANSACTION_NATURES.map(nat => {
+                                    const isActive = form.nature === nat.value;
+                                    return (
+                                        <TouchableOpacity
+                                            key={nat.value}
+                                            style={[
+                                                s.chip,
+                                                { borderColor: colors.primary },
+                                                isActive && { backgroundColor: colors.primary },
+                                            ]}
+                                            onPress={() => setField('nature', nat.value)}
+                                        >
+                                            <Text style={[
+                                                s.chipText,
+                                                { color: isActive ? '#fff' : colors.primary },
+                                            ]}>
+                                                {nat.label}
+                                            </Text>
+                                        </TouchableOpacity>
+                                    );
+                                })}
+                            </View>
+                        )}
 
                         <FormLabel label="Notes" />
-                        <View style={[s.inputRow, { alignItems: 'flex-start', paddingVertical: scaleSize(10) }, isView && { backgroundColor: colors.surface2 }]}>
-                            <TextInput
-                                style={[s.input, { color: colors.text, height: scaleSize(80), textAlignVertical: 'top' }]}
-                                value={form.notes}
-                                onChangeText={v => setField('notes', v)}
-                                placeholder="Notes optionnelles..."
-                                placeholderTextColor={colors.textMuted}
-                                multiline
-                                editable={!isView}
-                            />
-                        </View>
+                        {isView ? (
+                            <ReadOnlyField icon="document-text-outline" value={form.notes || 'Aucune note'} multiline />
+                        ) : (
+                            <View style={[s.inputRow, { alignItems: 'flex-start', paddingVertical: scaleSize(10) }]}>
+                                <TextInput
+                                    style={[s.input, { color: colors.text, height: scaleSize(80), textAlignVertical: 'top' }]}
+                                    value={form.notes}
+                                    onChangeText={v => setField('notes', v)}
+                                    placeholder="Notes optionnelles..."
+                                    placeholderTextColor={colors.textMuted}
+                                    multiline
+                                />
+                            </View>
+                        )}
                     </FormSection>
 
                     {!isView && (
@@ -248,8 +256,6 @@ const TransactionFormScreen = () => {
         </SafeAreaView>
     );
 };
-
-
 
 const makeStyles = (colors, scaleSize, scaleFont, isTablet) => StyleSheet.create({
     container:     { flex: 1, backgroundColor: colors.background },
@@ -281,13 +287,6 @@ const makeStyles = (colors, scaleSize, scaleFont, isTablet) => StyleSheet.create
     },
     input:          { flex: 1, fontSize: scaleFont(14) },
     currency:       { fontSize: scaleFont(13), fontWeight: '600', marginLeft: scaleSize(8) },
-    readonlyField: {
-        backgroundColor: colors.surface2, borderRadius: scaleSize(12),
-        borderWidth: 1, borderColor: colors.border,
-        paddingHorizontal: scaleSize(14), paddingVertical: scaleSize(13),
-        marginBottom: scaleSize(14),
-    },
-    readonlyText:   { fontSize: scaleFont(14) },
     chipRow:        { flexDirection: 'row', flexWrap: 'wrap', gap: scaleSize(8), marginBottom: scaleSize(14) },
     chip: {
         borderRadius: scaleSize(10), borderWidth: 1.5,

@@ -6,6 +6,7 @@ import { useNavigation, useRoute } from '@react-navigation/native';
 import Header from '../../components/Header';
 import FormSection from '../../components/FormSection';
 import FormLabel from '../../components/FormLabel';
+import ReadOnlyField from '../../components/ReadOnlyField';
 import { createCharge, updateCharge, getChargeById } from '../../services/chargeService';
 import { useAppTheme, scaleSize, scaleFont } from '../../theme/theme';
 import FormSkeleton from '../../components/FormSkeleton'
@@ -35,6 +36,7 @@ const ChargeFormScreen = () => {
     const [loading,     setLoading]     = useState(!!chargeId);
     const [submitting,  setSubmitting]  = useState(false);
     const [errors,      setErrors]      = useState({});
+    const [chargeData,  setChargeData]  = useState(null);
 
     useEffect(() => {
         if (!chargeId) return;
@@ -42,6 +44,7 @@ const ChargeFormScreen = () => {
             try {
                 const data = await getChargeById(chargeId);
                 const charge = data.charge || data;
+                setChargeData(data.charge || data);
                 setForm({
                     montant:      charge.montant?.toString() || '',
                     payment_mode: charge.payment_mode || 'espece',
@@ -107,129 +110,152 @@ const ChargeFormScreen = () => {
                     contentContainerStyle={{ padding: scaleSize(16), paddingBottom: scaleSize(60) }}
                 >
                     <FormSection title="DÉTAILS DE LA CHARGE" icon="cash-outline">
+                        {isViewMode && chargeData?.user && (
+                            <>
+                                <FormLabel label="Utilisateur" />
+                                <ReadOnlyField icon="person-outline" value={chargeData.user.name} />
+                                <View style={{ height: scaleSize(14) }} />
+                            </>
+                        )}
+                        {isViewMode && chargeData?.partner && (
+                            <>
+                                <FormLabel label="Partenaire" />
+                                <ReadOnlyField icon="business-outline" value={chargeData.partner.name} />
+                                <View style={{ height: scaleSize(14) }} />
+                            </>
+                        )}
                         {/* ── Montant ── */}
                         <FormLabel label="Montant (MAD) *" error={errors.montant} />
-                        <View style={[s.inputRow, errors.montant && s.inputErr]}>
-                            <View style={s.inputIcon}>
-                                <Ionicons name="cash-outline" size={scaleSize(17)}
-                                    color={errors.montant ? colors.danger : colors.primary} />
-                            </View>
-                            <TextInput
-                                style={[s.input, { color: isViewMode ? colors.textMuted : colors.text }]}
-                                placeholder="Ex: 250.00"
-                                placeholderTextColor={colors.textMuted}
-                                value={form.montant}
-                                onChangeText={v => setField('montant', v)}
-                                keyboardType="decimal-pad"
-                                editable={!isViewMode}
-                            />
-                        </View>
-                        {errors.montant ? (
-                            <View style={s.errRow}>
-                                <Ionicons name="alert-circle-outline" size={scaleSize(13)} color={colors.danger} />
-                                <Text style={s.errTxt}>{errors.montant}</Text>
-                            </View>
-                        ) : null}
+                        {isViewMode ? (
+                            <ReadOnlyField icon="cash-outline" value={form.montant ? `${form.montant} MAD` : '-'} />
+                        ) : (
+                            <>
+                                <View style={[s.inputRow, errors.montant && s.inputErr]}>
+                                    <View style={s.inputIcon}>
+                                        <Ionicons name="cash-outline" size={scaleSize(17)}
+                                            color={errors.montant ? colors.danger : colors.primary} />
+                                    </View>
+                                    <TextInput
+                                        style={[s.input, { color: colors.text }]}
+                                        placeholder="Ex: 250.00"
+                                        placeholderTextColor={colors.textMuted}
+                                        value={form.montant}
+                                        onChangeText={v => setField('montant', v)}
+                                        keyboardType="decimal-pad"
+                                    />
+                                </View>
+                                {errors.montant ? (
+                                    <View style={s.errRow}>
+                                        <Ionicons name="alert-circle-outline" size={scaleSize(13)} color={colors.danger} />
+                                        <Text style={s.errTxt}>{errors.montant}</Text>
+                                    </View>
+                                ) : null}
+                            </>
+                        )}
 
                         <View style={{ height: scaleSize(14) }} />
 
                         {/* ── Date ── */}
                         <FormLabel label="Date *" error={errors.date} />
                         {isViewMode ? (
-                            <View style={s.inputRow}>
-                                <View style={s.inputIcon}>
-                                    <Ionicons name="calendar-outline" size={scaleSize(17)} color={colors.primary} />
-                                </View>
-                                <Text style={[s.input, { color: colors.textMuted, paddingVertical: scaleSize(14) }]}>
-                                    {form.date}
-                                </Text>
-                            </View>
+                            <ReadOnlyField icon="calendar-outline" value={form.date} />
                         ) : (
-                            <View style={[s.inputRow, errors.date && s.inputErr]}>
-                                <View style={s.inputIcon}>
-                                    <Ionicons name="calendar-outline" size={scaleSize(17)}
-                                        color={errors.date ? colors.danger : colors.primary} />
+                            <>
+                                <View style={[s.inputRow, errors.date && s.inputErr]}>
+                                    <View style={s.inputIcon}>
+                                        <Ionicons name="calendar-outline" size={scaleSize(17)}
+                                            color={errors.date ? colors.danger : colors.primary} />
+                                    </View>
+                                    <TextInput
+                                        style={[s.input, { color: colors.text }]}
+                                        placeholder="AAAA-MM-JJ"
+                                        placeholderTextColor={colors.textMuted}
+                                        value={form.date}
+                                        onChangeText={v => setField('date', v)}
+                                    />
                                 </View>
-                                <TextInput
-                                    style={[s.input, { color: colors.text }]}
-                                    placeholder="AAAA-MM-JJ"
-                                    placeholderTextColor={colors.textMuted}
-                                    value={form.date}
-                                    onChangeText={v => setField('date', v)}
-                                />
-                            </View>
+                                {errors.date ? (
+                                    <View style={s.errRow}>
+                                        <Ionicons name="alert-circle-outline" size={scaleSize(13)} color={colors.danger} />
+                                        <Text style={s.errTxt}>{errors.date}</Text>
+                                    </View>
+                                ) : null}
+                            </>
                         )}
-                        {errors.date ? (
-                            <View style={s.errRow}>
-                                <Ionicons name="alert-circle-outline" size={scaleSize(13)} color={colors.danger} />
-                                <Text style={s.errTxt}>{errors.date}</Text>
-                            </View>
-                        ) : null}
 
                         <View style={{ height: scaleSize(14) }} />
 
                         {/* ── Mode de paiement ── */}
                         <FormLabel label="Mode de paiement *" error={errors.payment_mode} />
-                        <View style={s.paymentRow}>
-                            {PAYMENT_OPTIONS.map(opt => {
-                                const active = form.payment_mode === opt.value;
-                                return (
-                                    <TouchableOpacity
-                                        key={opt.value}
-                                        style={[
-                                            s.paymentChip,
-                                            active && { backgroundColor: colors.primary, borderColor: colors.primary },
-                                            !active && { backgroundColor: colors.inputBg, borderColor: colors.border },
-                                            isViewMode && !active && { opacity: 0.4 },
-                                        ]}
-                                        onPress={() => !isViewMode && setField('payment_mode', opt.value)}
-                                        disabled={isViewMode}
-                                    >
-                                        <Ionicons
-                                            name={opt.icon}
-                                            size={scaleSize(14)}
-                                            color={active ? '#fff' : colors.textMuted}
-                                        />
-                                        <Text style={[s.paymentChipTxt, { color: active ? '#fff' : colors.textMuted }]}>
-                                            {opt.label}
-                                        </Text>
-                                    </TouchableOpacity>
-                                );
-                            })}
-                        </View>
-                        {errors.payment_mode ? (
-                            <View style={s.errRow}>
-                                <Ionicons name="alert-circle-outline" size={scaleSize(13)} color={colors.danger} />
-                                <Text style={s.errTxt}>{errors.payment_mode}</Text>
-                            </View>
-                        ) : null}
+                        {isViewMode ? (
+                            <ReadOnlyField icon="card-outline" value={PAYMENT_OPTIONS.find(o => o.value === form.payment_mode)?.label || form.payment_mode} />
+                        ) : (
+                            <>
+                                <View style={s.paymentRow}>
+                                    {PAYMENT_OPTIONS.map(opt => {
+                                        const active = form.payment_mode === opt.value;
+                                        return (
+                                            <TouchableOpacity
+                                                key={opt.value}
+                                                style={[
+                                                    s.paymentChip,
+                                                    active && { backgroundColor: colors.primary, borderColor: colors.primary },
+                                                    !active && { backgroundColor: colors.inputBg, borderColor: colors.border },
+                                                ]}
+                                                onPress={() => setField('payment_mode', opt.value)}
+                                            >
+                                                <Ionicons
+                                                    name={opt.icon}
+                                                    size={scaleSize(14)}
+                                                    color={active ? '#fff' : colors.textMuted}
+                                                />
+                                                <Text style={[s.paymentChipTxt, { color: active ? '#fff' : colors.textMuted }]}>
+                                                    {opt.label}
+                                                </Text>
+                                            </TouchableOpacity>
+                                        );
+                                    })}
+                                </View>
+                                {errors.payment_mode ? (
+                                    <View style={s.errRow}>
+                                        <Ionicons name="alert-circle-outline" size={scaleSize(13)} color={colors.danger} />
+                                        <Text style={s.errTxt}>{errors.payment_mode}</Text>
+                                    </View>
+                                ) : null}
+                            </>
+                        )}
 
                         <View style={{ height: scaleSize(14) }} />
 
                         {/* ── Commentaire ── */}
                         <FormLabel label="Commentaire / Description *" error={errors.commentaire} />
-                        <View style={[s.inputRow, s.inputMultiRow, errors.commentaire && s.inputErr]}>
-                            <View style={[s.inputIcon, { alignSelf: 'flex-start', paddingTop: scaleSize(14) }]}>
-                                <Ionicons name="chatbox-outline" size={scaleSize(17)}
-                                    color={errors.commentaire ? colors.danger : colors.primary} />
-                            </View>
-                            <TextInput
-                                style={[s.input, s.inputMulti, { color: isViewMode ? colors.textMuted : colors.text }]}
-                                placeholder="Ex: Achat de fournitures bureau"
-                                placeholderTextColor={colors.textMuted}
-                                value={form.commentaire}
-                                onChangeText={v => setField('commentaire', v)}
-                                multiline
-                                numberOfLines={4}
-                                editable={!isViewMode}
-                            />
-                        </View>
-                        {errors.commentaire ? (
-                            <View style={s.errRow}>
-                                <Ionicons name="alert-circle-outline" size={scaleSize(13)} color={colors.danger} />
-                                <Text style={s.errTxt}>{errors.commentaire}</Text>
-                            </View>
-                        ) : null}
+                        {isViewMode ? (
+                            <ReadOnlyField icon="chatbox-outline" value={form.commentaire} multiline />
+                        ) : (
+                            <>
+                                <View style={[s.inputRow, s.inputMultiRow, errors.commentaire && s.inputErr]}>
+                                    <View style={[s.inputIcon, { alignSelf: 'flex-start', paddingTop: scaleSize(14) }]}>
+                                        <Ionicons name="chatbox-outline" size={scaleSize(17)}
+                                            color={errors.commentaire ? colors.danger : colors.primary} />
+                                    </View>
+                                    <TextInput
+                                        style={[s.input, s.inputMulti, { color: colors.text }]}
+                                        placeholder="Ex: Achat de fournitures bureau"
+                                        placeholderTextColor={colors.textMuted}
+                                        value={form.commentaire}
+                                        onChangeText={v => setField('commentaire', v)}
+                                        multiline
+                                        numberOfLines={4}
+                                    />
+                                </View>
+                                {errors.commentaire ? (
+                                    <View style={s.errRow}>
+                                        <Ionicons name="alert-circle-outline" size={scaleSize(13)} color={colors.danger} />
+                                        <Text style={s.errTxt}>{errors.commentaire}</Text>
+                                    </View>
+                                ) : null}
+                            </>
+                        )}
                     </FormSection>
 
                     {!isViewMode && (

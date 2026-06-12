@@ -1,7 +1,7 @@
 import { SafeAreaView } from 'react-native-safe-area-context';
 import React, { useState, useCallback, useRef } from 'react';
-import { View, Text, FlatList, StyleSheet, ActivityIndicator, TextInput, RefreshControl, TouchableOpacity, Alert, Animated,  } from 'react-native';
-import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import { View, Text, FlatList, StyleSheet, ActivityIndicator, TextInput, RefreshControl, TouchableOpacity, Alert, Animated } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute, useFocusEffect } from '@react-navigation/native';
 import Header from '../../components/Header';
 import OptionsModal from '../../components/OptionsModal';
@@ -26,12 +26,20 @@ const SubCategoryScreen = () => {
     const [deleteItem, setDeleteItem] = useState(null);
     const [selectedItem, setSelectedItem] = useState(null);
     const [optionsVisible, setOptionsVisible] = useState(false);
+    const [fetchError, setFetchError] = useState('');
     const scrollY = useRef(new Animated.Value(0)).current;
 
     const fetchData = useCallback(async () => {
         try {
             setLoading(true);
+            setFetchError('');
             const result = await getSubCategories();
+            if (result.success === false) {
+                setFetchError(result.message || 'Impossible de charger les sous-catégories');
+                setSubCategories([]);
+                setFiltered([]);
+                return;
+            }
             const list = Array.isArray(result.subCategories) ? result.subCategories : [];
             setSubCategories(list);
             setFiltered(list);
@@ -130,7 +138,7 @@ const SubCategoryScreen = () => {
             {/* ── Stats bar ── */}
             <View style={s.statsBar}>
                 <View style={[s.statChip, { backgroundColor: colors.primarySoft }]}>
-                    <MaterialCommunityIcons name="shape-polygon-plus" size={scaleSize(14)} color={colors.primary} />
+                    <Ionicons name="layers-outline" size={scaleSize(14)} color={colors.primary} />
                     <Text style={[s.statNum, { color: colors.primary }]}>{subCategories.length}</Text>
                     <Text style={s.statLabel}>Total sous-catégories</Text>
                 </View>
@@ -142,6 +150,13 @@ const SubCategoryScreen = () => {
                     </View>
                 )}
             </View>
+
+            {!!fetchError && (
+                <View style={s.errorBanner}>
+                    <Ionicons name="alert-circle-outline" size={scaleSize(16)} color={colors.danger} />
+                    <Text style={[s.errorBannerText, { color: colors.danger }]}>{fetchError}</Text>
+                </View>
+            )}
 
             {/* ── Search ── */}
             <View style={s.searchWrap}>
@@ -184,7 +199,7 @@ const SubCategoryScreen = () => {
                     ListEmptyComponent={() => (
                         <View style={s.empty}>
                             <View style={[s.emptyIcon, { backgroundColor: colors.primarySoft }]}>
-                                <MaterialCommunityIcons name="shape-outline" size={scaleSize(34)} color={colors.primary} />
+                                <Ionicons name="layers-outline" size={scaleSize(34)} color={colors.primary} />
                             </View>
                             <Text style={s.emptyTitle}>{searchText ? 'Aucun résultat' : 'Aucune sous-catégorie'}</Text>
                             <Text style={s.emptySub}>{searchText ? 'Essayez un autre terme' : 'Ajoutez votre première sous-catégorie'}</Text>
@@ -231,6 +246,14 @@ const makeStyles = (colors, scaleSize, scaleFont, isTablet) => StyleSheet.create
     statNum:   { fontSize: scaleFont(15), fontWeight: '800' },
     statLabel: { fontSize: scaleFont(12), color: colors.textMuted, fontWeight: '500' },
 
+    errorBanner: {
+        flexDirection: 'row', alignItems: 'center', gap: scaleSize(8),
+        marginHorizontal: scaleSize(16), marginBottom: scaleSize(8),
+        backgroundColor: colors.dangerSoft, borderRadius: scaleSize(10),
+        paddingHorizontal: scaleSize(14), paddingVertical: scaleSize(12),
+        borderLeftWidth: 3, borderLeftColor: colors.danger,
+    },
+    errorBannerText: { flex: 1, fontSize: scaleFont(13), fontWeight: '500' },
     searchWrap: {
         flexDirection: 'row', alignItems: 'center',
         backgroundColor: colors.card, borderRadius: scaleSize(12),

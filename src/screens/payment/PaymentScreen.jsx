@@ -132,7 +132,27 @@ const PaymentScreen = () => {
                         </View>
                     </View>
 
-                    <View style={[s.cardRow, { marginTop: scaleSize(10) }]}>
+                    <View style={[s.cardRow, { marginTop: scaleSize(6), flexWrap: 'wrap', gap: scaleSize(4) }]}>
+                        {item.supplier?.partner?.name ? (
+                            <View style={[s.tag, { backgroundColor: colors.primary + '20' }]}>
+                                <Ionicons name="business-outline" size={scaleSize(12)} color={colors.primary} />
+                                <Text style={[s.tagText, { color: colors.primary }]}>{item.supplier.partner.name}</Text>
+                            </View>
+                        ) : null}
+                        {item.user?.name ? (
+                            <View style={[s.tag, { backgroundColor: colors.primary + '12' }]}>
+                                <Ionicons name="person-outline" size={scaleSize(12)} color={colors.primary} />
+                                <Text style={[s.tagText, { color: colors.primary }]}>{item.user.name}</Text>
+                            </View>
+                        ) : null}
+                        <View style={[s.tag, { backgroundColor: (item.status === 'paid' ? '#059669' : '#D97706') + '20' }]}>
+                            <Text style={[s.tagText, { color: item.status === 'paid' ? '#059669' : '#D97706' }]}>
+                                {item.status === 'paid' ? 'Payé' : 'En attente'}
+                            </Text>
+                        </View>
+                    </View>
+
+                    <View style={[s.cardRow, { marginTop: scaleSize(8) }]}>
                         <View style={s.metaChip}>
                             <Ionicons name="calendar-outline" size={scaleSize(12)} color={colors.textMuted} />
                             <Text style={s.metaText}>{formatDate(item.payment_date || item.date)}</Text>
@@ -282,6 +302,11 @@ const makeStyles = (colors, scaleSize, scaleFont, isTablet) => StyleSheet.create
         marginRight: scaleSize(6), gap: scaleSize(4),
     },
     metaText:    { fontSize: scaleFont(11), color: colors.textMuted },
+    tag: {
+        flexDirection: 'row', alignItems: 'center', borderRadius: scaleSize(6),
+        paddingHorizontal: scaleSize(8), paddingVertical: scaleSize(3), gap: scaleSize(4),
+    },
+    tagText:     { fontSize: scaleFont(11), fontWeight: '600' },
     empty: {
         flex: 1, justifyContent: 'center', alignItems: 'center',
         paddingTop: scaleSize(60),
