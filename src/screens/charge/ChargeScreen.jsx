@@ -144,6 +144,12 @@ const ChargeScreen = () => {
                 <View style={s.info}>
                     <Text style={s.name} numberOfLines={1}>{item.commentaire || 'Sans commentaire'}</Text>
                     <View style={s.tagRow}>
+                        {item.partner ? (
+                            <View style={s.tag}>
+                                <Ionicons name="business-outline" size={scaleSize(11)} color={colors.primary} />
+                                <Text style={[s.tagTxt, { color: colors.primary }]}>{item.partner.name}</Text>
+                            </View>
+                        ) : null}
                         <View style={s.tag}>
                             <Ionicons name={payIcon} size={scaleSize(11)} color={colors.textMuted} />
                             <Text style={s.tagTxt}>{payLabel}</Text>

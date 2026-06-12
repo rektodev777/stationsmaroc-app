@@ -1,62 +1,90 @@
 import { SafeAreaView } from 'react-native-safe-area-context';
-import React, { useState, useEffect } from 'react';
-import { View, Text, TextInput, TouchableOpacity, StyleSheet, ScrollView, ActivityIndicator, Alert, KeyboardAvoidingView, Platform } from 'react-native';
+import React, { useState, useEffect, useMemo } from 'react';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, TextInput, KeyboardAvoidingView, Platform, Alert, Switch } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute } from '@react-navigation/native';
-import Header from '../../components/Header';
-import FormSkeleton from '../../components/FormSkeleton';
-import { createRole, updateRole, getRole } from '../../services/roleService';
+import { getRole, createRole, updateRole } from '../../services/roleService';
 import { getPermissions } from '../../services/permissionService';
 import { useAppTheme, scaleSize, scaleFont } from '../../theme/theme';
+import FormSkeleton from '../../components/FormSkeleton'
+import Header from '../../components/Header';
 import FormSection from '../../components/FormSection';
 import FormLabel from '../../components/FormLabel';
+import ReadOnlyField from '../../components/ReadOnlyField';
 
 const RoleFormScreen = () => {
     const navigation = useNavigation();
-    const route = useRoute();
-    const { mode = 'create', id, roleData } = route.params || {};
+    const route      = useRoute();
+    const { id, mode = 'create', roleData } = route.params || {};
     const isView = mode === 'view';
     const isEdit = mode === 'edit';
     const { colors, isTablet } = useAppTheme();
 
-    const [name, setName] = useState('');
-    const [description, setDescription] = useState('');
-    const [selectedPermissions, setSelectedPermissions] = useState([]);
-    const [allPermissions, setAllPermissions] = useState([]);
-    const [errors, setErrors] = useState({});
-    const [loading, setLoading] = useState(!!id);
-    const [submitting, setSubmitting] = useState(false);
+    const [name,         setName]         = useState('');
+    const [slug,         setSlug]         = useState('');
+    const [description,  setDescription]  = useState('');
+    const [active,       setActive]       = useState(true);
+    const [selectedPerms, setSelectedPerms] = useState([]);
+    const [availablePerms, setAvailablePerms] = useState([]);
+    const [permFilter,   setPermFilter]   = useState('');
+    const [errors,       setErrors]       = useState({});
+    const [loading,      setLoading]      = useState(true);
+    const [submitting,   setSubmitting]   = useState(false);
 
-    useEffect(() => {
-        (async () => {
-            try {
-                const perms = await getPermissions();
-                setAllPermissions(Array.isArray(perms) ? perms : []);
-            } catch (_) {}
-        })();
-    }, []);
+    const groupedPerms = useMemo(() => {
+        const map = {};
+        availablePerms.forEach(p => {
+            const group = p.name?.split('.')[0] || 'autres';
+            if (!map[group]) map[group] = [];
+            map[group].push(p);
+        });
+        return map;
+    }, [availablePerms]);
+
+    const filteredGroups = useMemo(() => {
+        if (!permFilter) return groupedPerms;
+        const out = {};
+        Object.entries(groupedPerms).forEach(([key, perms]) => {
+            const filtered = perms.filter(p =>
+                p.name.toLowerCase().includes(permFilter.toLowerCase())
+            );
+            if (filtered.length) out[key] = filtered;
+        });
+        return out;
+    }, [groupedPerms, permFilter]);
 
     useEffect(() => {
         const init = async () => {
-            if (!id) return;
             setLoading(true);
             try {
-                if (roleData && (isView || isEdit)) {
-                    setName(roleData.name || '');
-                    setDescription(roleData.description || '');
-                    if (Array.isArray(roleData.permissions)) {
-                        setSelectedPermissions(roleData.permissions.map(p => p.id || p));
+                const [permsData, roleResult] = await Promise.all([
+                    getPermissions().catch(() => []),
+                    id ? getRole(id).catch(() => null) : Promise.resolve(null),
+                ]);
+                setAvailablePerms(permsData || []);
+
+                if (roleResult) {
+                    const r = roleResult?.role || roleResult;
+                    setName(r.name || '');
+                    setSlug(r.slug || '');
+                    setDescription(r.description || '');
+                    setActive(r.active !== undefined ? r.active : true);
+                    if (r.permissions) {
+                        const permIds = Array.isArray(r.permissions)
+                            ? r.permissions.map(p => p.id || p)
+                            : [];
+                        setSelectedPerms(permIds);
                     }
-                } else {
-                    const result = await getRole(id);
-                    if (result) {
-                        setName(result.name || '');
-                        setDescription(result.description || '');
-                        if (Array.isArray(result.permissions)) {
-                            setSelectedPermissions(result.permissions.map(p => p.id || p));
-                        }
-                    } else {
-                        Alert.alert('Erreur', 'Rôle introuvable');
+                } else if (roleData && (mode === 'view' || mode === 'edit')) {
+                    setName(roleData.name || '');
+                    setSlug(roleData.slug || '');
+                    setDescription(roleData.description || '');
+                    setActive(roleData.active !== undefined ? roleData.active : true);
+                    if (roleData.permissions) {
+                        const permIds = Array.isArray(roleData.permissions)
+                            ? roleData.permissions.map(p => p.id || p)
+                            : [];
+                        setSelectedPerms(permIds);
                     }
                 }
             } catch (e) {
@@ -66,18 +94,26 @@ const RoleFormScreen = () => {
             }
         };
         init();
-    }, [id, roleData, isView, isEdit]);
+    }, [id, roleData, mode]);
 
-    const togglePermission = (permId) => {
-        if (isView) return;
-        setSelectedPermissions(prev =>
-            prev.includes(permId) ? prev.filter(p => p !== permId) : [...prev, permId]
+    const togglePerm = (permId) => {
+        setSelectedPerms(p =>
+            p.includes(permId) ? p.filter(x => x !== permId) : [...p, permId]
+        );
+    };
+
+    const selectAllInGroup = (group) => {
+        const groupIds = groupedPerms[group].map(p => p.id);
+        const allSelected = groupIds.every(id => selectedPerms.includes(id));
+        setSelectedPerms(p =>
+            allSelected ? p.filter(id => !groupIds.includes(id)) : [...new Set([...p, ...groupIds])]
         );
     };
 
     const validate = () => {
         const e = {};
-        if (!name || !name.trim()) e.name = 'Nom requis';
+        if (!name.trim()) e.name = 'Nom requis';
+        if (!slug.trim()) e.slug = 'Slug requis';
         setErrors(e);
         return Object.keys(e).length === 0;
     };
@@ -88,22 +124,18 @@ const RoleFormScreen = () => {
         try {
             const payload = {
                 name: name.trim(),
-                description: description.trim() || undefined,
-                permissions: selectedPermissions,
+                slug: slug.trim(),
+                description,
+                active: active ? '1' : '0',
+                permissions: selectedPerms,
             };
-
             let result;
-            if (isEdit || id) {
-                result = await updateRole(id, payload);
-            } else {
-                result = await createRole(payload);
-            }
-
+            if (isEdit || id) result = await updateRole(id, payload);
+            else              result = await createRole(payload);
             if (result && result.success === false) {
                 Alert.alert('Erreur', result.message || 'Une erreur est survenue');
                 return;
             }
-
             navigation.goBack();
         } catch (e) {
             Alert.alert('Erreur', e.message || 'Une erreur est survenue');
@@ -112,20 +144,24 @@ const RoleFormScreen = () => {
         }
     };
 
-    const styles = makeStyles(colors, scaleSize, scaleFont, isTablet);
+    const s = makeStyles(colors, scaleSize, scaleFont, isTablet);
 
     if (loading) return (
-        <SafeAreaView style={styles.container}>
+        <SafeAreaView style={s.container}>
             <Header title="Chargement..." showBackButton />
             <FormSkeleton />
         </SafeAreaView>
     );
 
-    const title = isView ? 'Détail rôle' : isEdit ? 'Modifier rôle' : 'Nouveau rôle';
+    const selectedCount = selectedPerms.length;
+    const totalCount = availablePerms.length;
 
     return (
-        <SafeAreaView style={styles.container}>
-            <Header title={title} showBackButton />
+        <SafeAreaView style={s.container}>
+            <Header
+                title={isView ? 'Détail rôle' : isEdit ? 'Modifier rôle' : 'Nouveau rôle'}
+                showBackButton
+            />
             <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
                 <ScrollView
                     showsVerticalScrollIndicator={false}
@@ -134,74 +170,175 @@ const RoleFormScreen = () => {
                 >
                     <FormSection title="INFORMATIONS" icon="shield-outline">
                         <FormLabel label="Nom *" error={errors.name} />
-                        <View style={[styles.inputRow, isView && { backgroundColor: colors.surface2 }]}>
-                            <Ionicons name="text-outline" size={scaleSize(16)} color={colors.primary} style={{ marginRight: scaleSize(8) }} />
-                            <TextInput
-                                style={[styles.input, { color: colors.text }]}
-                                value={name}
-                                onChangeText={v => { setName(v); if (errors.name) setErrors(p => ({ ...p, name: null })); }}
-                                placeholder="Nom du rôle"
-                                placeholderTextColor={colors.textMuted}
-                                editable={!isView}
-                            />
-                        </View>
+                        {isView ? (
+                            <ReadOnlyField icon="text-outline" value={name} />
+                        ) : (
+                            <View style={[s.inputRow]}>
+                                <Ionicons name="text-outline" size={scaleSize(16)} color={colors.primary} style={{ marginRight: scaleSize(8) }} />
+                                <TextInput
+                                    style={[s.input, { color: colors.text }]}
+                                    value={name}
+                                    onChangeText={v => { setName(v); if (errors.name) setErrors(p => ({ ...p, name: null })); }}
+                                    placeholder="Nom du rôle"
+                                    placeholderTextColor={colors.textMuted}
+                                />
+                            </View>
+                        )}
+
+                        <FormLabel label="Slug *" error={errors.slug} />
+                        {isView ? (
+                            <ReadOnlyField icon="link-outline" value={slug} />
+                        ) : (
+                            <View style={[s.inputRow]}>
+                                <Ionicons name="link-outline" size={scaleSize(16)} color={colors.primary} style={{ marginRight: scaleSize(8) }} />
+                                <TextInput
+                                    style={[s.input, { color: colors.text }]}
+                                    value={slug}
+                                    onChangeText={v => { setSlug(v); if (errors.slug) setErrors(p => ({ ...p, slug: null })); }}
+                                    placeholder="slug-du-role"
+                                    placeholderTextColor={colors.textMuted}
+                                    autoCapitalize="none"
+                                />
+                            </View>
+                        )}
 
                         <FormLabel label="Description" />
-                        <View style={[styles.inputRow, { alignItems: 'flex-start', paddingVertical: scaleSize(10) }, isView && { backgroundColor: colors.surface2 }]}>
-                            <TextInput
-                                style={[styles.input, { color: colors.text, minHeight: scaleSize(70), textAlignVertical: 'top' }]}
-                                value={description}
-                                onChangeText={setDescription}
-                                placeholder="Description optionnelle du rôle"
-                                placeholderTextColor={colors.textMuted}
-                                multiline
-                                editable={!isView}
-                            />
+                        {isView ? (
+                            <ReadOnlyField icon="document-text-outline" value={description || 'Aucune description'} multiline />
+                        ) : (
+                            <View style={[s.inputRow, { alignItems: 'flex-start', paddingVertical: scaleSize(10) }]}>
+                                <TextInput
+                                    style={[s.input, { color: colors.text, height: scaleSize(80), textAlignVertical: 'top' }]}
+                                    value={description}
+                                    onChangeText={setDescription}
+                                    placeholder="Description du rôle..."
+                                    placeholderTextColor={colors.textMuted}
+                                    multiline
+                                />
+                            </View>
+                        )}
+
+                        <FormLabel label="Actif" />
+                        <View style={s.switchRow}>
+                            {isView ? (
+                                <View style={[s.statusBadge, { backgroundColor: active ? colors.successSoft : colors.dangerSoft }]}>
+                                    <View style={[s.statusDot, { backgroundColor: active ? colors.success : colors.danger }]} />
+                                    <Text style={[s.statusTxt, { color: active ? colors.success : colors.danger }]}>
+                                        {active ? 'Actif' : 'Inactif'}
+                                    </Text>
+                                </View>
+                            ) : (
+                                <>
+                                    <Text style={[s.switchLabel, { color: colors.text }]}>
+                                        {active ? 'Actif' : 'Inactif'}
+                                    </Text>
+                                    <Switch
+                                        value={active}
+                                        onValueChange={setActive}
+                                        trackColor={{ false: colors.border, true: colors.primary + '60' }}
+                                        thumbColor={active ? colors.primary : colors.textMuted}
+                                    />
+                                </>
+                            )}
                         </View>
                     </FormSection>
 
-                    <FormSection title="PERMISSIONS" icon="shield-check-outline">
-                        {allPermissions.length === 0 ? (
-                            <Text style={[styles.emptyPerms, { color: colors.textMuted }]}>Aucune permission disponible</Text>
-                        ) : (
-                            <View style={styles.permsGrid}>
-                                {allPermissions.map(perm => {
-                                    const active = selectedPermissions.includes(perm.id);
-                                    return (
-                                        <TouchableOpacity
-                                            key={perm.id}
-                                            style={[
-                                                styles.permChip,
-                                                { borderColor: active ? colors.primary : colors.border },
-                                                active && { backgroundColor: colors.primary },
-                                            ]}
-                                            onPress={() => togglePermission(perm.id)}
-                                            disabled={isView}
-                                        >
-                                            <Ionicons
-                                                name={active ? 'checkmark-circle' : 'circle-outline'}
-                                                size={scaleSize(14)}
-                                                color={active ? '#fff' : colors.textMuted}
-                                            />
-                                            <Text style={[
-                                                styles.permChipText,
-                                                { color: active ? '#fff' : colors.text },
-                                            ]}>{perm.name || perm.display_name || perm.id}</Text>
-                                        </TouchableOpacity>
-                                    );
+                    <FormSection title="PERMISSIONS" icon="key-outline">
+                        {isView ? (
+                            <View style={s.permChips}>
+                                {selectedPerms.map(pId => {
+                                    const p = availablePerms.find(x => x.id === pId);
+                                    return p ? (
+                                        <View key={pId} style={[s.permChip, { backgroundColor: colors.primary + '15', borderColor: colors.primary }]}>
+                                            <Text style={[s.permChipText, { color: colors.primary }]}>{p.name}</Text>
+                                        </View>
+                                    ) : null;
                                 })}
+                                {selectedPerms.length === 0 && (
+                                    <Text style={{ color: colors.textMuted, fontStyle: 'italic' }}>Aucune permission</Text>
+                                )}
                             </View>
-                        )}
-                        {!isView && (
-                            <Text style={[styles.permCount, { color: colors.textMuted }]}>
-                                {selectedPermissions.length} / {allPermissions.length} sélectionnée{selectedPermissions.length > 1 ? 's' : ''}
-                            </Text>
+                        ) : (
+                            <>
+                                <View style={s.permToolbar}>
+                                    <View style={[s.permSearchRow]}>
+                                        <Ionicons name="search-outline" size={scaleSize(16)} color={colors.textMuted} style={{ marginRight: scaleSize(6) }} />
+                                        <TextInput
+                                            style={[s.permSearchInput, { color: colors.text }]}
+                                            value={permFilter}
+                                            onChangeText={setPermFilter}
+                                            placeholder="Rechercher une permission..."
+                                            placeholderTextColor={colors.textMuted}
+                                        />
+                                        {permFilter ? (
+                                            <TouchableOpacity onPress={() => setPermFilter('')}>
+                                                <Ionicons name="close-circle" size={scaleSize(16)} color={colors.textMuted} />
+                                            </TouchableOpacity>
+                                        ) : null}
+                                    </View>
+                                    <View style={s.permCountRow}>
+                                        <Text style={[s.permCount, { color: colors.textMuted }]}>
+                                            <Text style={{ color: colors.primary, fontWeight: '700' }}>{selectedCount}</Text> / {totalCount} sélectionnée(s)
+                                        </Text>
+                                    </View>
+                                </View>
+
+                                <View style={{ maxHeight: scaleSize(420), overflow: 'hidden' }}>
+                                    <ScrollView nestedScrollEnabled style={s.permGroupsScroll}>
+                                        {Object.entries(filteredGroups).map(([group, perms]) => (
+                                            <View key={group} style={s.permGroup}>
+                                                <View style={s.permGroupHeader}>
+                                                    <Text style={[s.permGroupTitle, { color: colors.text }]}>{group.toUpperCase()}</Text>
+                                                    <TouchableOpacity onPress={() => selectAllInGroup(group)}>
+                                                        <Text style={[s.permGroupToggle, { color: colors.primary }]}>
+                                                            {perms.every(p => selectedPerms.includes(p.id)) ? 'Tout retirer' : 'Tout'}
+                                                        </Text>
+                                                    </TouchableOpacity>
+                                                </View>
+                                                <View style={s.permGrid}>
+                                                    {perms.map(p => {
+                                                        const selected = selectedPerms.includes(p.id);
+                                                        return (
+                                                            <TouchableOpacity
+                                                                key={p.id}
+                                                                style={[
+                                                                    s.permCheckItem,
+                                                                    selected && { backgroundColor: colors.primary + '15', borderColor: colors.primary },
+                                                                ]}
+                                                                onPress={() => togglePerm(p.id)}
+                                                            >
+                                                                <Ionicons
+                                                                    name={selected ? 'checkbox' : 'square-outline'}
+                                                                    size={scaleSize(16)}
+                                                                    color={selected ? colors.primary : colors.textMuted}
+                                                                    style={{ marginRight: scaleSize(6) }}
+                                                                />
+                                                                <View style={{ flex: 1 }}>
+                                                                    <Text style={[s.permCheckName, { color: selected ? colors.primary : colors.text }]}>{p.name}</Text>
+                                                                    {p.description ? (
+                                                                        <Text style={[s.permCheckDesc, { color: colors.textMuted }]} numberOfLines={1}>{p.description}</Text>
+                                                                    ) : null}
+                                                                </View>
+                                                            </TouchableOpacity>
+                                                        );
+                                                    })}
+                                                </View>
+                                            </View>
+                                        ))}
+                                        {Object.keys(filteredGroups).length === 0 && (
+                                            <Text style={{ color: colors.textMuted, textAlign: 'center', padding: scaleSize(20) }}>
+                                                Aucune permission trouvée
+                                            </Text>
+                                        )}
+                                    </ScrollView>
+                                </View>
+                            </>
                         )}
                     </FormSection>
 
                     {!isView && (
                         <TouchableOpacity
-                            style={[styles.submitBtn, { backgroundColor: colors.primary }, submitting && { opacity: 0.75 }]}
+                            style={[s.submitBtn, { backgroundColor: colors.primary }, submitting && { opacity: 0.75 }]}
                             onPress={handleSubmit}
                             disabled={submitting}
                         >
@@ -210,7 +347,7 @@ const RoleFormScreen = () => {
                             ) : (
                                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: scaleSize(8) }}>
                                     <Ionicons name={isEdit ? 'save-outline' : 'checkmark-circle-outline'} size={scaleSize(20)} color="#fff" />
-                                    <Text style={styles.submitText}>{isEdit ? 'Enregistrer' : 'Créer le rôle'}</Text>
+                                    <Text style={s.submitText}>{isEdit ? 'Enregistrer' : 'Créer'}</Text>
                                 </View>
                             )}
                         </TouchableOpacity>
@@ -221,10 +358,9 @@ const RoleFormScreen = () => {
     );
 };
 
-
-
 const makeStyles = (colors, scaleSize, scaleFont, isTablet) => StyleSheet.create({
-    container: { flex: 1, backgroundColor: colors.background },
+    container:     { flex: 1, backgroundColor: colors.background },
+    loader:        { flex: 1, justifyContent: 'center', alignItems: 'center' },
     inputRow: {
         flexDirection: 'row', alignItems: 'center',
         backgroundColor: colors.inputBg, borderRadius: scaleSize(12),
@@ -232,16 +368,49 @@ const makeStyles = (colors, scaleSize, scaleFont, isTablet) => StyleSheet.create
         paddingHorizontal: scaleSize(14), paddingVertical: scaleSize(12),
         marginBottom: scaleSize(14),
     },
-    input: { flex: 1, fontSize: scaleFont(14) },
-    permsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: scaleSize(8) },
-    permChip: {
-        flexDirection: 'row', alignItems: 'center', gap: scaleSize(6),
-        borderRadius: scaleSize(10), borderWidth: 1.5,
-        paddingHorizontal: scaleSize(12), paddingVertical: scaleSize(9),
+    input:          { flex: 1, fontSize: scaleFont(14) },
+    switchRow: {
+        flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+        backgroundColor: colors.inputBg, borderRadius: scaleSize(12),
+        borderWidth: 1, borderColor: colors.border,
+        paddingHorizontal: scaleSize(14), paddingVertical: scaleSize(10),
+        marginBottom: scaleSize(14),
     },
-    permChipText: { fontSize: scaleFont(13), fontWeight: '600' },
-    permCount: { fontSize: scaleFont(12), marginTop: scaleSize(10), textAlign: 'center' },
-    emptyPerms: { fontSize: scaleFont(13), textAlign: 'center', paddingVertical: scaleSize(10) },
+    switchLabel:    { fontSize: scaleFont(14), fontWeight: '500' },
+    statusBadge: { flexDirection: 'row', alignItems: 'center', gap: scaleSize(5), borderRadius: scaleSize(8), paddingHorizontal: scaleSize(10), paddingVertical: scaleSize(5) },
+    statusDot:   { width: scaleSize(7), height: scaleSize(7), borderRadius: scaleSize(4) },
+    statusTxt:   { fontSize: scaleFont(13), fontWeight: '600' },
+    permChips:   { flexDirection: 'row', flexWrap: 'wrap', gap: scaleSize(6) },
+    permChip:    { borderRadius: scaleSize(8), borderWidth: 1, paddingHorizontal: scaleSize(10), paddingVertical: scaleSize(5) },
+    permChipText: { fontSize: scaleFont(12), fontWeight: '600' },
+    permToolbar: { marginBottom: scaleSize(12) },
+    permSearchRow: {
+        flexDirection: 'row', alignItems: 'center',
+        backgroundColor: colors.inputBg, borderRadius: scaleSize(10),
+        borderWidth: 1, borderColor: colors.border,
+        paddingHorizontal: scaleSize(12), paddingVertical: scaleSize(10),
+        marginBottom: scaleSize(8),
+    },
+    permSearchInput: { flex: 1, fontSize: scaleFont(13) },
+    permCountRow: { alignItems: 'flex-end' },
+    permCount:   { fontSize: scaleFont(12) },
+    permGroupsScroll: { maxHeight: scaleSize(420) },
+    permGroup:   { marginBottom: scaleSize(14) },
+    permGroupHeader: {
+        flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+        marginBottom: scaleSize(6),
+    },
+    permGroupTitle: { fontSize: scaleFont(12), fontWeight: '700', letterSpacing: 0.5 },
+    permGroupToggle: { fontSize: scaleFont(12), fontWeight: '600' },
+    permGrid:    { flexDirection: 'row', flexWrap: 'wrap', gap: scaleSize(6) },
+    permCheckItem: {
+        flexDirection: 'row', alignItems: 'center',
+        borderRadius: scaleSize(8), borderWidth: 1, borderColor: colors.border,
+        paddingHorizontal: scaleSize(10), paddingVertical: scaleSize(8),
+        backgroundColor: colors.inputBg, width: '48%',
+    },
+    permCheckName: { fontSize: scaleFont(12), fontWeight: '600' },
+    permCheckDesc: { fontSize: scaleFont(10) },
     submitBtn: {
         borderRadius: scaleSize(14), paddingVertical: scaleSize(16),
         alignItems: 'center', marginTop: scaleSize(6),

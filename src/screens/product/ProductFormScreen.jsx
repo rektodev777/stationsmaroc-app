@@ -1,123 +1,531 @@
 import { SafeAreaView } from 'react-native-safe-area-context';
-import React, { useState } from 'react';
-import { View, Text, TextInput, TouchableOpacity, StyleSheet, ScrollView, ActivityIndicator, Alert, KeyboardAvoidingView, Platform } from 'react-native';
+import React, { useState, useEffect } from 'react';
+import { View, Text, TextInput, TouchableOpacity, StyleSheet, ScrollView, ActivityIndicator, Alert, Switch, Image, KeyboardAvoidingView, Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute } from '@react-navigation/native';
+import * as ImagePicker from 'expo-image-picker';
 import Header from '../../components/Header';
 import FormSection from '../../components/FormSection';
 import FormLabel from '../../components/FormLabel';
-import { createProduct, updateProduct } from '../../services/productService';
+import ReadOnlyField from '../../components/ReadOnlyField';
+import ImagePickerModal from '../../components/ImagePickerModal';
+import { createProduct, updateProduct, getProductById } from '../../services/productService';
+import { getSubCategories } from '../../services/subCategoryService';
+import { getBornes } from '../../services/borneService';
 import { useAppTheme, scaleSize, scaleFont } from '../../theme/theme';
+import FormSkeleton from '../../components/FormSkeleton';
+import { BASE_URL } from '../../constants';
 
 const ProductFormScreen = () => {
     const navigation = useNavigation();
     const route = useRoute();
-    const { colors } = useAppTheme();
+    const { colors, isTablet } = useAppTheme();
 
+    const { mode = 'create' } = route.params || {};
     const existing = route.params?.product || null;
-    const isEdit = !!existing;
+    const isView   = mode === 'view';
+    const isEdit   = mode === 'edit';
 
     const [form, setForm] = useState({
-        name: existing?.name || '',
-        description: existing?.description || '',
-        price: existing?.price?.toString() || '',
-        unit: existing?.unit || '',
-        category_id: existing?.category_id?.toString() || '',
+        sub_category_id: existing?.sub_category_id?.toString() || '',
+        name:            existing?.name || '',
+        description:     existing?.description || '',
+        purchase_price:  existing?.purchase_price?.toString() || '',
+        sale_price:      existing?.sale_price?.toString() || '',
+        image:           existing?.image ? { uri: `${BASE_URL}${existing.image.startsWith('/') ? '' : '/'}${existing.image}`, name: existing.image.split('/').pop(), type: 'image/jpeg', isFromServer: true } : null,
+        remove_image:    false,
+        active:          existing?.active !== undefined ? existing.active : true,
+        borne_active:    existing?.borne_active !== undefined ? existing.borne_active : true,
+        bornes:          existing?.bornes ? (Array.isArray(existing.bornes) ? existing.bornes.map(b => b.id) : []) : [],
     });
-    const [loading, setLoading] = useState(false);
+
+    const [subCategories, setSubCategories] = useState([]);
+    const [allBornes, setAllBornes] = useState([]);
+    const [loading, setLoading] = useState(!!existing?.id && !existing?.name);
+    const [submitting, setSubmitting] = useState(false);
     const [errors, setErrors] = useState({});
+    const [modalVisible, setModalVisible] = useState(false);
+    const [showSubCatPicker, setShowSubCatPicker] = useState(false);
+    const [showBornePicker, setShowBornePicker] = useState(false);
 
-    const validate = () => {
-        const e = {};
-        if (!form.name.trim()) e.name = 'Le nom est requis';
-        if (!form.price || isNaN(Number(form.price))) e.price = 'Prix invalide';
-        setErrors(e);
-        return Object.keys(e).length === 0;
-    };
+    useEffect(() => {
+        (async () => {
+            try {
+                const [sc, br] = await Promise.all([
+                    getSubCategories().catch(() => []),
+                    getBornes().catch(() => []),
+                ]);
+                const subs = Array.isArray(sc) ? sc : (sc?.subCategories || []);
+                setSubCategories(subs);
+                setAllBornes(Array.isArray(br) ? br : []);
+            } catch (_) {}
+        })();
+    }, []);
 
-    const handleSubmit = async () => {
-        if (!validate()) return;
-        setLoading(true);
-        try {
-            const payload = { ...form, price: parseFloat(form.price), category_id: form.category_id ? parseInt(form.category_id) : null };
-            if (isEdit) await updateProduct(existing.id, payload, navigation);
-            else await createProduct(payload, navigation);
-            navigation.goBack();
-        } catch (e) {
-            Alert.alert('Erreur', e.message);
-        } finally {
-            setLoading(false);
-        }
-    };
+    useEffect(() => {
+        if (!existing?.id || (existing?.name && existing?.sub_category_id)) return;
+        (async () => {
+            setLoading(true);
+            try {
+                const data = await getProductById(existing.id, navigation);
+                const p = data?.product || data;
+                setSubCategories(prev => data?.subCategories || prev);
+                setAllBornes(prev => data?.bornes || prev);
+                setForm(f => ({
+                    ...f,
+                    sub_category_id: p.sub_category_id?.toString() || '',
+                    name:            p.name || '',
+                    description:     p.description || '',
+                    purchase_price:  p.purchase_price?.toString() || '',
+                    sale_price:      p.sale_price?.toString() || '',
+                    image:           p.image ? { uri: `${BASE_URL}${p.image.startsWith('/') ? '' : '/'}${p.image}`, name: p.image.split('/').pop(), type: 'image/jpeg', isFromServer: true } : null,
+                    remove_image:    false,
+                    active:          p.active !== undefined ? p.active : true,
+                    borne_active:    p.borne_active !== undefined ? p.borne_active : true,
+                    bornes:          p.bornes ? (Array.isArray(p.bornes) ? p.bornes.map(b => b.id) : []) : [],
+                }));
+            } catch (e) {
+                Alert.alert('Erreur', e.message);
+            } finally {
+                setLoading(false);
+            }
+        })();
+    }, [existing?.id]);
 
     const setField = (field, value) => {
         setForm(p => ({ ...p, [field]: value }));
         if (errors[field]) setErrors(p => ({ ...p, [field]: null }));
     };
 
-    const styles = makeStyles(colors, scaleSize, scaleFont);
+    const toggleBorne = (id) => {
+        setForm(p => ({
+            ...p,
+            bornes: p.bornes.includes(id) ? p.bornes.filter(x => x !== id) : [...p.bornes, id],
+        }));
+    };
 
-    const FIELDS = [
-        { label: 'Nom *', field: 'name', placeholder: 'Nom du produit', icon: 'cube-outline', kb: 'default', multiline: false },
-        { label: 'Description', field: 'description', placeholder: 'Description...', icon: 'document-text-outline', kb: 'default', multiline: true },
-        { label: 'Prix (MAD) *', field: 'price', placeholder: '0.00', icon: 'pricetag-outline', kb: 'decimal-pad', multiline: false },
-        { label: 'Unité', field: 'unit', placeholder: 'ex: litre, kg, pièce...', icon: 'scale-outline', kb: 'default', multiline: false },
-    ];
+    const pickImage = async (source) => {
+        setModalVisible(false);
+        try {
+            let result;
+            if (source === 'camera') {
+                await ImagePicker.requestCameraPermissionsAsync();
+                result = await ImagePicker.launchCameraAsync({ allowsEditing: true, aspect: [4, 3], quality: 0.8 });
+            } else {
+                await ImagePicker.requestMediaLibraryPermissionsAsync();
+                result = await ImagePicker.launchImageLibraryAsync({ allowsEditing: true, aspect: [4, 3], quality: 0.8 });
+            }
+            if (!result.canceled && result.assets?.[0]) {
+                const asset = result.assets[0];
+                setField('image', {
+                    uri:  asset.uri,
+                    name: asset.fileName || `image_${Date.now()}.jpg`,
+                    type: asset.mimeType || 'image/jpeg',
+                });
+                setField('remove_image', false);
+            }
+        } catch (e) { Alert.alert('Erreur', "Impossible d'accéder à la source d'image"); }
+    };
+
+    const removeImage = () => {
+        setForm(p => ({ ...p, image: null, remove_image: !!p.image?.isFromServer }));
+    };
+
+    const validate = () => {
+        const e = {};
+        if (!form.name.trim())                e.name = 'Nom requis';
+        if (!form.sub_category_id)            e.sub_category_id = 'Sous-catégorie requise';
+        if (!form.purchase_price || isNaN(form.purchase_price)) e.purchase_price = 'Prix d\'achat invalide';
+        if (!form.sale_price || isNaN(form.sale_price))         e.sale_price = 'Prix de vente invalide';
+        setErrors(e);
+        return Object.keys(e).length === 0;
+    };
+
+    const handleSubmit = async () => {
+        if (!validate()) return;
+        setSubmitting(true);
+        try {
+            const payload = {
+                ...form,
+                purchase_price: parseFloat(form.purchase_price),
+                sale_price:     parseFloat(form.sale_price),
+            };
+            if (isEdit) await updateProduct(existing.id, payload, navigation);
+            else        await createProduct(payload, navigation);
+            navigation.goBack();
+        } catch (e) {
+            Alert.alert('Erreur', e.message || 'Une erreur est survenue');
+        } finally {
+            setSubmitting(false);
+        }
+    };
+
+    const s = makeStyles(colors, scaleSize, scaleFont, isTablet);
+
+    const selectedSub = subCategories.find(c => c.id?.toString() === form.sub_category_id?.toString());
+    const selectedBornes = allBornes.filter(b => form.bornes.includes(b.id));
+    const borneFilter = form.borne_active && form.bornes;
+
+    if (loading) return (
+        <SafeAreaView style={s.container}>
+            <Header title="Chargement..." showBackButton />
+            <FormSkeleton />
+        </SafeAreaView>
+    );
 
     return (
-        <SafeAreaView style={styles.container}>
-            <Header title={isEdit ? 'Modifier produit' : 'Nouveau produit'} showBackButton />
+        <SafeAreaView style={s.container}>
+            <Header
+                title={isView ? 'Détail produit' : isEdit ? 'Modifier produit' : 'Nouveau produit'}
+                showBackButton
+            />
             <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-                <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}
-                    contentContainerStyle={{ padding: scaleSize(16), paddingBottom: scaleSize(60) }}>
+                <ScrollView
+                    showsVerticalScrollIndicator={false}
+                    keyboardShouldPersistTaps="handled"
+                    contentContainerStyle={{ padding: scaleSize(16), paddingBottom: scaleSize(60) }}
+                >
                     <FormSection title="INFORMATIONS" icon="cube-outline">
-                        {FIELDS.map(({ label, field, placeholder, icon, kb, multiline }, idx) => (
-                            <View key={field}>
-                                <FormLabel label={label} error={errors[field]} />
-                                <View style={[styles.inputRow, errors[field] && styles.inputError, multiline && { alignItems: 'flex-start', paddingVertical: scaleSize(10) }]}>
-                                    <Ionicons name={icon} size={scaleSize(18)} color={colors.primary} style={{ marginRight: scaleSize(8), marginTop: multiline ? scaleSize(2) : 0 }} />
-                                    <TextInput
-                                        style={[styles.input, multiline && { height: scaleSize(80), textAlignVertical: 'top' }, { color: colors.text }]}
-                                        placeholder={placeholder}
-                                        placeholderTextColor={colors.textMuted}
-                                        value={form[field]}
-                                        onChangeText={v => setField(field, v)}
-                                        keyboardType={kb}
-                                        multiline={multiline}
-                                        autoCapitalize="sentences"
-                                    />
-                                </View>
-                                {errors[field] ? <Text style={styles.errorText}>{errors[field]}</Text> : null}
-                                {idx < FIELDS.length - 1 ? <View style={{ height: scaleSize(14) }} /> : null}
-                            </View>
-                        ))}
-                    </FormSection>
 
-                    <TouchableOpacity
-                        style={[styles.submitBtn, { backgroundColor: colors.primary }, loading && { opacity: 0.7 }]}
-                        onPress={handleSubmit} disabled={loading}
-                    >
-                        {loading ? <ActivityIndicator color="#fff" /> : (
-                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: scaleSize(8) }}>
-                                <Ionicons name={isEdit ? 'checkmark' : 'add'} size={scaleSize(18)} color="#fff" />
-                                <Text style={styles.submitText}>{isEdit ? 'Enregistrer' : 'Créer le produit'}</Text>
+                        {/* Sous-catégorie */}
+                        <FormLabel label="Sous-catégorie *" error={errors.sub_category_id} />
+                        {isView ? (
+                            <ReadOnlyField icon="layers-outline" value={selectedSub?.name || 'Non définie'} />
+                        ) : (
+                            <>
+                                <TouchableOpacity
+                                    style={[s.pickerBtn, errors.sub_category_id && { borderColor: colors.danger }]}
+                                    onPress={() => setShowSubCatPicker(!showSubCatPicker)}
+                                >
+                                    <Ionicons name="layers-outline" size={scaleSize(16)} color={colors.primary} style={{ marginRight: scaleSize(8) }} />
+                                    <Text style={[s.pickerBtnText, { color: selectedSub ? colors.text : colors.textMuted }]}>
+                                        {selectedSub ? selectedSub.name : 'Sélectionner une sous-catégorie'}
+                                    </Text>
+                                    <Ionicons name={showSubCatPicker ? 'chevron-up' : 'chevron-down'} size={scaleSize(16)} color={colors.textMuted} />
+                                </TouchableOpacity>
+                                {showSubCatPicker && (
+                                    <View style={[s.dropdown, { backgroundColor: colors.card, borderColor: colors.border }]}>
+                                        <ScrollView style={{ maxHeight: scaleSize(200) }} nestedScrollEnabled>
+                                            {subCategories.map(sc => {
+                                                const active = sc.id?.toString() === form.sub_category_id?.toString();
+                                                return (
+                                                    <TouchableOpacity
+                                                        key={sc.id}
+                                                        style={[s.dropdownItem, active && { backgroundColor: colors.primary + '12' }]}
+                                                        onPress={() => { setField('sub_category_id', sc.id?.toString()); setShowSubCatPicker(false); }}
+                                                    >
+                                                        <Text style={[s.dropdownText, { color: active ? colors.primary : colors.text }]}>
+                                                            {sc.name}
+                                                        </Text>
+                                                        {active && <Ionicons name="checkmark" size={scaleSize(16)} color={colors.primary} />}
+                                                    </TouchableOpacity>
+                                                );
+                                            })}
+                                        </ScrollView>
+                                    </View>
+                                )}
+                            </>
+                        )}
+
+                        {/* Nom */}
+                        <FormLabel label="Nom *" error={errors.name} />
+                        {isView ? (
+                            <ReadOnlyField icon="text-outline" value={form.name} />
+                        ) : (
+                            <View style={[s.inputRow, errors.name && s.inputError]}>
+                                <Ionicons name="text-outline" size={scaleSize(16)} color={colors.primary} style={{ marginRight: scaleSize(8) }} />
+                                <TextInput
+                                    style={[s.input, { color: colors.text }]}
+                                    value={form.name}
+                                    onChangeText={v => setField('name', v)}
+                                    placeholder="Nom du produit"
+                                    placeholderTextColor={colors.textMuted}
+                                />
                             </View>
                         )}
-                    </TouchableOpacity>
+
+                        {/* Description */}
+                        <FormLabel label="Description" />
+                        {isView ? (
+                            <ReadOnlyField icon="document-text-outline" value={form.description || 'Aucune description'} multiline />
+                        ) : (
+                            <View style={[s.inputRow, { alignItems: 'flex-start', paddingVertical: scaleSize(10) }]}>
+                                <TextInput
+                                    style={[s.input, { color: colors.text, height: scaleSize(80), textAlignVertical: 'top' }]}
+                                    value={form.description}
+                                    onChangeText={v => setField('description', v)}
+                                    placeholder="Description du produit..."
+                                    placeholderTextColor={colors.textMuted}
+                                    multiline
+                                />
+                            </View>
+                        )}
+
+                        {/* Purchase Price */}
+                        <FormLabel label="Prix d'achat *" error={errors.purchase_price} />
+                        {isView ? (
+                            <ReadOnlyField icon="cart-outline" value={`${form.purchase_price || '0'} MAD`} />
+                        ) : (
+                            <View style={[s.inputRow, errors.purchase_price && s.inputError]}>
+                                <Ionicons name="cart-outline" size={scaleSize(16)} color={colors.primary} style={{ marginRight: scaleSize(8) }} />
+                                <TextInput
+                                    style={[s.input, { color: colors.text }]}
+                                    value={form.purchase_price}
+                                    onChangeText={v => setField('purchase_price', v)}
+                                    placeholder="0.00"
+                                    placeholderTextColor={colors.textMuted}
+                                    keyboardType="decimal-pad"
+                                />
+                                <Text style={[s.currencyLabel, { color: colors.textMuted }]}>MAD</Text>
+                            </View>
+                        )}
+
+                        {/* Sale Price */}
+                        <FormLabel label="Prix de vente *" error={errors.sale_price} />
+                        {isView ? (
+                            <ReadOnlyField icon="pricetag-outline" value={`${form.sale_price || '0'} MAD`} />
+                        ) : (
+                            <View style={[s.inputRow, errors.sale_price && s.inputError]}>
+                                <Ionicons name="pricetag-outline" size={scaleSize(16)} color={colors.primary} style={{ marginRight: scaleSize(8) }} />
+                                <TextInput
+                                    style={[s.input, { color: colors.text }]}
+                                    value={form.sale_price}
+                                    onChangeText={v => setField('sale_price', v)}
+                                    placeholder="0.00"
+                                    placeholderTextColor={colors.textMuted}
+                                    keyboardType="decimal-pad"
+                                />
+                                <Text style={[s.currencyLabel, { color: colors.textMuted }]}>MAD</Text>
+                            </View>
+                        )}
+
+                        {/* Image */}
+                        <FormLabel label="Image" />
+                        {form.image ? (
+                            <View style={s.imagePreviewWrap}>
+                                <Image source={{ uri: form.image.uri }} style={s.imagePreview} resizeMode="cover" />
+                                {!isView && (
+                                    <TouchableOpacity style={s.imageRemoveBtn} onPress={removeImage}>
+                                        <Ionicons name="close-circle" size={scaleSize(22)} color={colors.danger} />
+                                    </TouchableOpacity>
+                                )}
+                            </View>
+                        ) : (
+                            !isView && (
+                                <TouchableOpacity
+                                    style={[s.imagePicker, { borderColor: colors.border }]}
+                                    onPress={() => setModalVisible(true)}
+                                >
+                                    <View style={[s.imagePickerIcon, { backgroundColor: colors.primarySoft }]}>
+                                        <Ionicons name="image-outline" size={scaleSize(22)} color={colors.primary} />
+                                    </View>
+                                    <Text style={[s.imagePickerTxt, { color: colors.textMuted }]}>
+                                        Ajouter une image
+                                    </Text>
+                                </TouchableOpacity>
+                            )
+                        )}
+                        {isView && !form.image && (
+                            <ReadOnlyField icon="image-outline" value="Aucune image" />
+                        )}
+
+                        {/* Active */}
+                        <FormLabel label="Statut" />
+                        <View style={s.switchRow}>
+                            {isView ? (
+                                <View style={[s.statusBadge, { backgroundColor: form.active ? colors.successSoft : colors.dangerSoft }]}>
+                                    <View style={[s.statusDot, { backgroundColor: form.active ? colors.success : colors.danger }]} />
+                                    <Text style={[s.statusTxt, { color: form.active ? colors.success : colors.danger }]}>
+                                        {form.active ? 'Actif' : 'Inactif'}
+                                    </Text>
+                                </View>
+                            ) : (
+                                <>
+                                    <Text style={{ fontSize: scaleFont(14), color: colors.text }}>Produit actif</Text>
+                                    <Switch
+                                        value={form.active}
+                                        onValueChange={v => setField('active', v)}
+                                        trackColor={{ false: colors.border, true: colors.primary + '60' }}
+                                        thumbColor={form.active ? colors.primary : colors.textMuted}
+                                    />
+                                </>
+                            )}
+                        </View>
+                    </FormSection>
+
+                    {/* Bornes */}
+                    <FormSection title="CONFIGURATION" icon="cog-outline">
+                        {/* borne_active switch */}
+                        <FormLabel label="Configurable" />
+                        {isView ? (
+                            <ReadOnlyField icon="settings-outline" value={form.borne_active ? 'Actif' : 'Inactif'} />
+                        ) : (
+                            <View style={s.switchRow}>
+                                <Text style={{ fontSize: scaleFont(14), color: colors.text }}>Produit configurable actif</Text>
+                                <Switch
+                                    value={form.borne_active}
+                                    onValueChange={v => setField('borne_active', v)}
+                                    trackColor={{ false: colors.border, true: colors.primary + '60' }}
+                                    thumbColor={form.borne_active ? colors.primary : colors.textMuted}
+                                />
+                            </View>
+                        )}
+
+                        {/* Bornes multi-select (only when borne_active) */}
+                        {(isView ? form.borne_active : form.borne_active) && (
+                            <>
+                                <FormLabel label="Borne(s)" />
+                                {isView ? (
+                                    <View style={s.borneChips}>
+                                        {selectedBornes.length > 0 ? selectedBornes.map(b => (
+                                            <View key={b.id} style={[s.borneChip, { backgroundColor: colors.primary + '15', borderColor: colors.primary }]}>
+                                                <Text style={[s.borneChipText, { color: colors.primary }]}>{b.name}</Text>
+                                            </View>
+                                        )) : (
+                                            <ReadOnlyField icon="hardware-chip-outline" value="Aucune borne sélectionnée" />
+                                        )}
+                                    </View>
+                                ) : (
+                                    <>
+                                        <TouchableOpacity
+                                            style={s.pickerBtn}
+                                            onPress={() => setShowBornePicker(!showBornePicker)}
+                                        >
+                                            <Ionicons name="hardware-chip-outline" size={scaleSize(16)} color={colors.primary} style={{ marginRight: scaleSize(8) }} />
+                                            <Text style={[s.pickerBtnText, { color: selectedBornes.length ? colors.text : colors.textMuted }]}>
+                                                {selectedBornes.length ? `${selectedBornes.length} borne(s) sélectionnée(s)` : 'Sélectionner des bornes'}
+                                            </Text>
+                                            <Ionicons name={showBornePicker ? 'chevron-up' : 'chevron-down'} size={scaleSize(16)} color={colors.textMuted} />
+                                        </TouchableOpacity>
+                                        {showBornePicker && (
+                                            <View style={[s.dropdown, { backgroundColor: colors.card, borderColor: colors.border }]}>
+                                                <ScrollView style={{ maxHeight: scaleSize(200) }} nestedScrollEnabled>
+                                                    {allBornes.map(b => {
+                                                        const selected = form.bornes.includes(b.id);
+                                                        return (
+                                                            <TouchableOpacity
+                                                                key={b.id}
+                                                                style={[s.dropdownItem, selected && { backgroundColor: colors.primary + '12' }]}
+                                                                onPress={() => toggleBorne(b.id)}
+                                                            >
+                                                                <Ionicons
+                                                                    name={selected ? 'checkbox' : 'square-outline'}
+                                                                    size={scaleSize(16)}
+                                                                    color={selected ? colors.primary : colors.textMuted}
+                                                                    style={{ marginRight: scaleSize(8) }}
+                                                                />
+                                                                <Text style={[s.dropdownText, { color: selected ? colors.primary : colors.text, flex: 1 }]}>
+                                                                    {b.name}
+                                                                </Text>
+                                                            </TouchableOpacity>
+                                                        );
+                                                    })}
+                                                </ScrollView>
+                                            </View>
+                                        )}
+                                        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: scaleSize(6), marginTop: scaleSize(8) }}>
+                                            {selectedBornes.map(b => (
+                                                <View key={b.id} style={[s.borneChip, { backgroundColor: colors.primary + '15', borderColor: colors.primary }]}>
+                                                    <Text style={[s.borneChipText, { color: colors.primary }]}>{b.name}</Text>
+                                                    <TouchableOpacity onPress={() => toggleBorne(b.id)} style={{ marginLeft: scaleSize(4) }}>
+                                                        <Ionicons name="close-circle" size={scaleSize(14)} color={colors.primary} />
+                                                    </TouchableOpacity>
+                                                </View>
+                                            ))}
+                                        </View>
+                                    </>
+                                )}
+                            </>
+                        )}
+                    </FormSection>
+
+                    {!isView && (
+                        <TouchableOpacity
+                            style={[s.submitBtn, { backgroundColor: colors.primary }, submitting && { opacity: 0.75 }]}
+                            onPress={handleSubmit}
+                            disabled={submitting}
+                        >
+                            {submitting ? (
+                                <ActivityIndicator color="#fff" />
+                            ) : (
+                                <View style={{ flexDirection: 'row', alignItems: 'center', gap: scaleSize(8) }}>
+                                    <Ionicons name={isEdit ? 'save-outline' : 'checkmark-circle-outline'} size={scaleSize(20)} color="#fff" />
+                                    <Text style={s.submitText}>{isEdit ? 'Enregistrer' : 'Créer le produit'}</Text>
+                                </View>
+                            )}
+                        </TouchableOpacity>
+                    )}
                 </ScrollView>
             </KeyboardAvoidingView>
+            <ImagePickerModal visible={modalVisible} onClose={() => setModalVisible(false)} onSelect={pickImage} />
         </SafeAreaView>
     );
 };
 
-const makeStyles = (colors, scaleSize, scaleFont) => StyleSheet.create({
-    container: { flex: 1, backgroundColor: colors.background },
-    inputRow: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.card, borderRadius: scaleSize(10), borderWidth: 1, borderColor: colors.border, paddingHorizontal: scaleSize(14), paddingVertical: scaleSize(12) },
-    inputError: { borderColor: colors.danger },
-    input: { flex: 1, fontSize: scaleFont(15), color: colors.text },
-    errorText: { fontSize: scaleFont(12), color: colors.danger, marginTop: scaleSize(4) },
-    submitBtn: { borderRadius: scaleSize(14), paddingVertical: scaleSize(16), alignItems: 'center', marginTop: scaleSize(8), marginBottom: scaleSize(30) },
-    submitText: { color: '#fff', fontSize: scaleFont(15), fontWeight: '700' },
+const makeStyles = (colors, scaleSize, scaleFont, isTablet) => StyleSheet.create({
+    container:     { flex: 1, backgroundColor: colors.background },
+    loader:        { flex: 1, justifyContent: 'center', alignItems: 'center' },
+    inputRow: {
+        flexDirection: 'row', alignItems: 'center',
+        backgroundColor: colors.inputBg, borderRadius: scaleSize(12),
+        borderWidth: 1, borderColor: colors.border,
+        paddingHorizontal: scaleSize(14), paddingVertical: scaleSize(12),
+        marginBottom: scaleSize(14),
+    },
+    inputError:    { borderColor: colors.danger },
+    input:         { flex: 1, fontSize: scaleFont(14) },
+    currencyLabel: { fontSize: scaleFont(13), fontWeight: '600', marginLeft: scaleSize(8) },
+    pickerBtn: {
+        flexDirection: 'row', alignItems: 'center',
+        backgroundColor: colors.inputBg, borderRadius: scaleSize(12),
+        borderWidth: 1, borderColor: colors.border,
+        paddingHorizontal: scaleSize(14), paddingVertical: scaleSize(13),
+        marginBottom: scaleSize(14),
+    },
+    pickerBtnText: { flex: 1, fontSize: scaleFont(14) },
+    dropdown: {
+        borderRadius: scaleSize(12), borderWidth: 1,
+        marginBottom: scaleSize(14), overflow: 'hidden',
+    },
+    dropdownItem: {
+        flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+        paddingHorizontal: scaleSize(16), paddingVertical: scaleSize(12),
+        borderBottomWidth: 1, borderBottomColor: colors.border,
+    },
+    dropdownText: { fontSize: scaleFont(14) },
+    imagePicker: {
+        flexDirection: 'row', alignItems: 'center', gap: scaleSize(12),
+        borderWidth: 1, borderStyle: 'dashed', borderRadius: scaleSize(12),
+        padding: scaleSize(14), marginBottom: scaleSize(14),
+    },
+    imagePickerIcon: {
+        width: scaleSize(40), height: scaleSize(40), borderRadius: scaleSize(10),
+        justifyContent: 'center', alignItems: 'center',
+    },
+    imagePickerTxt: { fontSize: scaleFont(14) },
+    imagePreviewWrap: { borderRadius: scaleSize(12), overflow: 'hidden', position: 'relative', marginBottom: scaleSize(14) },
+    imagePreview:     { width: '100%', height: scaleSize(180), borderRadius: scaleSize(12) },
+    imageRemoveBtn:   { position: 'absolute', top: scaleSize(8), right: scaleSize(8) },
+    switchRow: {
+        flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+        backgroundColor: colors.inputBg, borderRadius: scaleSize(12),
+        borderWidth: 1, borderColor: colors.border,
+        paddingHorizontal: scaleSize(14), paddingVertical: scaleSize(10),
+        marginBottom: scaleSize(14),
+    },
+    statusBadge: { flexDirection: 'row', alignItems: 'center', gap: scaleSize(5), borderRadius: scaleSize(8), paddingHorizontal: scaleSize(10), paddingVertical: scaleSize(5) },
+    statusDot:   { width: scaleSize(7), height: scaleSize(7), borderRadius: scaleSize(4) },
+    statusTxt:   { fontSize: scaleFont(13), fontWeight: '600' },
+    borneChips:  { flexDirection: 'row', flexWrap: 'wrap', gap: scaleSize(6), marginBottom: scaleSize(14) },
+    borneChip:   { borderRadius: scaleSize(8), borderWidth: 1, paddingHorizontal: scaleSize(10), paddingVertical: scaleSize(5), flexDirection: 'row', alignItems: 'center' },
+    borneChipText: { fontSize: scaleFont(12), fontWeight: '600' },
+    submitBtn: {
+        borderRadius: scaleSize(14), paddingVertical: scaleSize(16),
+        alignItems: 'center', marginTop: scaleSize(6),
+        shadowColor: colors.primary, shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.3, shadowRadius: 8, elevation: 4,
+    },
+    submitText: { color: '#fff', fontSize: scaleFont(16), fontWeight: '700' },
 });
 
 export default ProductFormScreen;

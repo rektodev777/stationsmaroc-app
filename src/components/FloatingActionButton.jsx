@@ -1,10 +1,12 @@
 import React from 'react';
 import { TouchableOpacity, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppTheme } from '../theme/theme';
 
 const FloatingActionButton = ({ onPress, icon = 'add', size, visible = true, color }) => {
     const { colors } = useAppTheme();
+    const insets = useSafeAreaInsets();
 
     if (!visible) return null;
 
@@ -20,9 +22,9 @@ const FloatingActionButton = ({ onPress, icon = 'add', size, visible = true, col
                     height: fabSize,
                     borderRadius: fabSize / 2,
                     backgroundColor: color || colors.primary,
-                    bottom: 24,
+                    bottom: Math.max(insets.bottom, 16) + 8,
                     right: 20,
-                    elevation: 6,
+                    elevation: 8,
                     shadowColor: color || colors.primary,
                 },
             ]}
@@ -39,8 +41,8 @@ const styles = StyleSheet.create({
         position: 'absolute',
         justifyContent: 'center',
         alignItems: 'center',
-        shadowOffset: { width: 0, height: 3 },
-        shadowOpacity: 0.25,
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.3,
         shadowRadius: 8,
         zIndex: 100,
     },

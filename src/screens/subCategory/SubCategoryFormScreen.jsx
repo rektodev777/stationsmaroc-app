@@ -1,7 +1,7 @@
 import { SafeAreaView } from 'react-native-safe-area-context';
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, TextInput, KeyboardAvoidingView, Platform, Alert, Switch,  } from 'react-native';
-import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, TextInput, KeyboardAvoidingView, Platform, Alert, Switch } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { getSubCategoryById, createSubCategory, updateSubCategory } from '../../services/subCategoryService';
 import { getCategories } from '../../services/categorieService';
@@ -10,6 +10,7 @@ import FormSkeleton from '../../components/FormSkeleton'
 import Header from '../../components/Header';
 import FormSection from '../../components/FormSection';
 import FormLabel from '../../components/FormLabel';
+import ReadOnlyField from '../../components/ReadOnlyField';
 
 const SubCategoryFormScreen = () => {
     const navigation = useNavigation();
@@ -127,26 +128,24 @@ const SubCategoryFormScreen = () => {
                     <FormSection title="INFORMATIONS" icon="shape-polygon-plus">
 
                         <FormLabel label="Nom *" error={errors.name} />
-                        <View style={[s.inputRow, isView && { backgroundColor: colors.surface2 }]}>
-                            <Ionicons name="text-outline" size={scaleSize(16)} color={colors.primary} style={{ marginRight: scaleSize(8) }} />
-                            <TextInput
-                                style={[s.input, { color: colors.text }]}
-                                value={name}
-                                onChangeText={v => { setName(v); if (errors.name) setErrors(p => ({ ...p, name: null })); }}
-                                placeholder="Nom de la sous-catégorie"
-                                placeholderTextColor={colors.textMuted}
-                                editable={!isView}
-                            />
-                        </View>
+                        {isView ? (
+                            <ReadOnlyField icon="text-outline" value={name} />
+                        ) : (
+                            <View style={[s.inputRow]}>
+                                <Ionicons name="text-outline" size={scaleSize(16)} color={colors.primary} style={{ marginRight: scaleSize(8) }} />
+                                <TextInput
+                                    style={[s.input, { color: colors.text }]}
+                                    value={name}
+                                    onChangeText={v => { setName(v); if (errors.name) setErrors(p => ({ ...p, name: null })); }}
+                                    placeholder="Nom de la sous-catégorie"
+                                    placeholderTextColor={colors.textMuted}
+                                />
+                            </View>
+                        )}
 
                         <FormLabel label="Catégorie parente *" error={errors.category} />
                         {isView ? (
-                            <View style={[s.inputRow, { backgroundColor: colors.surface2 }]}>
-                                <Ionicons name="pricetag-outline" size={scaleSize(16)} color={colors.primary} style={{ marginRight: scaleSize(8) }} />
-                                <Text style={[s.input, { color: colors.text }]}>
-                                    {categories.find(c => c.id === categoryId)?.name || 'Non définie'}
-                                </Text>
-                            </View>
+                            <ReadOnlyField icon="pricetag-outline" value={categories.find(c => c.id === categoryId)?.name || 'Non définie'} />
                         ) : (
                             <View style={s.categoryRow}>
                                 {categories.map(cat => {
@@ -173,16 +172,26 @@ const SubCategoryFormScreen = () => {
 
                         <FormLabel label="Actif" />
                         <View style={s.switchRow}>
-                            <Text style={[s.switchLabel, { color: colors.text }]}>
-                                {active ? 'Activée' : 'Désactivée'}
-                            </Text>
-                            <Switch
-                                value={active}
-                                onValueChange={setActive}
-                                disabled={isView}
-                                trackColor={{ false: colors.border, true: colors.primary + '60' }}
-                                thumbColor={active ? colors.primary : colors.textMuted}
-                            />
+                            {isView ? (
+                                <View style={[s.statusBadge, { backgroundColor: active ? colors.successSoft : colors.dangerSoft }]}>
+                                    <View style={[s.statusDot, { backgroundColor: active ? colors.success : colors.danger }]} />
+                                    <Text style={[s.statusTxt, { color: active ? colors.success : colors.danger }]}>
+                                        {active ? 'Activée' : 'Désactivée'}
+                                    </Text>
+                                </View>
+                            ) : (
+                                <>
+                                    <Text style={[s.switchLabel, { color: colors.text }]}>
+                                        {active ? 'Activée' : 'Désactivée'}
+                                    </Text>
+                                    <Switch
+                                        value={active}
+                                        onValueChange={setActive}
+                                        trackColor={{ false: colors.border, true: colors.primary + '60' }}
+                                        thumbColor={active ? colors.primary : colors.textMuted}
+                                    />
+                                </>
+                            )}
                         </View>
                     </FormSection>
 
@@ -207,8 +216,6 @@ const SubCategoryFormScreen = () => {
         </SafeAreaView>
     );
 };
-
-
 
 const makeStyles = (colors, scaleSize, scaleFont, isTablet) => StyleSheet.create({
     container:     { flex: 1, backgroundColor: colors.background },
@@ -238,6 +245,9 @@ const makeStyles = (colors, scaleSize, scaleFont, isTablet) => StyleSheet.create
         marginBottom: scaleSize(14),
     },
     switchLabel:    { fontSize: scaleFont(14), fontWeight: '500' },
+    statusBadge: { flexDirection: 'row', alignItems: 'center', gap: scaleSize(5), borderRadius: scaleSize(8), paddingHorizontal: scaleSize(10), paddingVertical: scaleSize(5) },
+    statusDot:   { width: scaleSize(7), height: scaleSize(7), borderRadius: scaleSize(4) },
+    statusTxt:   { fontSize: scaleFont(13), fontWeight: '600' },
     submitBtn: {
         borderRadius: scaleSize(14), paddingVertical: scaleSize(16),
         alignItems: 'center', marginTop: scaleSize(6),

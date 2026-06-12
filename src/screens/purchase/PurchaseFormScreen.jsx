@@ -11,6 +11,7 @@ import FormSkeleton from '../../components/FormSkeleton'
 import Header from '../../components/Header';
 import FormSection from '../../components/FormSection';
 import FormLabel from '../../components/FormLabel';
+import ReadOnlyField from '../../components/ReadOnlyField';
 
 const PAYMENT_MODES = [
     { label: 'Espèce',            value: 'espece',   icon: 'cash-outline' },
@@ -164,11 +165,7 @@ const PurchaseFormScreen = () => {
 
                         <FormLabel label="Fournisseur *" error={errors.supplier_id} />
                         {isView ? (
-                            <View style={s.readonlyField}>
-                                <Text style={[s.readonlyText, { color: colors.text }]}>
-                                    {selectedSupplier ? selectedSupplier.name : 'Non défini'}
-                                </Text>
-                            </View>
+                            <ReadOnlyField icon="business-outline" value={selectedSupplier ? selectedSupplier.name : 'Non défini'} />
                         ) : (
                             <>
                                 <TouchableOpacity
@@ -203,26 +200,27 @@ const PurchaseFormScreen = () => {
                         )}
 
                         <FormLabel label="Date d'achat *" error={errors.purchase_date} />
-                        <View style={[s.inputRow, isView && { backgroundColor: colors.surface2 }]}>
-                            <Ionicons name="calendar-outline" size={scaleSize(16)} color={colors.primary} style={{ marginRight: scaleSize(8) }} />
-                            <TextInput
-                                style={[s.input, { color: colors.text }]}
-                                value={form.purchase_date}
-                                onChangeText={v => setField('purchase_date', v)}
-                                placeholder="YYYY-MM-DD"
-                                placeholderTextColor={colors.textMuted}
-                                editable={!isView}
-                            />
-                        </View>
+                        {isView ? (
+                            <ReadOnlyField icon="calendar-outline" value={form.purchase_date} />
+                        ) : (
+                            <View style={[s.inputRow]}>
+                                <Ionicons name="calendar-outline" size={scaleSize(16)} color={colors.primary} style={{ marginRight: scaleSize(8) }} />
+                                <TextInput
+                                    style={[s.input, { color: colors.text }]}
+                                    value={form.purchase_date}
+                                    onChangeText={v => setField('purchase_date', v)}
+                                    placeholder="YYYY-MM-DD"
+                                    placeholderTextColor={colors.textMuted}
+                                />
+                            </View>
+                        )}
                     </FormSection>
 
                     {/* ── Produit ── */}
                     <FormSection title="PRODUIT" icon="cube-outline">
                         <FormLabel label="Produit *" error={errors.product_id} />
                         {isView ? (
-                            <View style={s.readonlyField}>
-                                <Text style={[s.readonlyText, { color: colors.text }]}>{selectedProduct ? selectedProduct.name : 'Inconnu'}</Text>
-                            </View>
+                            <ReadOnlyField icon="cube-outline" value={selectedProduct ? selectedProduct.name : 'Inconnu'} />
                         ) : (
                             <View style={s.productScroll}>
                                 <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: scaleSize(8) }}>
@@ -244,39 +242,48 @@ const PurchaseFormScreen = () => {
                         <View style={s.itemRow}>
                             <View style={{ flex: 1 }}>
                                 <FormLabel label="Quantité *" error={errors.quantity} />
-                                <View style={[s.inputRow, { marginBottom: 0 }, isView && { backgroundColor: colors.surface2 }]}>
-                                    <TextInput
-                                        style={[s.input, { color: colors.text }]}
-                                        value={form.quantity}
-                                        onChangeText={v => setField('quantity', v)}
-                                        keyboardType="numeric"
-                                        editable={!isView}
-                                    />
-                                </View>
+                                {isView ? (
+                                    <ReadOnlyField value={form.quantity} />
+                                ) : (
+                                    <View style={[s.inputRow, { marginBottom: 0 }]}>
+                                        <TextInput
+                                            style={[s.input, { color: colors.text }]}
+                                            value={form.quantity}
+                                            onChangeText={v => setField('quantity', v)}
+                                            keyboardType="numeric"
+                                        />
+                                    </View>
+                                )}
                             </View>
                             <View style={{ flex: 2, marginHorizontal: scaleSize(8) }}>
                                 <FormLabel label="Prix unit. *" error={errors.price_per_unit} />
-                                <View style={[s.inputRow, { marginBottom: 0 }, isView && { backgroundColor: colors.surface2 }]}>
-                                    <TextInput
-                                        style={[s.input, { color: colors.text }]}
-                                        value={form.price_per_unit}
-                                        onChangeText={v => setField('price_per_unit', v)}
-                                        keyboardType="decimal-pad"
-                                        editable={!isView}
-                                    />
-                                </View>
+                                {isView ? (
+                                    <ReadOnlyField value={`${form.price_per_unit} MAD`} />
+                                ) : (
+                                    <View style={[s.inputRow, { marginBottom: 0 }]}>
+                                        <TextInput
+                                            style={[s.input, { color: colors.text }]}
+                                            value={form.price_per_unit}
+                                            onChangeText={v => setField('price_per_unit', v)}
+                                            keyboardType="decimal-pad"
+                                        />
+                                    </View>
+                                )}
                             </View>
                             <View style={{ flex: 1 }}>
                                 <FormLabel label="TVA %" />
-                                <View style={[s.inputRow, { marginBottom: 0 }, isView && { backgroundColor: colors.surface2 }]}>
-                                    <TextInput
-                                        style={[s.input, { color: colors.text }]}
-                                        value={form.tva}
-                                        onChangeText={v => setField('tva', v)}
-                                        keyboardType="decimal-pad"
-                                        editable={!isView}
-                                    />
-                                </View>
+                                {isView ? (
+                                    <ReadOnlyField value={`${form.tva}%`} />
+                                ) : (
+                                    <View style={[s.inputRow, { marginBottom: 0 }]}>
+                                        <TextInput
+                                            style={[s.input, { color: colors.text }]}
+                                            value={form.tva}
+                                            onChangeText={v => setField('tva', v)}
+                                            keyboardType="decimal-pad"
+                                        />
+                                    </View>
+                                )}
                             </View>
                         </View>
 
@@ -287,60 +294,70 @@ const PurchaseFormScreen = () => {
                     </FormSection>
 
                     {/* ── Paiement ── */}
-                    <FormSection title="PAIEMENT" icon="card-outline">
-                        <FormLabel label="Montant payé *" error={errors.amount} />
-                        <View style={[s.inputRow, isView && { backgroundColor: colors.surface2 }]}>
-                            <Ionicons name="wallet-outline" size={scaleSize(16)} color={colors.primary} style={{ marginRight: scaleSize(8) }} />
-                            <TextInput
-                                style={[s.input, { color: colors.text }]}
-                                value={form.amount}
-                                onChangeText={v => setField('amount', v)}
-                                placeholder={totalAmount}
-                                placeholderTextColor={colors.textMuted}
-                                keyboardType="decimal-pad"
-                                editable={!isView}
-                            />
-                            <Text style={[s.currencyLabel, { color: colors.textMuted }]}>MAD</Text>
-                        </View>
+                    {!isEdit && (
+                        <FormSection title="PAIEMENT" icon="card-outline">
+                            <FormLabel label="Montant payé *" error={errors.amount} />
+                            {isView ? (
+                                <ReadOnlyField icon="wallet-outline" value={`${form.amount} MAD`} />
+                            ) : (
+                                <View style={[s.inputRow]}>
+                                    <Ionicons name="wallet-outline" size={scaleSize(16)} color={colors.primary} style={{ marginRight: scaleSize(8) }} />
+                                    <TextInput
+                                        style={[s.input, { color: colors.text }]}
+                                        value={form.amount}
+                                        onChangeText={v => setField('amount', v)}
+                                        placeholder={totalAmount}
+                                        placeholderTextColor={colors.textMuted}
+                                        keyboardType="decimal-pad"
+                                    />
+                                    <Text style={[s.currencyLabel, { color: colors.textMuted }]}>MAD</Text>
+                                </View>
+                            )}
 
-                        <FormLabel label="Mode de paiement *" />
-                        <View style={s.chipRow}>
-                            {PAYMENT_MODES.map(pm => {
-                                const isActive = form.payment_mode === pm.value;
-                                return (
-                                    <TouchableOpacity
-                                        key={pm.value}
-                                        style={[
-                                            s.chip,
-                                            { borderColor: colors.primary },
-                                            isActive && { backgroundColor: colors.primary },
-                                            isView && !isActive && { opacity: 0.4 },
-                                        ]}
-                                        onPress={() => !isView && setField('payment_mode', pm.value)}
-                                        disabled={isView}
-                                    >
-                                        <Ionicons name={pm.icon} size={scaleSize(14)} color={isActive ? '#fff' : colors.primary} style={{ marginRight: scaleSize(4) }} />
-                                        <Text style={[s.chipText, { color: isActive ? '#fff' : colors.primary }]}>
-                                            {pm.label}
-                                        </Text>
-                                    </TouchableOpacity>
-                                );
-                            })}
-                        </View>
+                            <FormLabel label="Mode de paiement *" />
+                            {isView ? (
+                                <ReadOnlyField icon="card-outline" value={PAYMENT_MODES.find(pm => pm.value === form.payment_mode)?.label || form.payment_mode} />
+                            ) : (
+                                <View style={s.chipRow}>
+                                    {PAYMENT_MODES.map(pm => {
+                                        const isActive = form.payment_mode === pm.value;
+                                        return (
+                                            <TouchableOpacity
+                                                key={pm.value}
+                                                style={[
+                                                    s.chip,
+                                                    { borderColor: colors.primary },
+                                                    isActive && { backgroundColor: colors.primary },
+                                                ]}
+                                                onPress={() => setField('payment_mode', pm.value)}
+                                            >
+                                                <Ionicons name={pm.icon} size={scaleSize(14)} color={isActive ? '#fff' : colors.primary} style={{ marginRight: scaleSize(4) }} />
+                                                <Text style={[s.chipText, { color: isActive ? '#fff' : colors.primary }]}>
+                                                    {pm.label}
+                                                </Text>
+                                            </TouchableOpacity>
+                                        );
+                                    })}
+                                </View>
+                            )}
 
-                        <FormLabel label="Date de paiement *" error={errors.payment_date} />
-                        <View style={[s.inputRow, isView && { backgroundColor: colors.surface2 }]}>
-                            <Ionicons name="calendar-outline" size={scaleSize(16)} color={colors.primary} style={{ marginRight: scaleSize(8) }} />
-                            <TextInput
-                                style={[s.input, { color: colors.text }]}
-                                value={form.payment_date}
-                                onChangeText={v => setField('payment_date', v)}
-                                placeholder="YYYY-MM-DD"
-                                placeholderTextColor={colors.textMuted}
-                                editable={!isView}
-                            />
-                        </View>
-                    </FormSection>
+                            <FormLabel label="Date de paiement *" error={errors.payment_date} />
+                            {isView ? (
+                                <ReadOnlyField icon="calendar-outline" value={form.payment_date} />
+                            ) : (
+                                <View style={[s.inputRow]}>
+                                    <Ionicons name="calendar-outline" size={scaleSize(16)} color={colors.primary} style={{ marginRight: scaleSize(8) }} />
+                                    <TextInput
+                                        style={[s.input, { color: colors.text }]}
+                                        value={form.payment_date}
+                                        onChangeText={v => setField('payment_date', v)}
+                                        placeholder="YYYY-MM-DD"
+                                        placeholderTextColor={colors.textMuted}
+                                    />
+                                </View>
+                            )}
+                        </FormSection>
+                    )}
 
                     {/* ── Submit ── */}
                     {!isView && (
@@ -364,9 +381,6 @@ const PurchaseFormScreen = () => {
         </SafeAreaView>
     );
 };
-
-// ── Sous-composants ────────────────────────────────────
-
 
 const makeStyles = (colors, scaleSize, scaleFont, isTablet) => StyleSheet.create({
     container:     { flex: 1, backgroundColor: colors.background },
@@ -398,13 +412,6 @@ const makeStyles = (colors, scaleSize, scaleFont, isTablet) => StyleSheet.create
     },
     input:          { flex: 1, fontSize: scaleFont(14) },
     currencyLabel:  { fontSize: scaleFont(13), fontWeight: '600', marginLeft: scaleSize(8) },
-    readonlyField: {
-        backgroundColor: colors.surface2, borderRadius: scaleSize(12),
-        borderWidth: 1, borderColor: colors.border,
-        paddingHorizontal: scaleSize(14), paddingVertical: scaleSize(13),
-        marginBottom: scaleSize(14),
-    },
-    readonlyText:   { fontSize: scaleFont(14) },
     productScroll:  { marginBottom: scaleSize(10) },
     productChip: {
         borderRadius: scaleSize(20), borderWidth: 1, borderColor: colors.border,

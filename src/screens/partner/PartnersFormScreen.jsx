@@ -1,16 +1,16 @@
 import { SafeAreaView } from 'react-native-safe-area-context';
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, TextInput, KeyboardAvoidingView, Platform, Alert, Image,  } from 'react-native';
-import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, TextInput, KeyboardAvoidingView, Platform, Alert, Switch } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute } from '@react-navigation/native';
-import * as ImagePicker from 'expo-image-picker';
 import { getPartner, createPartner, updatePartner } from '../../services/partnerService';
+import { apiClient } from '../../services/authService';
 import { useAppTheme, scaleSize, scaleFont } from '../../theme/theme';
-import FormSkeleton from '../../components/FormSkeleton'
+import FormSkeleton from '../../components/FormSkeleton';
 import Header from '../../components/Header';
-import ImagePickerModal from '../../components/ImagePickerModal';
 import FormSection from '../../components/FormSection';
 import FormLabel from '../../components/FormLabel';
+import ReadOnlyField from '../../components/ReadOnlyField';
 
 const PartnersFormScreen = () => {
     const navigation = useNavigation();
@@ -20,36 +20,51 @@ const PartnersFormScreen = () => {
     const isEdit = mode === 'edit';
     const { colors, isTablet } = useAppTheme();
 
-    const [form, setForm] = useState({
-        name:    '',
-        phone:   '',
-        email:   '',
-        address: '',
-        website: '',
+    const [form,      setForm]      = useState({
+        name: '', station_id: null, active: true,
+        date_debut_licence: '', date_fin_licence: '',
+        ice: '', rc: '', if_number: '',
+        address: '', phone: '', city: '', email: '', country: '',
+        subscription: '',
     });
-    const [logo,          setLogo]          = useState(null);
-    const [existingLogo,  setExistingLogo]  = useState(null);
-    const [errors,        setErrors]        = useState({});
-    const [loading,       setLoading]       = useState(true);
-    const [submitting,    setSubmitting]    = useState(false);
-    const [showPicker,    setShowPicker]    = useState(false);
+    const [errors,    setErrors]    = useState({});
+    const [loading,   setLoading]   = useState(false);
+    const [submitting,setSubmitting]= useState(false);
+
+    const [stations,       setStations]       = useState([]);
+    const [showStationPicker, setShowStationPicker] = useState(false);
+    const [stationsLoading,  setStationsLoading]  = useState(false);
+
+    const setField = (key, val) => {
+        setForm(p => ({ ...p, [key]: val }));
+        if (errors[key]) setErrors(p => ({ ...p, [key]: null }));
+    };
 
     useEffect(() => {
         const init = async () => {
+            if (!partnerId) return;
+            setLoading(true);
             try {
-                if (partnerId) {
-                    const p = await getPartner(partnerId);
-                    setForm({
-                        name:    p.name || '',
-                        phone:   p.phone || '',
-                        email:   p.email || '',
-                        address: p.address || '',
-                        website: p.website || '',
-                    });
-                    if (p.logo) setExistingLogo(p.logo);
-                }
+                const result = await getPartner(partnerId);
+                const p = result?.partner || result;
+                setForm({
+                    name:               p.name || '',
+                    station_id:         p.station_id || null,
+                    active:             p.active !== undefined ? p.active : true,
+                    date_debut_licence: p.date_debut_licence || '',
+                    date_fin_licence:   p.date_fin_licence || '',
+                    ice:                p.ice || '',
+                    rc:                 p.rc || '',
+                    if_number:          p.if_number || '',
+                    address:            p.address || '',
+                    phone:              p.phone || '',
+                    city:               p.city || '',
+                    email:              p.email || '',
+                    country:            p.country || '',
+                    subscription:       p.subscription || '',
+                });
             } catch (e) {
-                Alert.alert('Erreur', e.message || 'Impossible de charger le partenaire');
+                Alert.alert('Erreur', e.message || 'Partenaire introuvable');
             } finally {
                 setLoading(false);
             }
@@ -57,47 +72,28 @@ const PartnersFormScreen = () => {
         init();
     }, [partnerId]);
 
-    const setField = (key, val) => {
-        setForm(p => ({ ...p, [key]: val }));
-        if (errors[key]) setErrors(p => ({ ...p, [key]: null }));
-    };
-
-    const handleImageSelect = async (source) => {
-        setShowPicker(false);
-        try {
-            let result;
-            if (source === 'camera') {
-                const { status } = await ImagePicker.requestCameraPermissionsAsync();
-                if (status !== 'granted') {
-                    Alert.alert('Permission', 'Autorisation d\'accès à la caméra requise');
-                    return;
-                }
-                result = await ImagePicker.launchCameraAsync({ quality: 0.8 });
-            } else {
-                const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
-                if (status !== 'granted') {
-                    Alert.alert('Permission', 'Autorisation d\'accès à la galerie requise');
-                    return;
-                }
-                result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ImagePicker.MediaTypeOptions.Images, quality: 0.8 });
+    useEffect(() => {
+        const fetchStations = async () => {
+            setStationsLoading(true);
+            try {
+                const res = await apiClient.get('/stations');
+                const list = res.data?.data || res.data || [];
+                setStations(Array.isArray(list) ? list : []);
+            } catch {
+                setStations([]);
+            } finally {
+                setStationsLoading(false);
             }
-            if (!result.canceled && result.assets?.[0]) {
-                setLogo(result.assets[0]);
-                setExistingLogo(null);
-            }
-        } catch (e) {
-            Alert.alert('Erreur', "Impossible d'accéder à la source d'image");
-        }
-    };
+        };
+        fetchStations();
+    }, []);
 
-    const removeLogo = () => {
-        setLogo(null);
-        setExistingLogo(null);
-    };
+    const selectedStation = stations.find(s => s.id === form.station_id);
 
     const validate = () => {
         const e = {};
-        if (!form.name || !form.name.trim()) e.name = 'Nom requis';
+        if (!form.name.trim()) e.name = 'Nom requis';
+        if (form.email && !/\S+@\S+\.\S+/.test(form.email)) e.email = 'Email invalide';
         setErrors(e);
         return Object.keys(e).length === 0;
     };
@@ -106,23 +102,14 @@ const PartnersFormScreen = () => {
         if (!validate()) return;
         setSubmitting(true);
         try {
-            const payload = { ...form };
-            if (logo) {
-                payload.logo = {
-                    uri: logo.uri,
-                    name: logo.fileName || logo.uri.split('/').pop(),
-                    type: logo.mimeType || 'image/jpeg',
-                };
-            } else if (isEdit && !existingLogo) {
-                payload.logo = null;
+            const payload = { ...form, active: form.active ? '1' : '0' };
+            let result;
+            if (isEdit || partnerId) result = await updatePartner(partnerId, payload);
+            else                     result = await createPartner(payload);
+            if (result && result.success === false) {
+                Alert.alert('Erreur', result.message || 'Une erreur est survenue');
+                return;
             }
-
-            if (isEdit) {
-                await updatePartner(partnerId, payload);
-            } else {
-                await createPartner(payload);
-            }
-
             navigation.goBack();
         } catch (e) {
             Alert.alert('Erreur', e.message || 'Une erreur est survenue');
@@ -153,113 +140,276 @@ const PartnersFormScreen = () => {
                     contentContainerStyle={{ padding: scaleSize(16), paddingBottom: scaleSize(60) }}
                 >
 
-                    {/* ── Logo ── */}
-                    <FormSection title="LOGO" icon="image-outline">
-                        {existingLogo ? (
-                            <View style={s.logoPreview}>
-                                <Image source={{ uri: existingLogo }} style={s.logoImage} />
-                                {!isView && (
-                                    <TouchableOpacity style={s.removeLogoBtn} onPress={removeLogo}>
-                                        <Ionicons name="close-circle" size={scaleSize(22)} color={colors.danger} />
-                                    </TouchableOpacity>
-                                )}
-                            </View>
-                        ) : logo ? (
-                            <View style={s.logoPreview}>
-                                <Image source={{ uri: logo.uri }} style={s.logoImage} />
-                                {!isView && (
-                                    <TouchableOpacity style={s.removeLogoBtn} onPress={removeLogo}>
-                                        <Ionicons name="close-circle" size={scaleSize(22)} color={colors.danger} />
-                                    </TouchableOpacity>
-                                )}
-                            </View>
+                    <FormSection title="INFORMATIONS GÉNÉRALES" icon="people-outline">
+                        <FormLabel label="Nom *" error={errors.name} />
+                        {isView ? (
+                            <ReadOnlyField icon="person-outline" value={form.name} />
                         ) : (
-                            !isView && (
-                                <TouchableOpacity style={[s.uploadBtn, { borderColor: colors.primary }]} onPress={() => setShowPicker(true)}>
-                                    <Ionicons name="camera-outline" size={scaleSize(22)} color={colors.primary} />
-                                    <Text style={[s.uploadBtnText, { color: colors.primary }]}>Ajouter un logo</Text>
-                                </TouchableOpacity>
-                            )
+                            <View style={[s.inputRow]}>
+                                <Ionicons name="person-outline" size={scaleSize(16)} color={colors.primary} style={{ marginRight: scaleSize(8) }} />
+                                <TextInput
+                                    style={[s.input, { color: colors.text }]}
+                                    value={form.name}
+                                    onChangeText={v => setField('name', v)}
+                                    placeholder="Nom du partenaire"
+                                    placeholderTextColor={colors.textMuted}
+                                />
+                            </View>
                         )}
-                        {isView && !existingLogo && !logo && (
-                            <Text style={[s.noLogoText, { color: colors.textMuted }]}>Aucun logo</Text>
+
+                        <FormLabel label="Actif" />
+                        <View style={s.switchRow}>
+                            {isView ? (
+                                <View style={[s.statusBadge, { backgroundColor: form.active ? colors.successSoft : colors.dangerSoft }]}>
+                                    <View style={[s.statusDot, { backgroundColor: form.active ? colors.success : colors.danger }]} />
+                                    <Text style={[s.statusTxt, { color: form.active ? colors.success : colors.danger }]}>
+                                        {form.active ? 'Actif' : 'Inactif'}
+                                    </Text>
+                                </View>
+                            ) : (
+                                <>
+                                    <Text style={[s.switchLabel, { color: colors.text }]}>
+                                        {form.active ? 'Actif' : 'Inactif'}
+                                    </Text>
+                                    <Switch
+                                        value={form.active}
+                                        onValueChange={v => setField('active', v)}
+                                        trackColor={{ false: colors.border, true: colors.primary + '60' }}
+                                        thumbColor={form.active ? colors.primary : colors.textMuted}
+                                    />
+                                </>
+                            )}
+                        </View>
+
+                        <FormLabel label="Station" />
+                        {isView ? (
+                            <ReadOnlyField icon="business-outline" value={selectedStation?.name || form.station_id?.toString() || 'Non définie'} />
+                        ) : (
+                            <>
+                                <TouchableOpacity
+                                    style={[s.pickerBtn, { borderColor: colors.border }]}
+                                    onPress={() => setShowStationPicker(!showStationPicker)}
+                                >
+                                    <Ionicons name="business-outline" size={scaleSize(16)} color={colors.primary} style={{ marginRight: scaleSize(8) }} />
+                                    <Text style={[s.pickerBtnText, { color: selectedStation ? colors.text : colors.textMuted }]}>
+                                        {stationsLoading
+                                            ? 'Chargement...'
+                                            : selectedStation
+                                                ? selectedStation.name
+                                                : 'Sélectionner une station'}
+                                    </Text>
+                                    <Ionicons name={showStationPicker ? 'chevron-up' : 'chevron-down'} size={scaleSize(16)} color={colors.textMuted} />
+                                </TouchableOpacity>
+                                {showStationPicker && (
+                                    <View style={[s.dropdown, { backgroundColor: colors.card, borderColor: colors.border }]}>
+                                        {stations.length === 0 ? (
+                                            <View style={s.dropdownItem}>
+                                                <Text style={[s.dropdownText, { color: colors.textMuted }]}>Aucune station disponible</Text>
+                                            </View>
+                                        ) : (
+                                            stations.map(st => (
+                                                <TouchableOpacity
+                                                    key={st.id}
+                                                    style={[s.dropdownItem, form.station_id === st.id && { backgroundColor: colors.primary + '12' }]}
+                                                    onPress={() => { setField('station_id', st.id); setShowStationPicker(false); }}
+                                                >
+                                                    <Text style={[s.dropdownText, { color: form.station_id === st.id ? colors.primary : colors.text }]}>
+                                                        {st.name}
+                                                    </Text>
+                                                </TouchableOpacity>
+                                            ))
+                                        )}
+                                    </View>
+                                )}
+                            </>
                         )}
                     </FormSection>
 
-                    {/* ── Informations ── */}
-                    <FormSection title="INFORMATIONS" icon="information-outline">
+                    <FormSection title="LICENCE" icon="document-text-outline">
+                        <FormLabel label="Date début licence" />
+                        {isView ? (
+                            <ReadOnlyField icon="calendar-outline" value={form.date_debut_licence || 'Non renseignée'} />
+                        ) : (
+                            <View style={[s.inputRow]}>
+                                <Ionicons name="calendar-outline" size={scaleSize(16)} color={colors.primary} style={{ marginRight: scaleSize(8) }} />
+                                <TextInput
+                                    style={[s.input, { color: colors.text }]}
+                                    value={form.date_debut_licence}
+                                    onChangeText={v => setField('date_debut_licence', v)}
+                                    placeholder="YYYY-MM-DD"
+                                    placeholderTextColor={colors.textMuted}
+                                />
+                            </View>
+                        )}
 
-                        <FormLabel label="Nom *" error={errors.name} />
-                        <View style={[s.inputRow, isView && { backgroundColor: colors.surface2 }]}>
-                            <Ionicons name="business-outline" size={scaleSize(16)} color={colors.primary} style={{ marginRight: scaleSize(8) }} />
-                            <TextInput
-                                style={[s.input, { color: colors.text }]}
-                                value={form.name}
-                                onChangeText={v => setField('name', v)}
-                                placeholder="Nom du partenaire"
-                                placeholderTextColor={colors.textMuted}
-                                editable={!isView}
-                            />
-                        </View>
+                        <FormLabel label="Date fin licence" />
+                        {isView ? (
+                            <ReadOnlyField icon="calendar-outline" value={form.date_fin_licence || 'Non renseignée'} />
+                        ) : (
+                            <View style={[s.inputRow]}>
+                                <Ionicons name="calendar-outline" size={scaleSize(16)} color={colors.primary} style={{ marginRight: scaleSize(8) }} />
+                                <TextInput
+                                    style={[s.input, { color: colors.text }]}
+                                    value={form.date_fin_licence}
+                                    onChangeText={v => setField('date_fin_licence', v)}
+                                    placeholder="YYYY-MM-DD"
+                                    placeholderTextColor={colors.textMuted}
+                                />
+                            </View>
+                        )}
+
+                        <FormLabel label="Abonnement" />
+                        {isView ? (
+                            <ReadOnlyField icon="pricetag-outline" value={form.subscription || 'Non renseigné'} />
+                        ) : (
+                            <View style={[s.inputRow]}>
+                                <Ionicons name="pricetag-outline" size={scaleSize(16)} color={colors.primary} style={{ marginRight: scaleSize(8) }} />
+                                <TextInput
+                                    style={[s.input, { color: colors.text }]}
+                                    value={form.subscription}
+                                    onChangeText={v => setField('subscription', v)}
+                                    placeholder="Type d'abonnement"
+                                    placeholderTextColor={colors.textMuted}
+                                />
+                            </View>
+                        )}
+                    </FormSection>
+
+                    <FormSection title="IDENTIFICATION FISCALE" icon="receipt-outline">
+                        <FormLabel label="ICE" />
+                        {isView ? (
+                            <ReadOnlyField icon="receipt-outline" value={form.ice || 'Non renseigné'} />
+                        ) : (
+                            <View style={[s.inputRow]}>
+                                <Ionicons name="receipt-outline" size={scaleSize(16)} color={colors.primary} style={{ marginRight: scaleSize(8) }} />
+                                <TextInput
+                                    style={[s.input, { color: colors.text }]}
+                                    value={form.ice}
+                                    onChangeText={v => setField('ice', v)}
+                                    placeholder="ICE"
+                                    placeholderTextColor={colors.textMuted}
+                                />
+                            </View>
+                        )}
+
+                        <FormLabel label="RC" />
+                        {isView ? (
+                            <ReadOnlyField icon="receipt-outline" value={form.rc || 'Non renseigné'} />
+                        ) : (
+                            <View style={[s.inputRow]}>
+                                <Ionicons name="receipt-outline" size={scaleSize(16)} color={colors.primary} style={{ marginRight: scaleSize(8) }} />
+                                <TextInput
+                                    style={[s.input, { color: colors.text }]}
+                                    value={form.rc}
+                                    onChangeText={v => setField('rc', v)}
+                                    placeholder="RC"
+                                    placeholderTextColor={colors.textMuted}
+                                />
+                            </View>
+                        )}
+
+                        <FormLabel label="IF" />
+                        {isView ? (
+                            <ReadOnlyField icon="receipt-outline" value={form.if_number || 'Non renseigné'} />
+                        ) : (
+                            <View style={[s.inputRow]}>
+                                <Ionicons name="receipt-outline" size={scaleSize(16)} color={colors.primary} style={{ marginRight: scaleSize(8) }} />
+                                <TextInput
+                                    style={[s.input, { color: colors.text }]}
+                                    value={form.if_number}
+                                    onChangeText={v => setField('if_number', v)}
+                                    placeholder="IF"
+                                    placeholderTextColor={colors.textMuted}
+                                />
+                            </View>
+                        )}
+                    </FormSection>
+
+                    <FormSection title="COORDONNÉES" icon="location-outline">
+                        <FormLabel label="Adresse" />
+                        {isView ? (
+                            <ReadOnlyField icon="location-outline" value={form.address || 'Non renseignée'} />
+                        ) : (
+                            <View style={[s.inputRow]}>
+                                <Ionicons name="location-outline" size={scaleSize(16)} color={colors.primary} style={{ marginRight: scaleSize(8) }} />
+                                <TextInput
+                                    style={[s.input, { color: colors.text }]}
+                                    value={form.address}
+                                    onChangeText={v => setField('address', v)}
+                                    placeholder="Adresse"
+                                    placeholderTextColor={colors.textMuted}
+                                />
+                            </View>
+                        )}
 
                         <FormLabel label="Téléphone" />
-                        <View style={[s.inputRow, isView && { backgroundColor: colors.surface2 }]}>
-                            <Ionicons name="call-outline" size={scaleSize(16)} color={colors.primary} style={{ marginRight: scaleSize(8) }} />
-                            <TextInput
-                                style={[s.input, { color: colors.text }]}
-                                value={form.phone}
-                                onChangeText={v => setField('phone', v)}
-                                placeholder="+212 6XX XX XX XX"
-                                placeholderTextColor={colors.textMuted}
-                                keyboardType="phone-pad"
-                                editable={!isView}
-                            />
-                        </View>
+                        {isView ? (
+                            <ReadOnlyField icon="call-outline" value={form.phone || 'Non renseigné'} />
+                        ) : (
+                            <View style={[s.inputRow]}>
+                                <Ionicons name="call-outline" size={scaleSize(16)} color={colors.primary} style={{ marginRight: scaleSize(8) }} />
+                                <TextInput
+                                    style={[s.input, { color: colors.text }]}
+                                    value={form.phone}
+                                    onChangeText={v => setField('phone', v)}
+                                    placeholder="Téléphone"
+                                    placeholderTextColor={colors.textMuted}
+                                    keyboardType="phone-pad"
+                                />
+                            </View>
+                        )}
 
-                        <FormLabel label="Email" />
-                        <View style={[s.inputRow, isView && { backgroundColor: colors.surface2 }]}>
-                            <Ionicons name="mail-outline" size={scaleSize(16)} color={colors.primary} style={{ marginRight: scaleSize(8) }} />
-                            <TextInput
-                                style={[s.input, { color: colors.text }]}
-                                value={form.email}
-                                onChangeText={v => setField('email', v)}
-                                placeholder="email@exemple.com"
-                                placeholderTextColor={colors.textMuted}
-                                keyboardType="email-address"
-                                autoCapitalize="none"
-                                editable={!isView}
-                            />
-                        </View>
+                        <FormLabel label="Ville" />
+                        {isView ? (
+                            <ReadOnlyField icon="location-outline" value={form.city || 'Non renseignée'} />
+                        ) : (
+                            <View style={[s.inputRow]}>
+                                <Ionicons name="location-outline" size={scaleSize(16)} color={colors.primary} style={{ marginRight: scaleSize(8) }} />
+                                <TextInput
+                                    style={[s.input, { color: colors.text }]}
+                                    value={form.city}
+                                    onChangeText={v => setField('city', v)}
+                                    placeholder="Ville"
+                                    placeholderTextColor={colors.textMuted}
+                                />
+                            </View>
+                        )}
 
-                        <FormLabel label="Adresse" />
-                        <View style={[s.inputRow, isView && { backgroundColor: colors.surface2 }]}>
-                            <Ionicons name="location-outline" size={scaleSize(16)} color={colors.primary} style={{ marginRight: scaleSize(8) }} />
-                            <TextInput
-                                style={[s.input, { color: colors.text }]}
-                                value={form.address}
-                                onChangeText={v => setField('address', v)}
-                                placeholder="Adresse"
-                                placeholderTextColor={colors.textMuted}
-                                editable={!isView}
-                            />
-                        </View>
+                        <FormLabel label="Email" error={errors.email} />
+                        {isView ? (
+                            <ReadOnlyField icon="mail-outline" value={form.email || 'Non renseigné'} />
+                        ) : (
+                            <View style={[s.inputRow]}>
+                                <Ionicons name="mail-outline" size={scaleSize(16)} color={colors.primary} style={{ marginRight: scaleSize(8) }} />
+                                <TextInput
+                                    style={[s.input, { color: colors.text }]}
+                                    value={form.email}
+                                    onChangeText={v => setField('email', v)}
+                                    placeholder="Email"
+                                    placeholderTextColor={colors.textMuted}
+                                    keyboardType="email-address"
+                                    autoCapitalize="none"
+                                />
+                            </View>
+                        )}
 
-                        <FormLabel label="Site web" />
-                        <View style={[s.inputRow, isView && { backgroundColor: colors.surface2 }]}>
-                            <Ionicons name="globe-outline" size={scaleSize(16)} color={colors.primary} style={{ marginRight: scaleSize(8) }} />
-                            <TextInput
-                                style={[s.input, { color: colors.text }]}
-                                value={form.website}
-                                onChangeText={v => setField('website', v)}
-                                placeholder="https://exemple.com"
-                                placeholderTextColor={colors.textMuted}
-                                autoCapitalize="none"
-                                editable={!isView}
-                            />
-                        </View>
+                        <FormLabel label="Pays" />
+                        {isView ? (
+                            <ReadOnlyField icon="globe-outline" value={form.country || 'Non renseigné'} />
+                        ) : (
+                            <View style={[s.inputRow]}>
+                                <Ionicons name="globe-outline" size={scaleSize(16)} color={colors.primary} style={{ marginRight: scaleSize(8) }} />
+                                <TextInput
+                                    style={[s.input, { color: colors.text }]}
+                                    value={form.country}
+                                    onChangeText={v => setField('country', v)}
+                                    placeholder="Pays"
+                                    placeholderTextColor={colors.textMuted}
+                                />
+                            </View>
+                        )}
                     </FormSection>
 
-                    {/* ── Submit ── */}
                     {!isView && (
                         <TouchableOpacity
                             style={[s.submitBtn, { backgroundColor: colors.primary }, submitting && { opacity: 0.75 }]}
@@ -271,19 +421,16 @@ const PartnersFormScreen = () => {
                             ) : (
                                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: scaleSize(8) }}>
                                     <Ionicons name={isEdit ? 'save-outline' : 'checkmark-circle-outline'} size={scaleSize(20)} color="#fff" />
-                                    <Text style={s.submitText}>{isEdit ? 'Enregistrer les modifications' : 'Créer le partenaire'}</Text>
+                                    <Text style={s.submitText}>{isEdit ? 'Enregistrer' : 'Créer'}</Text>
                                 </View>
                             )}
                         </TouchableOpacity>
                     )}
                 </ScrollView>
             </KeyboardAvoidingView>
-            <ImagePickerModal visible={showPicker} onClose={() => setShowPicker(false)} onSelect={handleImageSelect} />
         </SafeAreaView>
     );
 };
-
-
 
 const makeStyles = (colors, scaleSize, scaleFont, isTablet) => StyleSheet.create({
     container:     { flex: 1, backgroundColor: colors.background },
@@ -296,25 +443,35 @@ const makeStyles = (colors, scaleSize, scaleFont, isTablet) => StyleSheet.create
         marginBottom: scaleSize(14),
     },
     input:          { flex: 1, fontSize: scaleFont(14) },
-    uploadBtn: {
-        flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
-        borderRadius: scaleSize(12), borderWidth: 1.5, borderStyle: 'dashed',
-        paddingVertical: scaleSize(14), gap: scaleSize(8),
+    pickerBtn: {
+        flexDirection: 'row', alignItems: 'center',
+        backgroundColor: colors.inputBg, borderRadius: scaleSize(12),
+        borderWidth: 1, borderColor: colors.border,
+        paddingHorizontal: scaleSize(14), paddingVertical: scaleSize(13),
+        marginBottom: scaleSize(14),
     },
-    uploadBtnText:  { fontSize: scaleFont(14), fontWeight: '600' },
-    logoPreview: {
-        borderRadius: scaleSize(12), overflow: 'hidden',
-        position: 'relative',
+    pickerBtnText:  { flex: 1, fontSize: scaleFont(14) },
+    dropdown: {
+        borderRadius: scaleSize(12), borderWidth: 1,
+        marginBottom: scaleSize(14), overflow: 'hidden', maxHeight: scaleSize(200),
     },
-    logoImage: {
-        width: '100%', height: scaleSize(160),
-        borderRadius: scaleSize(12), resizeMode: 'contain',
+    dropdownItem: {
+        flexDirection: 'row', alignItems: 'center',
+        paddingHorizontal: scaleSize(16), paddingVertical: scaleSize(12),
+        borderBottomWidth: 1, borderBottomColor: colors.border,
     },
-    removeLogoBtn: {
-        position: 'absolute', top: scaleSize(8), right: scaleSize(8),
-        backgroundColor: colors.card, borderRadius: scaleSize(14),
+    dropdownText:   { fontSize: scaleFont(14) },
+    switchRow: {
+        flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+        backgroundColor: colors.inputBg, borderRadius: scaleSize(12),
+        borderWidth: 1, borderColor: colors.border,
+        paddingHorizontal: scaleSize(14), paddingVertical: scaleSize(10),
+        marginBottom: scaleSize(14),
     },
-    noLogoText: { fontSize: scaleFont(13), textAlign: 'center', paddingVertical: scaleSize(10) },
+    switchLabel:    { fontSize: scaleFont(14), fontWeight: '500' },
+    statusBadge: { flexDirection: 'row', alignItems: 'center', gap: scaleSize(5), borderRadius: scaleSize(8), paddingHorizontal: scaleSize(10), paddingVertical: scaleSize(5) },
+    statusDot:   { width: scaleSize(7), height: scaleSize(7), borderRadius: scaleSize(4) },
+    statusTxt:   { fontSize: scaleFont(13), fontWeight: '600' },
     submitBtn: {
         borderRadius: scaleSize(14), paddingVertical: scaleSize(16),
         alignItems: 'center', marginTop: scaleSize(6),

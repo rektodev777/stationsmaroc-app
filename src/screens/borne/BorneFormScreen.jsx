@@ -6,6 +6,7 @@ import { useNavigation, useRoute } from '@react-navigation/native';
 import Header from '../../components/Header';
 import FormSection from '../../components/FormSection';
 import FormLabel from '../../components/FormLabel';
+import ReadOnlyField from '../../components/ReadOnlyField';
 import { createBorne, updateBorne, getBorne } from '../../services/borneService';
 import { useAppTheme, scaleSize, scaleFont } from '../../theme/theme';
 import FormSkeleton from '../../components/FormSkeleton'
@@ -140,40 +141,44 @@ const BorneFormScreen = () => {
                         {TEXT_FIELDS.map(({ label, field, placeholder, icon, kb, editable, onChangeText }, idx) => (
                             <View key={field}>
                                 <FormLabel label={label} error={errors[field]} />
-                                <View style={[
-                                    s.inputRow,
-                                    errors[field] && s.inputErr,
-                                    !editable     && s.inputDisabled,
-                                ]}>
-                                    <View style={s.inputIcon}>
-                                        <Ionicons
-                                            name={icon}
-                                            size={scaleSize(17)}
-                                            color={errors[field] ? colors.danger : colors.primary}
-                                        />
-                                    </View>
-                                    <TextInput
-                                        style={[s.input, { color: editable ? colors.text : colors.textMuted }]}
-                                        placeholder={placeholder}
-                                        placeholderTextColor={colors.textMuted}
-                                        value={form[field]}
-                                        onChangeText={onChangeText ?? (v => setField(field, v))}
-                                        keyboardType={kb}
-                                        autoCorrect={false}
-                                        editable={editable}
-                                    />
-                                </View>
-                                {errors[field] ? (
-                                    <View style={s.errRow}>
-                                        <Ionicons name="alert-circle-outline" size={scaleSize(13)} color={colors.danger} />
-                                        <Text style={s.errTxt}>{errors[field]}</Text>
-                                    </View>
-                                ) : null}
+                                {isViewMode ? (
+                                    <ReadOnlyField icon={icon} value={form[field]} />
+                                ) : (
+                                    <>
+                                        <View style={[
+                                            s.inputRow,
+                                            errors[field] && s.inputErr,
+                                            !editable     && s.inputDisabled,
+                                        ]}>
+                                            <View style={s.inputIcon}>
+                                                <Ionicons
+                                                    name={icon}
+                                                    size={scaleSize(17)}
+                                                    color={errors[field] ? colors.danger : colors.primary}
+                                                />
+                                            </View>
+                                            <TextInput
+                                                style={[s.input, { color: editable ? colors.text : colors.textMuted }]}
+                                                placeholder={placeholder}
+                                                placeholderTextColor={colors.textMuted}
+                                                value={form[field]}
+                                                onChangeText={onChangeText ?? (v => setField(field, v))}
+                                                keyboardType={kb}
+                                                autoCorrect={false}
+                                                editable={editable}
+                                            />
+                                        </View>
+                                        {errors[field] ? (
+                                            <View style={s.errRow}>
+                                                <Ionicons name="alert-circle-outline" size={scaleSize(13)} color={colors.danger} />
+                                                <Text style={s.errTxt}>{errors[field]}</Text>
+                                            </View>
+                                        ) : null}
+                                    </>
+                                )}
                                 {idx < TEXT_FIELDS.length - 1 ? <View style={{ height: scaleSize(14) }} /> : null}
                             </View>
                         ))}
-
-                        <View style={{ height: scaleSize(14) }} />
 
                         {/* ── Status switch ── */}
                         <FormLabel label="Statut" />

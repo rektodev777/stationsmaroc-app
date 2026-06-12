@@ -51,6 +51,12 @@ const ProductScreen = () => {
         ));
     };
 
+    const goToForm = (mode, product) => {
+        setOptionsVisible(false);
+        setSelectedItem(null);
+        navigation.navigate('ProductForm', { mode, product: product || null });
+    };
+
     const openOptions = (item) => {
         setSelectedItem(item);
         setOptionsVisible(true);
@@ -135,13 +141,13 @@ const ProductScreen = () => {
                 />
             )}
 
-            <FloatingActionButton visible={true} onPress={() => navigation.navigate('ProductForm', { product: null })} />
+            <FloatingActionButton visible={true} onPress={() => goToForm('create')} />
 
             <OptionsModal
                 visible={optionsVisible}
                 onClose={() => { setOptionsVisible(false); setSelectedItem(null); }}
-                onView={selectedItem ? () => navigation.navigate('ProductForm', { product: selectedItem }) : null}
-                onEdit={selectedItem ? () => navigation.navigate('ProductForm', { product: selectedItem }) : null}
+                onView={selectedItem ? () => goToForm('view', selectedItem) : null}
+                onEdit={selectedItem ? () => goToForm('edit', selectedItem) : null}
                 onDelete={selectedItem ? () => handleDeleteRequest(selectedItem) : null}
             />
             <ConfirmDeleteModal

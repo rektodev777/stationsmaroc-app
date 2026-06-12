@@ -1,6 +1,6 @@
 import { SafeAreaView } from 'react-native-safe-area-context';
 import React, { useState, useCallback, useRef } from 'react';
-import { View, Text, FlatList, StyleSheet, ActivityIndicator, TextInput, RefreshControl, TouchableOpacity, Alert, Animated,  } from 'react-native';
+import { View, Text, FlatList, StyleSheet, ActivityIndicator, TextInput, RefreshControl, TouchableOpacity, Alert, Animated } from 'react-native';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import Header from '../../components/Header';
@@ -8,22 +8,32 @@ import OptionsModal from '../../components/OptionsModal';
 import ConfirmDeleteModal from '../../components/ConfirmDeleteModal';
 import FloatingActionButton from '../../components/FloatingActionButton';
 import { getCustomers, deleteCustomer } from '../../services/customerService';
+import { useAuth } from '../../context/AuthContext';
 import { useAppTheme, scaleSize, scaleFont } from '../../theme/theme';
 import ListSkeleton from '../../components/ListSkeleton';
+
+const SUBSCRIPTION_COLORS = {
+    VIP:     { color: '#D97706', bg: '#FEF3C7' },
+    Premium: { color: '#1A56DB', bg: '#DBEAFE' },
+    Basic:   { color: '#6B7280', bg: '#F3F4F6' },
+};
 
 const CustomerScreen = () => {
     const navigation = useNavigation();
     const { colors, isTablet } = useAppTheme();
+    const { hasPermission } = useAuth();
 
-    const [customers,  setCustomers]  = useState([]);
-    const [filtered,   setFiltered]   = useState([]);
-    const [loading,    setLoading]    = useState(true);
-    const [refreshing, setRefreshing] = useState(false);
-    const [searchText, setSearchText] = useState('');
-    const [deleteItem, setDeleteItem] = useState(null);
-    const [selectedItem, setSelectedItem] = useState(null);
+    const [customers,     setCustomers]    = useState([]);
+    const [filtered,      setFiltered]     = useState([]);
+    const [loading,       setLoading]      = useState(true);
+    const [refreshing,    setRefreshing]   = useState(false);
+    const [searchText,    setSearchText]   = useState('');
+    const [deleteItem,    setDeleteItem]   = useState(null);
+    const [selectedItem,  setSelectedItem] = useState(null);
     const [optionsVisible, setOptionsVisible] = useState(false);
     const scrollY = useRef(new Animated.Value(0)).current;
+
+    const canManage = hasPermission('customers');
 
     const fetchData = useCallback(async () => {
         try {
@@ -45,8 +55,15 @@ const CustomerScreen = () => {
         setFiltered(customers.filter(c =>
             (c.name  || '').toLowerCase().includes(q) ||
             (c.phone || '').toLowerCase().includes(q) ||
-            (c.email || '').toLowerCase().includes(q)
+            (c.email || '').toLowerCase().includes(q) ||
+            (c.company || '').toLowerCase().includes(q)
         ));
+    };
+
+    const goToForm = (mode, customer) => {
+        setOptionsVisible(false);
+        setSelectedItem(null);
+        navigation.navigate('CustomerForm', { mode, customerId: customer ? customer.id : null });
     };
 
     const openOptions = (item) => {
@@ -70,36 +87,63 @@ const CustomerScreen = () => {
         }
     };
 
+    const fmtBalance = (v) => {
+        const n = parseFloat(v || 0);
+        return n.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+    };
+
+    const getBalanceBadge = (totalCredit, totalDebit) => {
+        const diff = (totalCredit || 0) - (totalDebit || 0);
+        if (diff > 5000) return { bg: '#D1FAE5', color: '#059669', label: `${fmtBalance(diff)} MAD` };
+        if (diff >= 0) return { bg: '#FEF3C7', color: '#D97706', label: `${fmtBalance(diff)} MAD` };
+        return { bg: '#FEE2E2', color: '#DC2626', label: `${fmtBalance(diff)} MAD` };
+    };
+
     const s = makeStyles(colors, scaleSize, scaleFont, isTablet);
 
     const renderItem = ({ item }) => {
         const initials = (item.name || 'C').charAt(0).toUpperCase();
+        const badge = getBalanceBadge(item.total_credit, item.total_debit);
+        const subColors = SUBSCRIPTION_COLORS[item.subscription] || { color: colors.textMuted, bg: colors.surface2 };
+
         return (
             <TouchableOpacity style={s.item} onPress={() => openOptions(item)} activeOpacity={0.75}>
-                {/* Avatar */}
                 <View style={[s.avatar, { backgroundColor: colors.primarySoft }]}>
                     <Text style={[s.avatarTxt, { color: colors.primary }]}>{initials}</Text>
                 </View>
-
-                {/* Info */}
                 <View style={s.info}>
                     <Text style={s.name} numberOfLines={1}>{item.name}</Text>
                     <View style={s.tagRow}>
-                        {item.phone ? (
+                        {item.email ? (
+                            <View style={s.tag}>
+                                <Ionicons name="mail-outline" size={scaleSize(11)} color={colors.textMuted} />
+                                <Text style={s.tagTxt} numberOfLines={1}>{item.email}</Text>
+                            </View>
+                        ) : item.phone ? (
                             <View style={s.tag}>
                                 <Ionicons name="call-outline" size={scaleSize(11)} color={colors.textMuted} />
                                 <Text style={s.tagTxt}>{item.phone}</Text>
                             </View>
                         ) : null}
-                        {item.credit_limit ? (
-                            <View style={[s.tag, { backgroundColor: colors.dangerSoft }]}>
-                                <Text style={[s.tagTxt, { color: colors.danger }]}>
-                                    Limite: {item.credit_limit} MAD
-                                </Text>
+                    </View>
+                    <View style={s.tagRow}>
+                        <View style={[s.tag, { backgroundColor: badge.bg }]}>
+                            <Text style={[s.tagTxt, { color: badge.color, fontWeight: '700' }]}>{badge.label}</Text>
+                        </View>
+                        {item.subscription ? (
+                            <View style={[s.tag, { backgroundColor: subColors.bg }]}>
+                                <Text style={[s.tagTxt, { color: subColors.color, fontWeight: '600' }]}>{item.subscription}</Text>
+                            </View>
+                        ) : null}
+                        {item.partner ? (
+                            <View style={[s.tag, { backgroundColor: colors.primarySoft }]}>
+                                <Ionicons name="business-outline" size={scaleSize(11)} color={colors.primary} />
+                                <Text style={[s.tagTxt, { color: colors.primary }]} numberOfLines={1}>{item.partner.name}</Text>
                             </View>
                         ) : null}
                     </View>
                 </View>
+                <Ionicons name="chevron-forward" size={scaleSize(16)} color={colors.textMuted} />
             </TouchableOpacity>
         );
     };
@@ -108,7 +152,6 @@ const CustomerScreen = () => {
         <SafeAreaView style={s.container}>
             <Header title="Clients" showBackButton />
 
-            {/* ── Stats bar ── */}
             <View style={s.statsBar}>
                 <View style={[s.statChip, { backgroundColor: colors.primarySoft }]}>
                     <MaterialCommunityIcons name="account-multiple" size={scaleSize(14)} color={colors.primary} />
@@ -124,7 +167,6 @@ const CustomerScreen = () => {
                 )}
             </View>
 
-            {/* ── Search ── */}
             <View style={s.searchWrap}>
                 <Ionicons name="search-outline" size={scaleSize(16)} color={colors.textMuted} style={{ marginRight: scaleSize(8) }} />
                 <TextInput
@@ -141,7 +183,6 @@ const CustomerScreen = () => {
                 )}
             </View>
 
-            {/* ── List ── */}
             {loading ? (
                 <ListSkeleton />
             ) : (
@@ -176,15 +217,14 @@ const CustomerScreen = () => {
                 />
             )}
 
-            {/* ── FAB ── */}
-            <FloatingActionButton visible={true} onPress={() => navigation.navigate('CustomerForm', { customer: null })} />
+            <FloatingActionButton visible={canManage} onPress={() => goToForm('create')} />
 
             <OptionsModal
                 visible={optionsVisible}
                 onClose={() => { setOptionsVisible(false); setSelectedItem(null); }}
-                onView={selectedItem ? () => navigation.navigate('CustomerForm', { customer: selectedItem }) : null}
-                onEdit={selectedItem ? () => navigation.navigate('CustomerForm', { customer: selectedItem }) : null}
-                onDelete={selectedItem ? () => handleDeleteRequest(selectedItem) : null}
+                onView={selectedItem ? () => goToForm('view', selectedItem) : null}
+                onEdit={selectedItem && canManage ? () => goToForm('edit', selectedItem) : null}
+                onDelete={selectedItem && canManage ? () => handleDeleteRequest(selectedItem) : null}
             />
             <ConfirmDeleteModal
                 visible={deleteItem !== null}
@@ -230,7 +270,7 @@ const makeStyles = (colors, scaleSize, scaleFont, isTablet) => StyleSheet.create
     avatarTxt: { fontWeight: '800', fontSize: scaleFont(18) },
     info:      { flex: 1 },
     name:      { fontSize: scaleFont(15), fontWeight: '600', color: colors.text, marginBottom: scaleSize(4) },
-    tagRow:    { flexDirection: 'row', flexWrap: 'wrap', gap: scaleSize(5) },
+    tagRow:    { flexDirection: 'row', flexWrap: 'wrap', gap: scaleSize(5), marginTop: scaleSize(3) },
     tag:       { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.surface2, borderRadius: scaleSize(6), paddingHorizontal: scaleSize(7), paddingVertical: scaleSize(2), gap: scaleSize(3) },
     tagTxt:    { fontSize: scaleFont(11), color: colors.textMuted },
     empty:      { flex: 1, justifyContent: 'center', alignItems: 'center', paddingTop: scaleSize(60) },

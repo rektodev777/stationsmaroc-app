@@ -6,6 +6,7 @@ import { useNavigation, useRoute } from '@react-navigation/native';
 import Header from '../../components/Header';
 import FormSection from '../../components/FormSection';
 import FormLabel from '../../components/FormLabel';
+import ReadOnlyField from '../../components/ReadOnlyField';
 import { createSupplier, updateSupplier } from '../../services/supplierService';
 import { useAppTheme, scaleSize, scaleFont } from '../../theme/theme';
 
@@ -14,8 +15,10 @@ const SupplierFormScreen = () => {
     const route      = useRoute();
     const { colors, isTablet } = useAppTheme();
 
+    const { mode = 'create' } = route.params || {};
     const existing = route.params?.supplier || null;
-    const isEdit   = !!existing;
+    const isEdit   = mode === 'edit' || (mode !== 'create' && !!existing);
+    const isView   = mode === 'view';
 
     const [form, setForm] = useState({
         name:    existing?.name    || '',
@@ -63,7 +66,7 @@ const SupplierFormScreen = () => {
 
     return (
         <SafeAreaView style={s.container}>
-            <Header title={isEdit ? 'Modifier fournisseur' : 'Nouveau fournisseur'} showBackButton />
+            <Header title={isView ? 'Détail fournisseur' : isEdit ? 'Modifier fournisseur' : 'Nouveau fournisseur'} showBackButton />
             <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
                 <ScrollView
                     showsVerticalScrollIndicator={false}
@@ -74,49 +77,57 @@ const SupplierFormScreen = () => {
                         {FIELDS.map(({ label, field, placeholder, icon, kb }) => (
                             <View key={field}>
                                 <FormLabel label={label} error={errors[field]} />
-                                <View style={[s.inputRow, errors[field] && s.inputErr]}>
-                                    <View style={s.inputIcon}>
-                                        <Ionicons
-                                            name={icon}
-                                            size={scaleSize(17)}
-                                            color={errors[field] ? colors.danger : colors.primary}
-                                        />
-                                    </View>
-                                    <TextInput
-                                        style={[s.input, { color: colors.text }]}
-                                        placeholder={placeholder}
-                                        placeholderTextColor={colors.textMuted}
-                                        value={form[field]}
-                                        onChangeText={v => setField(field, v)}
-                                        keyboardType={kb}
-                                        autoCapitalize={kb === 'email-address' ? 'none' : 'sentences'}
-                                        autoCorrect={false}
-                                    />
-                                </View>
-                                {errors[field] ? (
-                                    <View style={s.errRow}>
-                                        <Ionicons name="alert-circle-outline" size={scaleSize(13)} color={colors.danger} />
-                                        <Text style={s.errTxt}>{errors[field]}</Text>
-                                    </View>
-                                ) : null}
+                                {isView ? (
+                                    <ReadOnlyField icon={icon} value={form[field]} color={errors[field] ? colors.danger : undefined} />
+                                ) : (
+                                    <>
+                                        <View style={[s.inputRow, errors[field] && s.inputErr]}>
+                                            <View style={s.inputIcon}>
+                                                <Ionicons
+                                                    name={icon}
+                                                    size={scaleSize(17)}
+                                                    color={errors[field] ? colors.danger : colors.primary}
+                                                />
+                                            </View>
+                                            <TextInput
+                                                style={[s.input, { color: colors.text }]}
+                                                placeholder={placeholder}
+                                                placeholderTextColor={colors.textMuted}
+                                                value={form[field]}
+                                                onChangeText={v => setField(field, v)}
+                                                keyboardType={kb}
+                                                autoCapitalize={kb === 'email-address' ? 'none' : 'sentences'}
+                                                autoCorrect={false}
+                                            />
+                                        </View>
+                                        {errors[field] ? (
+                                            <View style={s.errRow}>
+                                                <Ionicons name="alert-circle-outline" size={scaleSize(13)} color={colors.danger} />
+                                                <Text style={s.errTxt}>{errors[field]}</Text>
+                                            </View>
+                                        ) : null}
+                                    </>
+                                )}
                                 {field !== FIELDS[FIELDS.length - 1].field ? <View style={{ height: scaleSize(14) }} /> : null}
                             </View>
                         ))}
                     </FormSection>
 
-                    <TouchableOpacity
-                        style={[s.btn, { backgroundColor: colors.primary }, loading && { opacity: 0.7 }]}
-                        onPress={handleSubmit}
-                        disabled={loading}
-                        activeOpacity={0.85}
-                    >
-                        {loading ? <ActivityIndicator color="#fff" /> : (
-                            <View style={s.btnRow}>
-                                <Ionicons name={isEdit ? 'checkmark' : 'add'} size={scaleSize(18)} color="#fff" />
-                                <Text style={s.btnTxt}>{isEdit ? 'Enregistrer' : 'Créer le fournisseur'}</Text>
-                            </View>
-                        )}
-                    </TouchableOpacity>
+                    {!isView && (
+                        <TouchableOpacity
+                            style={[s.btn, { backgroundColor: colors.primary }, loading && { opacity: 0.7 }]}
+                            onPress={handleSubmit}
+                            disabled={loading}
+                            activeOpacity={0.85}
+                        >
+                            {loading ? <ActivityIndicator color="#fff" /> : (
+                                <View style={s.btnRow}>
+                                    <Ionicons name={isEdit ? 'checkmark' : 'add'} size={scaleSize(18)} color="#fff" />
+                                    <Text style={s.btnTxt}>{isEdit ? 'Enregistrer' : 'Créer le fournisseur'}</Text>
+                                </View>
+                            )}
+                        </TouchableOpacity>
+                    )}
                 </ScrollView>
             </KeyboardAvoidingView>
         </SafeAreaView>

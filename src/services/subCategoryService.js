@@ -5,13 +5,15 @@ export const getSubCategories = async () => {
         const response = await apiClient.get('/subcategories');
         const d = response.data.data || {};
         return {
+            success: true,
             subCategories: Array.isArray(d.subCategories) ? d.subCategories : [],
             categories:    Array.isArray(d.categories)    ? d.categories    : [],
         };
     } catch (error) {
-        console.error('Erreur lors du chargement des sous-catégories:', error);
         return {
             success: false,
+            subCategories: [],
+            categories: [],
             message: error.response?.data?.message || 'Erreur de chargement des sous-catégories'
         };
     }
