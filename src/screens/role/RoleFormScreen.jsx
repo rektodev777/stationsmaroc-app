@@ -5,7 +5,9 @@ import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { getRole, createRole, updateRole } from '../../services/roleService';
 import { getPermissions } from '../../services/permissionService';
+import { getPartners } from '../../services/partnerService';
 import { useAppTheme, scaleSize, scaleFont } from '../../theme/theme';
+import { useAuth } from '../../context/AuthContext';
 import FormSkeleton from '../../components/FormSkeleton'
 import Header from '../../components/Header';
 import FormSection from '../../components/FormSection';
@@ -19,6 +21,8 @@ const RoleFormScreen = () => {
     const isView = mode === 'view';
     const isEdit = mode === 'edit';
     const { colors, isTablet } = useAppTheme();
+    const { hasPermission } = useAuth();
+    const canViewAll = hasPermission('all');
 
     const [name,         setName]         = useState('');
     const [slug,         setSlug]         = useState('');
@@ -30,6 +34,9 @@ const RoleFormScreen = () => {
     const [errors,       setErrors]       = useState({});
     const [loading,      setLoading]      = useState(true);
     const [submitting,   setSubmitting]   = useState(false);
+    const [partners,     setPartners]     = useState([]);
+    const [partnerId,    setPartnerId]    = useState(roleData?.partner_id || '');
+    const [showPartnerPicker, setShowPartnerPicker] = useState(false);
 
     const groupedPerms = useMemo(() => {
         const map = {};
@@ -54,6 +61,16 @@ const RoleFormScreen = () => {
     }, [groupedPerms, permFilter]);
 
     useEffect(() => {
+        if (!canViewAll) return;
+        (async () => {
+            try {
+                const p = await getPartners();
+                setPartners(Array.isArray(p) ? p : []);
+            } catch (_) {}
+        })();
+    }, [canViewAll]);
+
+    useEffect(() => {
         const init = async () => {
             setLoading(true);
             try {
@@ -69,6 +86,7 @@ const RoleFormScreen = () => {
                     setSlug(r.slug || '');
                     setDescription(r.description || '');
                     setActive(r.active !== undefined ? r.active : true);
+                    setPartnerId(r.partner_id || '');
                     if (r.permissions) {
                         const permIds = Array.isArray(r.permissions)
                             ? r.permissions.map(p => p.id || p)
@@ -80,6 +98,7 @@ const RoleFormScreen = () => {
                     setSlug(roleData.slug || '');
                     setDescription(roleData.description || '');
                     setActive(roleData.active !== undefined ? roleData.active : true);
+                    setPartnerId(roleData.partner_id || '');
                     if (roleData.permissions) {
                         const permIds = Array.isArray(roleData.permissions)
                             ? roleData.permissions.map(p => p.id || p)
@@ -110,6 +129,14 @@ const RoleFormScreen = () => {
         );
     };
 
+    const selectAllPerms = () => {
+        setSelectedPerms(availablePerms.map(p => p.id));
+    };
+
+    const deselectAllPerms = () => {
+        setSelectedPerms([]);
+    };
+
     const validate = () => {
         const e = {};
         if (!name.trim()) e.name = 'Nom requis';
@@ -129,6 +156,7 @@ const RoleFormScreen = () => {
                 active: active ? '1' : '0',
                 permissions: selectedPerms,
             };
+            if (partnerId) payload.partner_id = partnerId;
             let result;
             if (isEdit || id) result = await updateRole(id, payload);
             else              result = await createRole(payload);
@@ -183,6 +211,53 @@ const RoleFormScreen = () => {
                                     placeholderTextColor={colors.textMuted}
                                 />
                             </View>
+                        )}
+
+                        {canViewAll && !isView && (
+                            <>
+                                <FormLabel label="Partenaire" />
+                                <TouchableOpacity
+                                    style={[s.pickerBtn, { borderColor: colors.border, backgroundColor: colors.inputBg }]}
+                                    onPress={() => setShowPartnerPicker(!showPartnerPicker)}
+                                >
+                                    <Ionicons name="business-outline" size={scaleSize(16)} color={colors.primary} style={{ marginRight: scaleSize(8) }} />
+                                    <Text style={[s.pickerBtnText, { color: partnerId ? colors.text : colors.textMuted, flex: 1 }]}>
+                                        {partnerId
+                                            ? partners.find(p => p.id === partnerId)?.name || 'Partenaire inconnu'
+                                            : '— Global (tous les partenaires) —'}
+                                    </Text>
+                                    <Ionicons name={showPartnerPicker ? 'chevron-up' : 'chevron-down'} size={scaleSize(16)} color={colors.textMuted} />
+                                </TouchableOpacity>
+                                {showPartnerPicker && (
+                                    <View style={[s.dropdown, { backgroundColor: colors.card, borderColor: colors.border }]}>
+                                        <TouchableOpacity
+                                            style={[s.dropdownItem, !partnerId && { backgroundColor: colors.primary + '12' }]}
+                                            onPress={() => { setPartnerId(''); setShowPartnerPicker(false); }}
+                                        >
+                                            <View style={s.radioRow}>
+                                                <View style={[s.radio, !partnerId && s.radioSelected]}>
+                                                    {!partnerId && <View style={[s.radioInner, { backgroundColor: colors.primary }]} />}
+                                                </View>
+                                                <Text style={[s.dropdownText, { color: !partnerId ? colors.primary : colors.text }]}>— Global (tous les partenaires) —</Text>
+                                            </View>
+                                        </TouchableOpacity>
+                                        {partners.map(p => (
+                                            <TouchableOpacity
+                                                key={p.id}
+                                                style={[s.dropdownItem, partnerId === p.id && { backgroundColor: colors.primary + '12' }]}
+                                                onPress={() => { setPartnerId(p.id); setShowPartnerPicker(false); }}
+                                            >
+                                                <View style={s.radioRow}>
+                                                    <View style={[s.radio, partnerId === p.id && s.radioSelected]}>
+                                                        {partnerId === p.id && <View style={[s.radioInner, { backgroundColor: colors.primary }]} />}
+                                                    </View>
+                                                    <Text style={[s.dropdownText, { color: partnerId === p.id ? colors.primary : colors.text }]}>{p.name}</Text>
+                                                </View>
+                                            </TouchableOpacity>
+                                        ))}
+                                    </View>
+                                )}
+                            </>
                         )}
 
                         <FormLabel label="Slug *" error={errors.slug} />
@@ -276,6 +351,14 @@ const RoleFormScreen = () => {
                                             </TouchableOpacity>
                                         ) : null}
                                     </View>
+                                    <View style={s.permActions}>
+                                        <TouchableOpacity style={s.permActionBtn} onPress={selectAllPerms}>
+                                            <Text style={[s.permActionTxt, { color: colors.primary }]}>Tout sélectionner</Text>
+                                        </TouchableOpacity>
+                                        <TouchableOpacity style={s.permActionBtn} onPress={deselectAllPerms}>
+                                            <Text style={[s.permActionTxt, { color: colors.textMuted }]}>Tout désélectionner</Text>
+                                        </TouchableOpacity>
+                                    </View>
                                     <View style={s.permCountRow}>
                                         <Text style={[s.permCount, { color: colors.textMuted }]}>
                                             <Text style={{ color: colors.primary, fontWeight: '700' }}>{selectedCount}</Text> / {totalCount} sélectionnée(s)
@@ -361,6 +444,32 @@ const RoleFormScreen = () => {
 const makeStyles = (colors, scaleSize, scaleFont, isTablet) => StyleSheet.create({
     container:     { flex: 1, backgroundColor: colors.background },
     loader:        { flex: 1, justifyContent: 'center', alignItems: 'center' },
+    pickerBtn: {
+        flexDirection: 'row', alignItems: 'center',
+        borderRadius: scaleSize(12), borderWidth: 1,
+        paddingHorizontal: scaleSize(14), paddingVertical: scaleSize(12),
+        marginBottom: scaleSize(14),
+    },
+    pickerBtnText: { fontSize: scaleFont(14) },
+    dropdown: {
+        borderRadius: scaleSize(12), borderWidth: 1,
+        marginBottom: scaleSize(14), overflow: 'hidden',
+    },
+    dropdownItem: {
+        paddingHorizontal: scaleSize(14), paddingVertical: scaleSize(12),
+        borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: 'rgba(0,0,0,0.05)',
+    },
+    dropdownText: { fontSize: scaleFont(14) },
+    radioRow: { flexDirection: 'row', alignItems: 'center', gap: scaleSize(10) },
+    radio: {
+        width: scaleSize(20), height: scaleSize(20), borderRadius: scaleSize(10),
+        borderWidth: 2, borderColor: '#ccc',
+        justifyContent: 'center', alignItems: 'center',
+    },
+    radioSelected: { borderColor: colors.primary },
+    radioInner: {
+        width: scaleSize(10), height: scaleSize(10), borderRadius: scaleSize(5),
+    },
     inputRow: {
         flexDirection: 'row', alignItems: 'center',
         backgroundColor: colors.inputBg, borderRadius: scaleSize(12),
@@ -384,6 +493,9 @@ const makeStyles = (colors, scaleSize, scaleFont, isTablet) => StyleSheet.create
     permChip:    { borderRadius: scaleSize(8), borderWidth: 1, paddingHorizontal: scaleSize(10), paddingVertical: scaleSize(5) },
     permChipText: { fontSize: scaleFont(12), fontWeight: '600' },
     permToolbar: { marginBottom: scaleSize(12) },
+    permActions: { flexDirection: 'row', gap: scaleSize(12), marginBottom: scaleSize(8) },
+    permActionBtn: { paddingVertical: scaleSize(4) },
+    permActionTxt: { fontSize: scaleFont(12), fontWeight: '600' },
     permSearchRow: {
         flexDirection: 'row', alignItems: 'center',
         backgroundColor: colors.inputBg, borderRadius: scaleSize(10),

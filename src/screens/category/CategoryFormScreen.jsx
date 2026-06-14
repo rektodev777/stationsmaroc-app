@@ -11,6 +11,8 @@ import ReadOnlyField from '../../components/ReadOnlyField';
 import ImagePickerModal from '../../components/ImagePickerModal';
 import { createCategory, updateCategory, getCategoryById } from '../../services/categorieService';
 import { useAppTheme, scaleSize, scaleFont } from '../../theme/theme';
+import { useAuth } from '../../context/AuthContext';
+import { getPartners } from '../../services/partnerService';
 import FormSkeleton from '../../components/FormSkeleton'
 import { BASE_URL } from '../../constants';
 
@@ -18,6 +20,7 @@ const CategoryFormScreen = () => {
     const navigation = useNavigation();
     const route      = useRoute();
     const { colors, isTablet } = useAppTheme();
+    const { hasPermission } = useAuth();
 
     const { categoryId, mode = 'create' } = route.params || {};
     const isEdit     = mode === 'edit';
@@ -25,15 +28,29 @@ const CategoryFormScreen = () => {
 
     const [form, setForm] = useState({
         name:         '',
+        partner_id:   null,
         active:       true,
         image:        null,
         remove_image: false,
     });
+    const [partners, setPartners] = useState([]);
     const [subCategories, setSubCategories] = useState([]);
     const [loading,    setLoading]    = useState(!!categoryId);
     const [submitting, setSubmitting] = useState(false);
     const [errors,     setErrors]     = useState({});
     const [modalVisible, setModalVisible] = useState(false);
+    const [showPartnerPicker, setShowPartnerPicker] = useState(false);
+
+    useEffect(() => {
+        (async () => {
+            try {
+                if (hasPermission('all')) {
+                    const p = await getPartners();
+                    setPartners(p || []);
+                }
+            } catch (_) {}
+        })();
+    }, []);
 
     useEffect(() => {
         if (!categoryId) return;
@@ -43,8 +60,9 @@ const CategoryFormScreen = () => {
                 const cat = data?.category || data;
                 setSubCategories(data?.subCategories || []);
                 setForm({
-                    name:   cat.name   || '',
-                    active: cat.active !== false,
+                    name:       cat.name   || '',
+                    partner_id: cat.partner_id || null,
+                    active:     cat.active !== false,
                     image:  cat.image
                         ? { uri: `${BASE_URL}${cat.image.startsWith('/') ? '' : '/'}${cat.image}`, name: cat.image.split('/').pop(), type: 'image/jpeg', isFromServer: true }
                         : null,
@@ -101,6 +119,7 @@ const CategoryFormScreen = () => {
     const buildFormData = () => {
         const fd = new FormData();
         fd.append('name', form.name.trim());
+        if (form.partner_id) fd.append('partner_id', form.partner_id);
         fd.append('active', form.active ? '1' : '0');
         if (form.image && !form.image.isFromServer) {
             fd.append('image', { uri: form.image.uri, name: form.image.name, type: form.image.type });
@@ -171,6 +190,59 @@ const CategoryFormScreen = () => {
                                         <Text style={s.errTxt}>{errors.name}</Text>
                                     </View>
                                 ) : null}
+                            </>
+                        )}
+
+                        {hasPermission('all') && (
+                            <>
+                                <FormLabel label="Partenaire" />
+                                {isViewMode ? (
+                                    <ReadOnlyField icon="business-outline" value={
+                                        partners.find(p => p.id === form.partner_id)?.name || '— Global —'
+                                    } />
+                                ) : (
+                                    <>
+                                        <TouchableOpacity
+                                            style={[s.pickerBtn, { marginBottom: scaleSize(14) }]}
+                                            onPress={() => setShowPartnerPicker(!showPartnerPicker)}
+                                        >
+                                            <Ionicons name="business-outline" size={scaleSize(16)} color={colors.primary} style={{ marginRight: scaleSize(8) }} />
+                                            <Text style={[s.pickerBtnText, { color: form.partner_id ? colors.text : colors.textMuted }]}>
+                                                {form.partner_id ? partners.find(p => p.id === form.partner_id)?.name : '— Global —'}
+                                            </Text>
+                                            <Ionicons name={showPartnerPicker ? 'chevron-up' : 'chevron-down'} size={scaleSize(16)} color={colors.textMuted} />
+                                        </TouchableOpacity>
+                                        {showPartnerPicker && (
+                                            <View style={[s.dropdown, { backgroundColor: colors.card, borderColor: colors.border }]}>
+                                                <TouchableOpacity
+                                                    style={[s.dropdownItem, !form.partner_id && { backgroundColor: colors.primary + '12' }]}
+                                                    onPress={() => { setField('partner_id', null); setShowPartnerPicker(false); }}
+                                                >
+                                                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: scaleSize(10) }}>
+                                                        <View style={[s.radioOuter, !form.partner_id && { borderColor: colors.primary }]}>
+                                                            {!form.partner_id && <View style={[s.radioInner, { backgroundColor: colors.primary }]} />}
+                                                        </View>
+                                                        <Text style={[s.dropdownText, { color: !form.partner_id ? colors.primary : colors.text }]}>— Global —</Text>
+                                                    </View>
+                                                </TouchableOpacity>
+                                                {partners.map(p => (
+                                                    <TouchableOpacity
+                                                        key={p.id}
+                                                        style={[s.dropdownItem, form.partner_id === p.id && { backgroundColor: colors.primary + '12' }]}
+                                                        onPress={() => { setField('partner_id', p.id); setShowPartnerPicker(false); }}
+                                                    >
+                                                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: scaleSize(10) }}>
+                                                            <View style={[s.radioOuter, form.partner_id === p.id && { borderColor: colors.primary }]}>
+                                                                {form.partner_id === p.id && <View style={[s.radioInner, { backgroundColor: colors.primary }]} />}
+                                                            </View>
+                                                            <Text style={[s.dropdownText, { color: form.partner_id === p.id ? colors.primary : colors.text }]}>{p.name}</Text>
+                                                        </View>
+                                                    </TouchableOpacity>
+                                                ))}
+                                            </View>
+                                        )}
+                                    </>
+                                )}
                             </>
                         )}
 
@@ -332,6 +404,29 @@ const makeStyles = (colors, scaleSize, scaleFont, isTablet) => StyleSheet.create
     subCatName:  { fontSize: scaleFont(14), fontWeight: '600' },
     subCatStatus: { fontSize: scaleFont(11), marginTop: scaleSize(1) },
     subCatBadge: { borderRadius: scaleSize(6), paddingHorizontal: scaleSize(6), paddingVertical: scaleSize(4) },
+    pickerBtn: {
+        flexDirection: 'row', alignItems: 'center',
+        backgroundColor: colors.inputBg, borderRadius: scaleSize(12),
+        borderWidth: 1, borderColor: colors.border,
+        paddingHorizontal: scaleSize(14), paddingVertical: scaleSize(13),
+    },
+    pickerBtnText:  { flex: 1, fontSize: scaleFont(14) },
+    dropdown: {
+        borderRadius: scaleSize(12), borderWidth: 1,
+        marginBottom: scaleSize(14), overflow: 'hidden', maxHeight: scaleSize(200),
+    },
+    dropdownItem: {
+        flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+        paddingHorizontal: scaleSize(16), paddingVertical: scaleSize(12),
+        borderBottomWidth: 1, borderBottomColor: colors.border,
+    },
+    dropdownText:   { fontSize: scaleFont(14) },
+    radioOuter: {
+        width: scaleSize(20), height: scaleSize(20), borderRadius: scaleSize(10),
+        borderWidth: 2, borderColor: colors.border,
+        justifyContent: 'center', alignItems: 'center',
+    },
+    radioInner:  { width: scaleSize(10), height: scaleSize(10), borderRadius: scaleSize(5) },
     btn:    { borderRadius: scaleSize(14), paddingVertical: scaleSize(16), alignItems: 'center', justifyContent: 'center' },
     btnRow: { flexDirection: 'row', alignItems: 'center', gap: scaleSize(8) },
     btnTxt: { color: '#fff', fontSize: scaleFont(15), fontWeight: '700' },

@@ -1,12 +1,13 @@
 import { SafeAreaView } from 'react-native-safe-area-context';
 import React, { useState, useEffect, useMemo } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, TextInput, KeyboardAvoidingView, Platform, Alert,  } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, TextInput, KeyboardAvoidingView, Platform, Alert, Switch } from 'react-native';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { getPurchaseById, createPurchase, updatePurchase } from '../../services/purchaseService';
 import { getProducts } from '../../services/productService';
 import { getSuppliers } from '../../services/supplierService';
 import { useAppTheme, scaleSize, scaleFont } from '../../theme/theme';
+import { useAuth } from '../../context/AuthContext';
 import FormSkeleton from '../../components/FormSkeleton'
 import Header from '../../components/Header';
 import FormSection from '../../components/FormSection';
@@ -26,6 +27,7 @@ const PurchaseFormScreen = () => {
     const isView = mode === 'view';
     const isEdit = mode === 'edit';
     const { colors, isTablet } = useAppTheme();
+    const { hasPermission } = useAuth();
 
     const [form, setForm] = useState({
         supplier_id:    null,
@@ -37,6 +39,7 @@ const PurchaseFormScreen = () => {
         payment_mode:   'espece',
         amount:         '',
         payment_date:   new Date().toISOString().split('T')[0],
+        is_credit:      false,
     });
     const [suppliers, setSuppliers]     = useState([]);
     const [products,  setProducts]      = useState([]);
@@ -44,6 +47,7 @@ const PurchaseFormScreen = () => {
     const [loading,   setLoading]       = useState(true);
     const [submitting,setSubmitting]    = useState(false);
     const [showSupplierPicker, setShowSupplierPicker] = useState(false);
+    const [tvaPickerOpen, setTvaPickerOpen] = useState(false);
 
     useEffect(() => {
         const init = async () => {
@@ -68,6 +72,7 @@ const PurchaseFormScreen = () => {
                         payment_mode:   payment?.payment_mode || 'espece',
                         amount:         (payment?.amount || p.total_price || 0).toString(),
                         payment_date:   payment?.date || p.purchase_date,
+                        is_credit:      p.is_credit ?? false,
                     });
                 }
             } catch (e) {
@@ -118,6 +123,8 @@ const PurchaseFormScreen = () => {
                 price_per_unit: parseFloat(form.price_per_unit) || 0,
                 tva:            parseFloat(form.tva) || 0,
                 purchase_date:  form.purchase_date,
+                is_credit:      form.is_credit,
+                total_price:    parseFloat(totalAmount),
             };
             const payload = isEdit ? base : {
                 ...base,
@@ -186,17 +193,58 @@ const PurchaseFormScreen = () => {
                                                 style={[s.dropdownItem, form.supplier_id === sup.id && { backgroundColor: colors.primary + '12' }]}
                                                 onPress={() => { setField('supplier_id', sup.id); setShowSupplierPicker(false); }}
                                             >
-                                                <Text style={[s.dropdownText, { color: form.supplier_id === sup.id ? colors.primary : colors.text }]}>
-                                                    {sup.name}
-                                                </Text>
-                                                {form.supplier_id === sup.id && (
-                                                    <Ionicons name="checkmark" size={scaleSize(16)} color={colors.primary} />
-                                                )}
+                                                <View style={{ flexDirection: 'row', alignItems: 'center', gap: scaleSize(10), flex: 1 }}>
+                                                    <View style={[s.radioOuter, form.supplier_id === sup.id && { borderColor: colors.primary }]}>
+                                                        {form.supplier_id === sup.id && <View style={[s.radioInner, { backgroundColor: colors.primary }]} />}
+                                                    </View>
+                                                    <View style={{ flex: 1 }}>
+                                                        <Text style={[s.dropdownText, { color: form.supplier_id === sup.id ? colors.primary : colors.text }]}>
+                                                            {sup.name}
+                                                        </Text>
+                                                        {hasPermission('all') && sup.partner && (
+                                                            <Text style={[s.dropdownSub, { color: colors.textMuted }]}>
+                                                                {sup.partner.name}
+                                                            </Text>
+                                                        )}
+                                                    </View>
+                                                </View>
                                             </TouchableOpacity>
                                         ))}
                                     </View>
                                 )}
                             </>
+                        )}
+
+                        {hasPermission('all') && selectedSupplier?.partner && (
+                            <View style={{ marginBottom: scaleSize(14) }}>
+                                <FormLabel label="Partenaire" />
+                                <ReadOnlyField icon="business-outline" value={selectedSupplier.partner.name || '—'} />
+                            </View>
+                        )}
+
+                        {!isView && (
+                            <View style={[s.creditToggle, { marginBottom: scaleSize(14) }]}>
+                                <View style={{ flexDirection: 'row', alignItems: 'center', gap: scaleSize(10), flex: 1 }}>
+                                    <Ionicons name="card-outline" size={scaleSize(18)} color={colors.primary} />
+                                    <View>
+                                        <Text style={[s.creditLabel, { color: colors.text }]}>Achat à crédit</Text>
+                                        <Text style={[s.creditSub, { color: colors.textMuted }]}>Reportez le paiement à plus tard</Text>
+                                    </View>
+                                </View>
+                                <Switch
+                                    value={form.is_credit}
+                                    onValueChange={v => setField('is_credit', v)}
+                                    trackColor={{ false: colors.border, true: colors.primary + '60' }}
+                                    thumbColor={form.is_credit ? colors.primary : colors.textMuted}
+                                />
+                            </View>
+                        )}
+
+                        {isView && (
+                            <View style={{ marginBottom: scaleSize(14) }}>
+                                <FormLabel label="Achat à crédit" />
+                                <ReadOnlyField icon="card-outline" value={form.is_credit ? 'Oui' : 'Non'} />
+                            </View>
                         )}
 
                         <FormLabel label="Date d'achat *" error={errors.purchase_date} />
@@ -270,26 +318,64 @@ const PurchaseFormScreen = () => {
                                     </View>
                                 )}
                             </View>
-                            <View style={{ flex: 1 }}>
-                                <FormLabel label="TVA %" />
-                                {isView ? (
-                                    <ReadOnlyField value={`${form.tva}%`} />
-                                ) : (
-                                    <View style={[s.inputRow, { marginBottom: 0 }]}>
-                                        <TextInput
-                                            style={[s.input, { color: colors.text }]}
-                                            value={form.tva}
-                                            onChangeText={v => setField('tva', v)}
-                                            keyboardType="decimal-pad"
-                                        />
-                                    </View>
-                                )}
-                            </View>
                         </View>
 
-                        <View style={[s.totalRow, { backgroundColor: colors.primary + '08', borderColor: colors.primary + '30', marginTop: scaleSize(12) }]}>
+                        <View style={{ marginTop: scaleSize(14) }}>
+                            <FormLabel label="TVA %" />
+                            {isView ? (
+                                <ReadOnlyField value={`${form.tva}%`} />
+                            ) : (
+                                <View style={[s.pickerBtn, { marginBottom: 0 }]}>
+                                    <MaterialCommunityIcons name="percent" size={scaleSize(16)} color={colors.primary} style={{ marginRight: scaleSize(8) }} />
+                                    <TouchableOpacity
+                                        style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}
+                                        onPress={() => setTvaPickerOpen(!tvaPickerOpen)}
+                                    >
+                                        <Text style={[s.pickerBtnText, { color: colors.text }]}>
+                                            {form.tva}%
+                                        </Text>
+                                        <Ionicons name={tvaPickerOpen ? 'chevron-up' : 'chevron-down'} size={scaleSize(16)} color={colors.textMuted} />
+                                    </TouchableOpacity>
+                                </View>
+                            )}
+                            {tvaPickerOpen && (
+                                <View style={[s.dropdown, { backgroundColor: colors.card, borderColor: colors.border }]}>
+                                    {['0', '10', '20'].map(v => (
+                                        <TouchableOpacity
+                                            key={v}
+                                            style={[s.dropdownItem, form.tva === v && { backgroundColor: colors.primary + '12' }]}
+                                            onPress={() => { setField('tva', v); setTvaPickerOpen(false); }}
+                                        >
+                                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: scaleSize(10) }}>
+                                                <View style={[s.radioOuter, form.tva === v && { borderColor: colors.primary }]}>
+                                                    {form.tva === v && <View style={[s.radioInner, { backgroundColor: colors.primary }]} />}
+                                                </View>
+                                                <Text style={[s.dropdownText, { color: form.tva === v ? colors.primary : colors.text }]}>{v}%</Text>
+                                            </View>
+                                            <Text style={[s.tvaDesc, { color: colors.textMuted }]}>
+                                                {v === '0' ? '' : v === '10' ? 'Taux réduit' : 'Taux normal'}
+                                            </Text>
+                                        </TouchableOpacity>
+                                    ))}
+                                </View>
+                            )}
+                        </View>
+
+                        {/* <View style={[s.totalRow, { backgroundColor: colors.primary + '08', borderColor: colors.primary + '30', marginTop: scaleSize(12) }]}>
                             <Text style={[s.totalLabel, { color: colors.textSecondary }]}>Total TTC</Text>
                             <Text style={[s.totalValue, { color: colors.primary }]}>{totalAmount} MAD</Text>
+                        </View> */}
+
+                        <View style={{ height: scaleSize(12) }} />
+                        <FormLabel label="Total TTC (calculé)" />
+                        <View style={[s.inputRow, { backgroundColor: colors.surface2 }]}>
+                            <Ionicons name="calculator-outline" size={scaleSize(16)} color={colors.textMuted} style={{ marginRight: scaleSize(8) }} />
+                            <TextInput
+                                style={[s.input, { color: colors.text }]}
+                                value={`${totalAmount}`}
+                                editable={false}
+                            />
+                            <Text style={[s.currencyLabel, { color: colors.textMuted }]}>MAD</Text>
                         </View>
                     </FormSection>
 
@@ -403,6 +489,14 @@ const makeStyles = (colors, scaleSize, scaleFont, isTablet) => StyleSheet.create
         borderBottomWidth: 1, borderBottomColor: colors.border,
     },
     dropdownText:   { fontSize: scaleFont(14) },
+    dropdownSub:    { fontSize: scaleFont(11), marginTop: scaleSize(2) },
+    radioOuter: {
+        width: scaleSize(20), height: scaleSize(20), borderRadius: scaleSize(10),
+        borderWidth: 2, borderColor: colors.border,
+        justifyContent: 'center', alignItems: 'center',
+    },
+    radioInner:  { width: scaleSize(10), height: scaleSize(10), borderRadius: scaleSize(5) },
+    tvaDesc:     { fontSize: scaleFont(11), fontWeight: '500' },
     inputRow: {
         flexDirection: 'row', alignItems: 'center',
         backgroundColor: colors.inputBg, borderRadius: scaleSize(12),
@@ -441,6 +535,14 @@ const makeStyles = (colors, scaleSize, scaleFont, isTablet) => StyleSheet.create
         shadowOpacity: 0.3, shadowRadius: 8, elevation: 4,
     },
     submitText:     { color: '#fff', fontSize: scaleFont(16), fontWeight: '700' },
+    creditToggle: {
+        flexDirection: 'row', alignItems: 'center',
+        backgroundColor: colors.inputBg, borderRadius: scaleSize(12),
+        borderWidth: 1, borderColor: colors.border,
+        paddingHorizontal: scaleSize(14), paddingVertical: scaleSize(10),
+    },
+    creditLabel: { fontSize: scaleFont(14), fontWeight: '600' },
+    creditSub:   { fontSize: scaleFont(11), marginTop: scaleSize(2) },
 });
 
 export default PurchaseFormScreen;

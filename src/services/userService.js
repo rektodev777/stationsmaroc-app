@@ -79,12 +79,12 @@ export const updateUser = async (id, data, navigation) => {
         const response = await apiClient.put(`${API_URL}/${id}`, data);
 
         if (!response.data?.success) {
-            throw new Error(response.data?.message || 'Échec de la création');
+            throw new Error(response.data?.message || 'Échec de la mise à jour');
         }
 
         return response.data;
     } catch (error) {
-        console.error('User creation failed:', error.response?.data || error.message);
+        console.error('User update failed:', error.response?.data || error.message);
 
         if (error.response?.status === 422) {
             const validationErrors = {};

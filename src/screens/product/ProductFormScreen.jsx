@@ -13,18 +13,22 @@ import { createProduct, updateProduct, getProductById } from '../../services/pro
 import { getSubCategories } from '../../services/subCategoryService';
 import { getBornes } from '../../services/borneService';
 import { useAppTheme, scaleSize, scaleFont } from '../../theme/theme';
+import { useAuth } from '../../context/AuthContext';
 import FormSkeleton from '../../components/FormSkeleton';
 import { BASE_URL } from '../../constants';
+import { getPartners } from '../../services/partnerService';
 
 const ProductFormScreen = () => {
     const navigation = useNavigation();
     const route = useRoute();
     const { colors, isTablet } = useAppTheme();
+    const { hasPermission } = useAuth();
 
     const { mode = 'create' } = route.params || {};
     const existing = route.params?.product || null;
     const isView   = mode === 'view';
     const isEdit   = mode === 'edit';
+    const canViewAll = hasPermission('all');
 
     const [form, setForm] = useState({
         sub_category_id: existing?.sub_category_id?.toString() || '',
@@ -37,16 +41,19 @@ const ProductFormScreen = () => {
         active:          existing?.active !== undefined ? existing.active : true,
         borne_active:    existing?.borne_active !== undefined ? existing.borne_active : true,
         bornes:          existing?.bornes ? (Array.isArray(existing.bornes) ? existing.bornes.map(b => b.id) : []) : [],
+        partner_id:      existing?.partner_id || '',
     });
 
     const [subCategories, setSubCategories] = useState([]);
     const [allBornes, setAllBornes] = useState([]);
+    const [partners, setPartners] = useState([]);
     const [loading, setLoading] = useState(!!existing?.id && !existing?.name);
     const [submitting, setSubmitting] = useState(false);
     const [errors, setErrors] = useState({});
     const [modalVisible, setModalVisible] = useState(false);
     const [showSubCatPicker, setShowSubCatPicker] = useState(false);
     const [showBornePicker, setShowBornePicker] = useState(false);
+    const [showPartnerPicker, setShowPartnerPicker] = useState(false);
 
     useEffect(() => {
         (async () => {
@@ -61,6 +68,24 @@ const ProductFormScreen = () => {
             } catch (_) {}
         })();
     }, []);
+
+    useEffect(() => {
+        if (!canViewAll) return;
+        (async () => {
+            try {
+                const p = await getPartners();
+                setPartners(Array.isArray(p) ? p : []);
+            } catch (_) {}
+        })();
+    }, [canViewAll]);
+
+    const filteredSubCategories = canViewAll && form.partner_id
+        ? subCategories.filter(sc => sc.partner_id === form.partner_id)
+        : subCategories;
+
+    const filteredBornes = canViewAll && form.partner_id
+        ? allBornes.filter(b => b.partner_id === form.partner_id)
+        : allBornes;
 
     useEffect(() => {
         if (!existing?.id || (existing?.name && existing?.sub_category_id)) return;
@@ -187,6 +212,53 @@ const ProductFormScreen = () => {
                 >
                     <FormSection title="INFORMATIONS" icon="cube-outline">
 
+                        {canViewAll && !isView && (
+                            <>
+                                <FormLabel label="Partenaire" />
+                                <TouchableOpacity
+                                    style={[s.pickerBtn, { borderColor: colors.border, backgroundColor: colors.inputBg }]}
+                                    onPress={() => setShowPartnerPicker(!showPartnerPicker)}
+                                >
+                                    <Ionicons name="business-outline" size={scaleSize(16)} color={colors.primary} style={{ marginRight: scaleSize(8) }} />
+                                    <Text style={[s.pickerBtnText, { color: form.partner_id ? colors.text : colors.textMuted, flex: 1 }]}>
+                                        {form.partner_id
+                                            ? partners.find(p => p.id === form.partner_id)?.name || 'Partenaire inconnu'
+                                            : '— Global —'}
+                                    </Text>
+                                    <Ionicons name={showPartnerPicker ? 'chevron-up' : 'chevron-down'} size={scaleSize(16)} color={colors.textMuted} />
+                                </TouchableOpacity>
+                                {showPartnerPicker && (
+                                    <View style={[s.dropdown2, { backgroundColor: colors.card, borderColor: colors.border }]}>
+                                        <TouchableOpacity
+                                            style={[s.dropdownItem2, !form.partner_id && { backgroundColor: colors.primary + '12' }]}
+                                            onPress={() => { setField('partner_id', ''); setShowPartnerPicker(false); }}
+                                        >
+                                            <View style={s.radioRow}>
+                                                <View style={[s.radio, !form.partner_id && s.radioSelected]}>
+                                                    {!form.partner_id && <View style={[s.radioInner, { backgroundColor: colors.primary }]} />}
+                                                </View>
+                                                <Text style={[s.dropdownText, { color: !form.partner_id ? colors.primary : colors.text }]}>— Global —</Text>
+                                            </View>
+                                        </TouchableOpacity>
+                                        {partners.map(p => (
+                                            <TouchableOpacity
+                                                key={p.id}
+                                                style={[s.dropdownItem2, form.partner_id === p.id && { backgroundColor: colors.primary + '12' }]}
+                                                onPress={() => { setField('partner_id', p.id); setShowPartnerPicker(false); }}
+                                            >
+                                                <View style={s.radioRow}>
+                                                    <View style={[s.radio, form.partner_id === p.id && s.radioSelected]}>
+                                                        {form.partner_id === p.id && <View style={[s.radioInner, { backgroundColor: colors.primary }]} />}
+                                                    </View>
+                                                    <Text style={[s.dropdownText, { color: form.partner_id === p.id ? colors.primary : colors.text }]}>{p.name}</Text>
+                                                </View>
+                                            </TouchableOpacity>
+                                        ))}
+                                    </View>
+                                )}
+                            </>
+                        )}
+
                         {/* Sous-catégorie */}
                         <FormLabel label="Sous-catégorie *" error={errors.sub_category_id} />
                         {isView ? (
@@ -206,7 +278,7 @@ const ProductFormScreen = () => {
                                 {showSubCatPicker && (
                                     <View style={[s.dropdown, { backgroundColor: colors.card, borderColor: colors.border }]}>
                                         <ScrollView style={{ maxHeight: scaleSize(200) }} nestedScrollEnabled>
-                                            {subCategories.map(sc => {
+                                            {(filteredSubCategories.length > 0 ? filteredSubCategories : subCategories).map(sc => {
                                                 const active = sc.id?.toString() === form.sub_category_id?.toString();
                                                 return (
                                                     <TouchableOpacity
@@ -216,6 +288,9 @@ const ProductFormScreen = () => {
                                                     >
                                                         <Text style={[s.dropdownText, { color: active ? colors.primary : colors.text }]}>
                                                             {sc.name}
+                                                            {canViewAll && sc.partner && (
+                                                                <Text style={{ fontSize: scaleFont(10), opacity: 0.7 }}> ({sc.partner.name})</Text>
+                                                            )}
                                                         </Text>
                                                         {active && <Ionicons name="checkmark" size={scaleSize(16)} color={colors.primary} />}
                                                     </TouchableOpacity>
@@ -400,7 +475,7 @@ const ProductFormScreen = () => {
                                         {showBornePicker && (
                                             <View style={[s.dropdown, { backgroundColor: colors.card, borderColor: colors.border }]}>
                                                 <ScrollView style={{ maxHeight: scaleSize(200) }} nestedScrollEnabled>
-                                                    {allBornes.map(b => {
+                                                    {(filteredBornes.length > 0 ? filteredBornes : allBornes).map(b => {
                                                         const selected = form.bornes.includes(b.id);
                                                         return (
                                                             <TouchableOpacity
@@ -416,6 +491,9 @@ const ProductFormScreen = () => {
                                                                 />
                                                                 <Text style={[s.dropdownText, { color: selected ? colors.primary : colors.text, flex: 1 }]}>
                                                                     {b.name}
+                                                                    {canViewAll && b.partner && (
+                                                                        <Text style={{ fontSize: scaleFont(10), opacity: 0.7 }}> ({b.partner.name})</Text>
+                                                                    )}
                                                                 </Text>
                                                             </TouchableOpacity>
                                                         );
@@ -492,7 +570,25 @@ const makeStyles = (colors, scaleSize, scaleFont, isTablet) => StyleSheet.create
         paddingHorizontal: scaleSize(16), paddingVertical: scaleSize(12),
         borderBottomWidth: 1, borderBottomColor: colors.border,
     },
+    dropdown2: {
+        borderRadius: scaleSize(12), borderWidth: 1,
+        marginBottom: scaleSize(14), overflow: 'hidden',
+    },
+    dropdownItem2: {
+        paddingHorizontal: scaleSize(14), paddingVertical: scaleSize(12),
+        borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: 'rgba(0,0,0,0.05)',
+    },
     dropdownText: { fontSize: scaleFont(14) },
+    radioRow: { flexDirection: 'row', alignItems: 'center', gap: scaleSize(10) },
+    radio: {
+        width: scaleSize(20), height: scaleSize(20), borderRadius: scaleSize(10),
+        borderWidth: 2, borderColor: '#ccc',
+        justifyContent: 'center', alignItems: 'center',
+    },
+    radioSelected: { borderColor: colors.primary },
+    radioInner: {
+        width: scaleSize(10), height: scaleSize(10), borderRadius: scaleSize(5),
+    },
     imagePicker: {
         flexDirection: 'row', alignItems: 'center', gap: scaleSize(12),
         borderWidth: 1, borderStyle: 'dashed', borderRadius: scaleSize(12),
