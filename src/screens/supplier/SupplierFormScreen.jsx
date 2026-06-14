@@ -1,5 +1,5 @@
 import { SafeAreaView } from 'react-native-safe-area-context';
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { View, Text, TextInput, TouchableOpacity, StyleSheet, ScrollView, ActivityIndicator, Alert, KeyboardAvoidingView, Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute } from '@react-navigation/native';
@@ -8,27 +8,45 @@ import FormSection from '../../components/FormSection';
 import FormLabel from '../../components/FormLabel';
 import ReadOnlyField from '../../components/ReadOnlyField';
 import { createSupplier, updateSupplier } from '../../services/supplierService';
+import { getPartners } from '../../services/partnerService';
 import { useAppTheme, scaleSize, scaleFont } from '../../theme/theme';
+import { useAuth } from '../../context/AuthContext';
 
 const SupplierFormScreen = () => {
     const navigation = useNavigation();
     const route      = useRoute();
     const { colors, isTablet } = useAppTheme();
+    const { hasPermission } = useAuth();
 
     const { mode = 'create' } = route.params || {};
     const existing = route.params?.supplier || null;
     const isEdit   = mode === 'edit' || (mode !== 'create' && !!existing);
     const isView   = mode === 'view';
+    const canViewAll = hasPermission('all');
 
     const [form, setForm] = useState({
-        name:    existing?.name    || '',
-        phone:   existing?.phone   || '',
-        email:   existing?.email   || '',
-        address: existing?.address || '',
-        ice:     existing?.ice     || '',
+        name:       existing?.name       || '',
+        phone:      existing?.phone      || '',
+        email:      existing?.email      || '',
+        address:    existing?.address    || '',
+        ice:        existing?.ice        || '',
+        rc:         existing?.rc         || '',
+        partner_id: existing?.partner_id || '',
     });
     const [loading, setLoading] = useState(false);
     const [errors,  setErrors]  = useState({});
+    const [partners,          setPartners]          = useState([]);
+    const [showPartnerPicker, setShowPartnerPicker] = useState(false);
+
+    useEffect(() => {
+        if (!canViewAll) return;
+        (async () => {
+            try {
+                const p = await getPartners();
+                setPartners(Array.isArray(p) ? p : []);
+            } catch (_) {}
+        })();
+    }, [canViewAll]);
 
     const validate = () => {
         const e = {};
@@ -58,10 +76,11 @@ const SupplierFormScreen = () => {
 
     const FIELDS = [
         { label: 'Nom *',     field: 'name',    placeholder: 'Nom du fournisseur',      icon: 'business-outline',       kb: 'default'       },
-        { label: 'Téléphone', field: 'phone',   placeholder: '+212 6XX XXX XXX',        icon: 'call-outline',           kb: 'phone-pad'     },
-        { label: 'Email',     field: 'email',   placeholder: 'contact@fournisseur.ma',  icon: 'mail-outline',           kb: 'email-address' },
-        { label: 'Adresse',   field: 'address', placeholder: 'Adresse complète',        icon: 'location-outline',       kb: 'default'       },
+        { label: 'RC',        field: 'rc',      placeholder: 'RC',                      icon: 'receipt-outline',        kb: 'default'       },
         { label: 'ICE',       field: 'ice',     placeholder: 'ICE fiscal',              icon: 'document-text-outline',  kb: 'default'       },
+        { label: 'Adresse',   field: 'address', placeholder: 'Adresse complète',        icon: 'location-outline',       kb: 'default'       },
+        { label: 'Email',     field: 'email',   placeholder: 'contact@fournisseur.ma',  icon: 'mail-outline',           kb: 'email-address' },
+        { label: 'Téléphone', field: 'phone',   placeholder: '+212 6XX XXX XXX',        icon: 'call-outline',           kb: 'phone-pad'     },
     ];
 
     return (
@@ -74,6 +93,54 @@ const SupplierFormScreen = () => {
                     contentContainerStyle={{ padding: scaleSize(16), paddingBottom: scaleSize(60) }}
                 >
                     <FormSection title="INFORMATIONS" icon="business-outline">
+
+                        {canViewAll && !isView && (
+                            <>
+                                <FormLabel label="Partenaire" error={errors.partner} />
+                                <TouchableOpacity
+                                    style={[s.pickerBtn, { borderColor: colors.border, backgroundColor: colors.inputBg }, errors.partner && { borderColor: colors.danger }]}
+                                    onPress={() => setShowPartnerPicker(!showPartnerPicker)}
+                                >
+                                    <Ionicons name="business-outline" size={scaleSize(16)} color={colors.primary} style={{ marginRight: scaleSize(8) }} />
+                                    <Text style={[s.pickerBtnText, { color: form.partner_id ? colors.text : colors.textMuted, flex: 1 }]}>
+                                        {form.partner_id
+                                            ? partners.find(p => p.id === form.partner_id)?.name || 'Partenaire inconnu'
+                                            : '— Global —'}
+                                    </Text>
+                                    <Ionicons name={showPartnerPicker ? 'chevron-up' : 'chevron-down'} size={scaleSize(16)} color={colors.textMuted} />
+                                </TouchableOpacity>
+                                {showPartnerPicker && (
+                                    <View style={[s.dropdown, { backgroundColor: colors.card, borderColor: colors.border }]}>
+                                        <TouchableOpacity
+                                            style={[s.dropdownItem, !form.partner_id && { backgroundColor: colors.primary + '12' }]}
+                                            onPress={() => { setField('partner_id', ''); setShowPartnerPicker(false); }}
+                                        >
+                                            <View style={s.radioRow}>
+                                                <View style={[s.radio, !form.partner_id && s.radioSelected]}>
+                                                    {!form.partner_id && <View style={[s.radioInner, { backgroundColor: colors.primary }]} />}
+                                                </View>
+                                                <Text style={[s.dropdownText, { color: !form.partner_id ? colors.primary : colors.text }]}>— Global —</Text>
+                                            </View>
+                                        </TouchableOpacity>
+                                        {partners.map(p => (
+                                            <TouchableOpacity
+                                                key={p.id}
+                                                style={[s.dropdownItem, form.partner_id === p.id && { backgroundColor: colors.primary + '12' }]}
+                                                onPress={() => { setField('partner_id', p.id); setShowPartnerPicker(false); }}
+                                            >
+                                                <View style={s.radioRow}>
+                                                    <View style={[s.radio, form.partner_id === p.id && s.radioSelected]}>
+                                                        {form.partner_id === p.id && <View style={[s.radioInner, { backgroundColor: colors.primary }]} />}
+                                                    </View>
+                                                    <Text style={[s.dropdownText, { color: form.partner_id === p.id ? colors.primary : colors.text }]}>{p.name}</Text>
+                                                </View>
+                                            </TouchableOpacity>
+                                        ))}
+                                    </View>
+                                )}
+                            </>
+                        )}
+
                         {FIELDS.map(({ label, field, placeholder, icon, kb }) => (
                             <View key={field}>
                                 <FormLabel label={label} error={errors[field]} />
@@ -136,6 +203,32 @@ const SupplierFormScreen = () => {
 
 const makeStyles = (colors, scaleSize, scaleFont, isTablet) => StyleSheet.create({
     container: { flex: 1, backgroundColor: colors.background },
+    pickerBtn: {
+        flexDirection: 'row', alignItems: 'center',
+        borderRadius: scaleSize(12), borderWidth: 1,
+        paddingHorizontal: scaleSize(14), paddingVertical: scaleSize(12),
+        marginBottom: scaleSize(14),
+    },
+    pickerBtnText: { fontSize: scaleFont(14) },
+    dropdown: {
+        borderRadius: scaleSize(12), borderWidth: 1,
+        marginBottom: scaleSize(14), overflow: 'hidden',
+    },
+    dropdownItem: {
+        paddingHorizontal: scaleSize(14), paddingVertical: scaleSize(12),
+        borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: 'rgba(0,0,0,0.05)',
+    },
+    dropdownText: { fontSize: scaleFont(14) },
+    radioRow: { flexDirection: 'row', alignItems: 'center', gap: scaleSize(10) },
+    radio: {
+        width: scaleSize(20), height: scaleSize(20), borderRadius: scaleSize(10),
+        borderWidth: 2, borderColor: '#ccc',
+        justifyContent: 'center', alignItems: 'center',
+    },
+    radioSelected: { borderColor: colors.primary },
+    radioInner: {
+        width: scaleSize(10), height: scaleSize(10), borderRadius: scaleSize(5),
+    },
     inputRow: {
         flexDirection: 'row', alignItems: 'center',
         backgroundColor: colors.inputBg,

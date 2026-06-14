@@ -17,7 +17,6 @@ const createProductFormData = (data) => {
     
     Object.keys(data).forEach(key => {
         if (key === 'image' && data.image) {
-            // If image is a file object (from file picker)
             if (data.image.uri && !data.image.isFromServer) {
                 const file = {
                     uri: data.image.uri,
@@ -26,7 +25,8 @@ const createProductFormData = (data) => {
                 };
                 formData.append('image', file);
             }
-            // If image is null or just a URL from server, it might be handled by remove_image
+        } else if (Array.isArray(data[key])) {
+            data[key].forEach(val => formData.append(`${key}[]`, val));
         } else if (data[key] !== null && data[key] !== undefined) {
             formData.append(key, data[key]);
         }
