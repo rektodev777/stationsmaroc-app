@@ -56,7 +56,6 @@ export const createSubCategory = async (formData) => {
 
 export const updateSubCategory = async (id, formData) => {
     try {
-        formData.append('_method', 'PUT');
         const response = await apiClient.post(`/subcategories/${id}`, formData);
 
         return {

@@ -76,7 +76,6 @@ export const createProduct = async (productData, navigation) => {
 export const updateProduct = async (id, productData, navigation) => {
     try {
         const formData = createProductFormData(productData);
-        formData.append('_method', 'PUT');
 
         const response = await apiClient.post(`/products/${id}`, formData);
         if (!response.data?.success) {

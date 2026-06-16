@@ -45,7 +45,6 @@ export const createCategory = async (formData) => {
 
 export const updateCategory = async (id, formData) => {
     try {
-        formData.append('_method', 'PUT');
         const response = await apiClient.post(`/categories/${id}`, formData);
         if (!response.data?.success) {
             throw new Error(response.data?.message || 'Échec de la mise à jour');
