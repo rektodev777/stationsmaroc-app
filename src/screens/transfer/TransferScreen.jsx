@@ -208,7 +208,7 @@ const TransferScreen = () => {
                     ListEmptyComponent={() => (
                         <View style={s.empty}>
                             <View style={[s.emptyIcon, { backgroundColor: colors.primary + '12' }]}>
-                                <MaterialCommunityIcons name="bank-transfer-off" size={scaleSize(36)} color={colors.primary} />
+                                <MaterialCommunityIcons name="bank-off-outline" size={scaleSize(36)} color={colors.primary} />
                             </View>
                             <Text style={s.emptyTitle}>
                                 {searchText ? 'Aucun résultat' : 'Aucun transfert'}

@@ -101,34 +101,34 @@ const SettingScreen = () => {
                         {hasPermission('purchases') && (
                             <MI icon="cart-arrow-down" label="Achats" onPress={nav('Purchase')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMC />
                         )}
-                        {hasPermission('payments') && (
+                        {/* {hasPermission('payments') && (
                             <MI icon="cash-multiple" label="Paiements des crédits" onPress={nav('Payment')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMC />
-                        )}
+                        )} */}
                     </>
                 )}
 
                 {/* ── Ventes ── */}
-                {hasPermission('sales') && (
+                {/* {hasPermission('sales') && (
                     <>
                         <SL title="GESTION DES VENTES" s={s} pad={PAD} />
                         <MI icon="cart-arrow-up" label="Ventes" onPress={nav('Sale')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMC />
                     </>
-                )}
-                {hasPermission('charges') && (
+                )} */}
+                {/* {hasPermission('charges') && (
                     <MI icon="cash-minus" label="Charges" onPress={nav('Charge')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMC />
-                )}
+                )} */}
 
                 {/* ── Config ── */}
-                {hasPermission('categories') && (
+                {/* {hasPermission('categories') && (
                     <>
                         <SL title="CONFIGURATION" s={s} pad={PAD} />
                         <MI icon="shape" label="Catégories" onPress={nav('Category')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMC />
                         <MI icon="layers-triple" label="Sous-catégories" onPress={nav('SubCategory')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMC />
                     </>
-                )}
-                {hasPermission('products') && (
+                )} */}
+                {/* {hasPermission('products') && (
                     <MI icon="package-variant" label="Produits" onPress={nav('Product')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMC />
-                )}
+                )} */}
                 {hasPermission('bornes') && (
                     <MI icon="gas-station" label="Bornes" onPress={nav('Borne')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMC />
                 )}
@@ -144,30 +144,36 @@ const SettingScreen = () => {
                 {hasPermission('transfers') && (
                     <MI icon="bank-transfer" label="Transferts" onPress={nav('Transfer')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMC />
                 )}
-                {hasPermission('transactions') && (
+                {/* {hasPermission('transactions') && (
                     <MI icon="credit-card" label="Crédits" onPress={nav('Transaction')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isFA />
-                )}
-                {hasPermission('customers') && (
+                )} */}
+                {/* {hasPermission('customers') && (
                     <MI icon="people-alt" label="Clients" onPress={nav('Customer')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMI />
-                )}
-                {hasPermission('inventories') && (
+                )} */}
+
+
+                {/* Admin */}
+                {/* {hasPermission('inventories') && (
                     <MI icon="clipboard-list" label="Inventaire" onPress={nav('Inventory')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMC />
-                )}
-                {hasPermission('sessions') && (
+                )} */}
+                {/* {hasPermission('sessions') && (
                     <MI icon="laptop" label="Sessions" onPress={nav('Sessions')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMI />
-                )}
-                {hasPermission('partners') && (
+                )} */}
+                {/* {hasPermission('partners') && (
                     <MI icon="business" label="Partenaires" onPress={nav('Partners')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMI />
-                )}
-                {hasPermission('users') && (
+                )} */}
+                 {/* Admin */}
+
+
+                {/* {hasPermission('users') && (
                     <MI icon="account-group" label="Utilisateurs" onPress={nav('User')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMC />
-                )}
+                )} */}
                 {hasPermission('users') && (
                     <MI icon="shield-account" label="Rôles" onPress={nav('Role')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMC />
                 )}
-                {hasPermission('statistics') && (
+                {/* {hasPermission('statistics') && (
                     <MI icon="chart-bar" label="Statistiques" onPress={nav('Statistics')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMC />
-                )}
+                )} */}
 
                 {/* ── Compte ── */}
                 <SL title="COMPTE" s={s} pad={PAD} />

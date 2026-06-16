@@ -2,6 +2,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, TextInput, KeyboardAvoidingView, Platform, Alert,  } from 'react-native';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import DatePickerField from '../../components/DatePickerField';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { getPaymentById, createPayment, updatePayment } from '../../services/paymentService';
 import { apiClient } from '../../services/authService';
@@ -220,20 +221,7 @@ const PaymentFormScreen = () => {
                         )}
 
                         <FormLabel label="Date de paiement *" error={errors.payment_date} />
-                        {isView ? (
-                            <ReadOnlyField icon="calendar-outline" value={form.payment_date} />
-                        ) : (
-                            <View style={[s.inputRow]}>
-                                <Ionicons name="calendar-outline" size={scaleSize(16)} color={colors.primary} style={{ marginRight: scaleSize(8) }} />
-                                <TextInput
-                                    style={[s.input, { color: colors.text }]}
-                                    value={form.payment_date}
-                                    onChangeText={v => setField('payment_date', v)}
-                                    placeholder="YYYY-MM-DD"
-                                    placeholderTextColor={colors.textMuted}
-                                />
-                            </View>
-                        )}
+                        <DatePickerField value={form.payment_date} onChange={v => setField('payment_date', v)} readOnly={isView} />
                     </FormSection>
 
                     <FormSection title="PAIEMENT" icon="card-outline">

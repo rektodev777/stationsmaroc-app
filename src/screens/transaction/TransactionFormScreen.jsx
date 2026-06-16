@@ -11,6 +11,7 @@ import { TRANSACTION_NATURES } from '../../constants';
 import Header from '../../components/Header';
 import FormSection from '../../components/FormSection';
 import FormLabel from '../../components/FormLabel';
+import DatePickerField from '../../components/DatePickerField';
 import ReadOnlyField from '../../components/ReadOnlyField';
 
 const TransactionFormScreen = () => {
@@ -172,20 +173,7 @@ const TransactionFormScreen = () => {
                         )}
 
                         <FormLabel label="Date *" error={errors.date} />
-                        {isView ? (
-                            <ReadOnlyField icon="calendar-outline" value={form.date} />
-                        ) : (
-                            <View style={[s.inputRow]}>
-                                <Ionicons name="calendar-outline" size={scaleSize(16)} color={colors.primary} style={{ marginRight: scaleSize(8) }} />
-                                <TextInput
-                                    style={[s.input, { color: colors.text }]}
-                                    value={form.date}
-                                    onChangeText={v => setField('date', v)}
-                                    placeholder="YYYY-MM-DD"
-                                    placeholderTextColor={colors.textMuted}
-                                />
-                            </View>
-                        )}
+                        <DatePickerField value={form.date} onChange={v => setField('date', v)} readOnly={isView} />
                     </FormSection>
 
                     <FormSection title="TRANSACTION" icon="swap-horizontal-bold">

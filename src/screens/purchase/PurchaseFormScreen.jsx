@@ -13,6 +13,7 @@ import Header from '../../components/Header';
 import FormSection from '../../components/FormSection';
 import FormLabel from '../../components/FormLabel';
 import ReadOnlyField from '../../components/ReadOnlyField';
+import DatePickerField from '../../components/DatePickerField';
 
 const PAYMENT_MODES = [
     { label: 'Espèce',            value: 'espece',   icon: 'cash-outline' },
@@ -248,20 +249,7 @@ const PurchaseFormScreen = () => {
                         )}
 
                         <FormLabel label="Date d'achat *" error={errors.purchase_date} />
-                        {isView ? (
-                            <ReadOnlyField icon="calendar-outline" value={form.purchase_date} />
-                        ) : (
-                            <View style={[s.inputRow]}>
-                                <Ionicons name="calendar-outline" size={scaleSize(16)} color={colors.primary} style={{ marginRight: scaleSize(8) }} />
-                                <TextInput
-                                    style={[s.input, { color: colors.text }]}
-                                    value={form.purchase_date}
-                                    onChangeText={v => setField('purchase_date', v)}
-                                    placeholder="YYYY-MM-DD"
-                                    placeholderTextColor={colors.textMuted}
-                                />
-                            </View>
-                        )}
+                        <DatePickerField value={form.purchase_date} onChange={v => setField('purchase_date', v)} readOnly={isView} />
                     </FormSection>
 
                     {/* ── Produit ── */}
@@ -428,20 +416,7 @@ const PurchaseFormScreen = () => {
                             )}
 
                             <FormLabel label="Date de paiement *" error={errors.payment_date} />
-                            {isView ? (
-                                <ReadOnlyField icon="calendar-outline" value={form.payment_date} />
-                            ) : (
-                                <View style={[s.inputRow]}>
-                                    <Ionicons name="calendar-outline" size={scaleSize(16)} color={colors.primary} style={{ marginRight: scaleSize(8) }} />
-                                    <TextInput
-                                        style={[s.input, { color: colors.text }]}
-                                        value={form.payment_date}
-                                        onChangeText={v => setField('payment_date', v)}
-                                        placeholder="YYYY-MM-DD"
-                                        placeholderTextColor={colors.textMuted}
-                                    />
-                                </View>
-                            )}
+                            <DatePickerField value={form.payment_date} onChange={v => setField('payment_date', v)} readOnly={isView} />
                         </FormSection>
                     )}
 
