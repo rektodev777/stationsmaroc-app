@@ -3,6 +3,7 @@ import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, TextInput, KeyboardAvoidingView, Platform, Alert, Switch } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute } from '@react-navigation/native';
+import DatePickerField from '../../components/DatePickerField';
 import { getPartner, createPartner, updatePartner } from '../../services/partnerService';
 import { apiClient } from '../../services/authService';
 import { useAppTheme, scaleSize, scaleFont } from '../../theme/theme';
@@ -227,36 +228,10 @@ const PartnersFormScreen = () => {
 
                     <FormSection title="LICENCE" icon="document-text-outline">
                         <FormLabel label="Date début licence" />
-                        {isView ? (
-                            <ReadOnlyField icon="calendar-outline" value={form.date_debut_licence || 'Non renseignée'} />
-                        ) : (
-                            <View style={[s.inputRow]}>
-                                <Ionicons name="calendar-outline" size={scaleSize(16)} color={colors.primary} style={{ marginRight: scaleSize(8) }} />
-                                <TextInput
-                                    style={[s.input, { color: colors.text }]}
-                                    value={form.date_debut_licence}
-                                    onChangeText={v => setField('date_debut_licence', v)}
-                                    placeholder="YYYY-MM-DD"
-                                    placeholderTextColor={colors.textMuted}
-                                />
-                            </View>
-                        )}
+                        <DatePickerField value={form.date_debut_licence} onChange={v => setField('date_debut_licence', v)} readOnly={isView} />
 
                         <FormLabel label="Date fin licence" />
-                        {isView ? (
-                            <ReadOnlyField icon="calendar-outline" value={form.date_fin_licence || 'Non renseignée'} />
-                        ) : (
-                            <View style={[s.inputRow]}>
-                                <Ionicons name="calendar-outline" size={scaleSize(16)} color={colors.primary} style={{ marginRight: scaleSize(8) }} />
-                                <TextInput
-                                    style={[s.input, { color: colors.text }]}
-                                    value={form.date_fin_licence}
-                                    onChangeText={v => setField('date_fin_licence', v)}
-                                    placeholder="YYYY-MM-DD"
-                                    placeholderTextColor={colors.textMuted}
-                                />
-                            </View>
-                        )}
+                        <DatePickerField value={form.date_fin_licence} onChange={v => setField('date_fin_licence', v)} readOnly={isView} />
 
                         <FormLabel label="Abonnement" />
                         {isView ? (

@@ -10,6 +10,7 @@ import { getProducts } from '../../services/productService';
 import { getCustomers } from '../../services/customerService';
 import { getBornes } from '../../services/borneService';
 import { useAppTheme, scaleSize, scaleFont } from '../../theme/theme';
+import DatePickerField from '../../components/DatePickerField'
 import Header from '../../components/Header';
 import FormLabel from '../../components/FormLabel';
 import ImagePickerModal from '../../components/ImagePickerModal';
@@ -289,11 +290,11 @@ const SaleFormScreen = () => {
                 <View style={s.formRow}>
                     <View style={s.halfField}>
                         <FormLabel label="Date début *" error={errors.dateDebut} />
-                        <TextInput style={s.input} value={dateDebut} onChangeText={setDateDebut} placeholder="YYYY-MM-DD" placeholderTextColor={colors.textMuted} />
+                        <DatePickerField value={dateDebut} onChange={v => { setDateDebut(v); if (errors.dateDebut) setErrors(p => ({ ...p, dateDebut: null })); }} />
                     </View>
                     <View style={s.halfField}>
                         <FormLabel label="Date fin *" error={errors.dateFin} />
-                        <TextInput style={s.input} value={dateFin} onChangeText={setDateFin} placeholder="YYYY-MM-DD" placeholderTextColor={colors.textMuted} />
+                        <DatePickerField value={dateFin} onChange={v => { setDateFin(v); if (errors.dateFin) setErrors(p => ({ ...p, dateFin: null })); }} />
                     </View>
                 </View>
             </View>

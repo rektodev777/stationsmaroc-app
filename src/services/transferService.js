@@ -38,19 +38,15 @@ export const createTransfer = async (transferData) => {
     try {
         const formData = new FormData();
 
-        // Conversion du montant en nombre
         const amount = Number(transferData.amount);
         if (isNaN(amount)) {
             throw new Error('Montant invalide');
         }
 
-
-        // Ajout des champs de base
         formData.append('amount', amount);
         formData.append('date', transferData.date);
         formData.append('note', transferData.note || '');
 
-        // Gestion de la pièce jointe
         if (transferData.piece_jointe) {
             const fileExtension = transferData.piece_jointe.uri.split('.').pop().toLowerCase();
             const fileName = transferData.piece_jointe.name || `transfer_${Date.now()}.${fileExtension}`;
@@ -65,6 +61,14 @@ export const createTransfer = async (transferData) => {
         const response = await apiClient.post('/transfers', formData, {
             headers: { 'Content-Type': 'multipart/form-data' },
         });
+
+        if (response.data && response.data.success === false) {
+            return {
+                success: false,
+                errors: response.data.errors || {},
+                message: response.data.message || 'Solde insuffisant'
+            };
+        }
 
         return {
             success: true,
@@ -84,20 +88,16 @@ export const createTransfer = async (transferData) => {
 export const updateTransfer = async (id, transferData) => {
     try {
         const formData = new FormData();
-        formData.append('_method', 'PUT');
 
-        // Conversion du montant en nombre
         const amount = Number(transferData.amount);
         if (isNaN(amount)) {
             throw new Error('Montant invalide');
         }
 
-        // Ajout des champs de base
         formData.append('amount', amount);
         formData.append('date', transferData.date);
         formData.append('note', transferData.note || '');
 
-        // Gestion de la pièce jointe
         if (transferData.piece_jointe === null) {
             formData.append('remove_piece_jointe', '1');
         } else if (transferData.piece_jointe) {
@@ -114,6 +114,14 @@ export const updateTransfer = async (id, transferData) => {
         const response = await apiClient.post(`/transfers/${id}`, formData, {
             headers: { 'Content-Type': 'multipart/form-data' },
         });
+
+        if (response.data && response.data.success === false) {
+            return {
+                success: false,
+                errors: response.data.errors || {},
+                message: response.data.message || 'Échec de la mise à jour'
+            };
+        }
 
         return {
             success: true,

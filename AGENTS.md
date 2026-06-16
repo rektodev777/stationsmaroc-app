@@ -63,6 +63,13 @@ Adapter les formulaires React Native pour correspondre aux formulaires Laravel a
 ### userService.js
 - Messages d'erreur création/mise à jour corrigés
 
+### transferService.js
+- `createTransfer` : vérifie `response.data.success` pour les erreurs métier (ex: solde insuffisant retourné en HTTP 200 avec `success: false`)
+- `updateTransfer` : retiré `_method=PUT` (route ne supporte pas PUT); utilise POST direct
+
+### TransferFormScreen.jsx
+- `BASE_URL` préfixé au chemin `piece_jointe` pour afficher les photos existantes
+
 ## API Alignment
 - Tous les services envoient les champs attendus par le backend Laravel
 - `users` → envoie `roles` (tableau), `partner_id`, `phone`

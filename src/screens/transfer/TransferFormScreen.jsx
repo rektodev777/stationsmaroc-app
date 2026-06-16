@@ -1,6 +1,6 @@
 import { SafeAreaView } from 'react-native-safe-area-context';
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, TextInput, KeyboardAvoidingView, Platform, Alert, Image,  } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, TextInput, KeyboardAvoidingView, Platform, Alert, Image, } from 'react-native';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import * as ImagePicker from 'expo-image-picker';
@@ -9,31 +9,32 @@ import { useAppTheme, scaleSize, scaleFont } from '../../theme/theme';
 import FormSkeleton from '../../components/FormSkeleton'
 import Header from '../../components/Header';
 import ImagePickerModal from '../../components/ImagePickerModal';
-import { PAYMENT_MODES } from '../../constants';
+import { PAYMENT_MODES, BASE_URL } from '../../constants';
 import FormSection from '../../components/FormSection';
 import FormLabel from '../../components/FormLabel';
 import ReadOnlyField from '../../components/ReadOnlyField';
+import DatePickerField from '../../components/DatePickerField';
 
 const TransferFormScreen = () => {
     const navigation = useNavigation();
-    const route      = useRoute();
+    const route = useRoute();
     const { transferId, mode = 'create' } = route.params || {};
     const isView = mode === 'view';
     const isEdit = mode === 'edit';
     const { colors, isTablet } = useAppTheme();
 
     const [form, setForm] = useState({
-        amount:       '',
-        date:         new Date().toISOString().split('T')[0],
-        note:         '',
-            payment_mode: 'espece',
+        amount: '',
+        date: new Date().toISOString().split('T')[0],
+        note: '',
+        payment_mode: 'espece',
     });
-    const [attachment,    setAttachment]   = useState(null);
+    const [attachment, setAttachment] = useState(null);
     const [existingAttachment, setExistingAttachment] = useState(null);
-    const [errors,        setErrors]       = useState({});
-    const [loading,       setLoading]      = useState(true);
-    const [submitting,    setSubmitting]   = useState(false);
-    const [showPicker,    setShowPicker]   = useState(false);
+    const [errors, setErrors] = useState({});
+    const [loading, setLoading] = useState(true);
+    const [submitting, setSubmitting] = useState(false);
+    const [showPicker, setShowPicker] = useState(false);
 
     useEffect(() => {
         const init = async () => {
@@ -43,13 +44,17 @@ const TransferFormScreen = () => {
                     if (result.success) {
                         const p = result.data;
                         setForm({
-                            amount:       (p.amount || '').toString(),
-                            date:         p.date || new Date().toISOString().split('T')[0],
-                            note:         p.note || p.notes || '',
+                            amount: (p.amount || '').toString(),
+                            date: p.date || new Date().toISOString().split('T')[0],
+                            note: p.note || p.notes || '',
                             payment_mode: p.payment_mode || 'espece',
                         });
                         if (p.piece_jointe) {
-                            setExistingAttachment(p.piece_jointe);
+                            setExistingAttachment(
+                                p.piece_jointe.startsWith('http')
+                                    ? p.piece_jointe
+                                    : `${BASE_URL}${p.piece_jointe.startsWith('/') ? '' : '/'}${p.piece_jointe}`
+                            );
                         }
                     } else {
                         Alert.alert('Erreur', result.message || 'Transfert introuvable');
@@ -193,20 +198,7 @@ const TransferFormScreen = () => {
                         )}
 
                         <FormLabel label="Date *" error={errors.date} />
-                        {isView ? (
-                            <ReadOnlyField icon="calendar-outline" value={form.date} />
-                        ) : (
-                            <View style={[s.inputRow]}>
-                                <Ionicons name="calendar-outline" size={scaleSize(16)} color={colors.primary} style={{ marginRight: scaleSize(8) }} />
-                                <TextInput
-                                    style={[s.input, { color: colors.text }]}
-                                    value={form.date}
-                                    onChangeText={v => setField('date', v)}
-                                    placeholder="YYYY-MM-DD"
-                                    placeholderTextColor={colors.textMuted}
-                                />
-                            </View>
-                        )}
+                        <DatePickerField value={form.date} onChange={v => setField('date', v)} readOnly={isView} />
 
                         <FormLabel label="Notes" />
                         {isView ? (
@@ -253,7 +245,7 @@ const TransferFormScreen = () => {
                     </FormSection>
 
                     {/* ── Pièce jointe ── */}
-                    <FormSection title="PIÈCE JOINTE" icon="paperclip">
+                    <FormSection title="PIÈCE JOINTE" icon="attach-outline">
                         {existingAttachment ? (
                             <View style={s.attachPreview}>
                                 <Image source={{ uri: existingAttachment }} style={s.attachImage} />
@@ -281,7 +273,7 @@ const TransferFormScreen = () => {
                             )
                         )}
                         {isView && !existingAttachment && !attachment && (
-                            <ReadOnlyField icon="paperclip" value="Aucune pièce jointe" />
+                            <ReadOnlyField icon="attach-outline" value="Aucune pièce jointe" />
                         )}
                     </FormSection>
 
@@ -310,8 +302,8 @@ const TransferFormScreen = () => {
 };
 
 const makeStyles = (colors, scaleSize, scaleFont, isTablet) => StyleSheet.create({
-    container:     { flex: 1, backgroundColor: colors.background },
-    loader:        { flex: 1, justifyContent: 'center', alignItems: 'center' },
+    container: { flex: 1, backgroundColor: colors.background },
+    loader: { flex: 1, justifyContent: 'center', alignItems: 'center' },
     inputRow: {
         flexDirection: 'row', alignItems: 'center',
         backgroundColor: colors.inputBg, borderRadius: scaleSize(12),
@@ -319,9 +311,9 @@ const makeStyles = (colors, scaleSize, scaleFont, isTablet) => StyleSheet.create
         paddingHorizontal: scaleSize(14), paddingVertical: scaleSize(12),
         marginBottom: scaleSize(14),
     },
-    input:          { flex: 1, fontSize: scaleFont(14) },
+    input: { flex: 1, fontSize: scaleFont(14) },
     currencyPrefix: { fontSize: scaleFont(14), fontWeight: '700', marginRight: scaleSize(8) },
-    statusRow:      { flexDirection: 'row', gap: scaleSize(8), marginBottom: scaleSize(14) },
+    statusRow: { flexDirection: 'row', gap: scaleSize(8), marginBottom: scaleSize(14) },
     statusChip: {
         flex: 1, borderRadius: scaleSize(10), borderWidth: 1.5,
         paddingVertical: scaleSize(10), alignItems: 'center',

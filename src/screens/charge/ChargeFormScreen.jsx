@@ -10,7 +10,7 @@ import ReadOnlyField from '../../components/ReadOnlyField';
 import { createCharge, updateCharge, getChargeById } from '../../services/chargeService';
 import { useAppTheme, scaleSize, scaleFont } from '../../theme/theme';
 import FormSkeleton from '../../components/FormSkeleton'
-import { format, parseISO } from 'date-fns';
+import DatePickerField from '../../components/DatePickerField';
 
 const PAYMENT_OPTIONS = [
     { label: 'Espèce',            value: 'espece',   icon: 'cash-outline'             },
@@ -30,7 +30,7 @@ const ChargeFormScreen = () => {
     const [form, setForm] = useState({
         montant:      '',
         payment_mode: 'espece',
-        date:         format(new Date(), 'yyyy-MM-dd'),
+        date:         new Date().toISOString().split('T')[0],
         commentaire:  '',
     });
     const [loading,     setLoading]     = useState(!!chargeId);
@@ -48,7 +48,7 @@ const ChargeFormScreen = () => {
                 setForm({
                     montant:      charge.montant?.toString() || '',
                     payment_mode: charge.payment_mode || 'espece',
-                    date:         charge.date ? format(parseISO(charge.date), 'yyyy-MM-dd') : format(new Date(), 'yyyy-MM-dd'),
+                    date:         charge.date || new Date().toISOString().split('T')[0],
                     commentaire:  charge.commentaire || '',
                 });
             } catch (e) {
@@ -155,33 +155,8 @@ const ChargeFormScreen = () => {
 
                         <View style={{ height: scaleSize(14) }} />
 
-                        {/* ── Date ── */}
                         <FormLabel label="Date *" error={errors.date} />
-                        {isViewMode ? (
-                            <ReadOnlyField icon="calendar-outline" value={form.date} />
-                        ) : (
-                            <>
-                                <View style={[s.inputRow, errors.date && s.inputErr]}>
-                                    <View style={s.inputIcon}>
-                                        <Ionicons name="calendar-outline" size={scaleSize(17)}
-                                            color={errors.date ? colors.danger : colors.primary} />
-                                    </View>
-                                    <TextInput
-                                        style={[s.input, { color: colors.text }]}
-                                        placeholder="AAAA-MM-JJ"
-                                        placeholderTextColor={colors.textMuted}
-                                        value={form.date}
-                                        onChangeText={v => setField('date', v)}
-                                    />
-                                </View>
-                                {errors.date ? (
-                                    <View style={s.errRow}>
-                                        <Ionicons name="alert-circle-outline" size={scaleSize(13)} color={colors.danger} />
-                                        <Text style={s.errTxt}>{errors.date}</Text>
-                                    </View>
-                                ) : null}
-                            </>
-                        )}
+                        <DatePickerField value={form.date} onChange={v => setField('date', v)} readOnly={isViewMode} />
 
                         <View style={{ height: scaleSize(14) }} />
 
