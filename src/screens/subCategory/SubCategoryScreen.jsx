@@ -1,6 +1,6 @@
 import { SafeAreaView } from 'react-native-safe-area-context';
 import React, { useState, useCallback, useRef } from 'react';
-import { View, Text, FlatList, StyleSheet, ActivityIndicator, TextInput, RefreshControl, TouchableOpacity, Alert, Animated } from 'react-native';
+import { View, Text, FlatList, StyleSheet, ActivityIndicator, TextInput, RefreshControl, TouchableOpacity, Alert, Animated, Image } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute, useFocusEffect } from '@react-navigation/native';
 import Header from '../../components/Header';
@@ -10,6 +10,7 @@ import FloatingActionButton from '../../components/FloatingActionButton';
 import { getSubCategories, deleteSubCategory } from '../../services/subCategoryService';
 import { useAppTheme, scaleSize, scaleFont } from '../../theme/theme';
 import ListSkeleton from '../../components/ListSkeleton';
+import { BASE_URL } from '../../constants';
 
 const SubCategoryScreen = () => {
     const navigation = useNavigation();
@@ -87,17 +88,27 @@ const SubCategoryScreen = () => {
         } catch (e) { Alert.alert('Erreur', e.message); }
     };
 
+    const getImageUri = (item) => {
+        if (!item.image) return null;
+        return `${BASE_URL}${item.image.startsWith('/') ? '' : '/'}${item.image}`;
+    };
+
     const s = makeStyles(colors, scaleSize, scaleFont, isTablet);
 
     const renderItem = ({ item }) => {
         const initials = (item.name || 'S').charAt(0).toUpperCase();
+        const imageUri = getImageUri(item);
 
         return (
             <TouchableOpacity style={s.item} onPress={() => openOptions(item)} activeOpacity={0.75}>
-                {/* Avatar */}
-                <View style={[s.avatar, { backgroundColor: colors.primarySoft }]}>
-                    <Text style={[s.avatarTxt, { color: colors.primary }]}>{initials}</Text>
-                </View>
+                {/* Avatar / Image */}
+                {imageUri ? (
+                    <Image source={{ uri: imageUri }} style={s.avatarImage} resizeMode="cover" />
+                ) : (
+                    <View style={[s.avatar, { backgroundColor: colors.primarySoft }]}>
+                        <Text style={[s.avatarTxt, { color: colors.primary }]}>{initials}</Text>
+                    </View>
+                )}
 
                 {/* Info */}
                 <View style={s.info}>
@@ -270,14 +281,15 @@ const makeStyles = (colors, scaleSize, scaleFont, isTablet) => StyleSheet.create
         padding: scaleSize(14), marginBottom: scaleSize(8),
         borderWidth: 1, borderColor: colors.border, elevation: 1,
     },
-    avatar:    { width: scaleSize(44), height: scaleSize(44), borderRadius: scaleSize(22), justifyContent: 'center', alignItems: 'center', marginRight: scaleSize(12) },
-    avatarTxt: { fontWeight: '800', fontSize: scaleFont(18) },
-    info:      { flex: 1 },
-    name:      { fontSize: scaleFont(15), fontWeight: '600', color: colors.text, marginBottom: scaleSize(4) },
-    tagRow:    { flexDirection: 'row', flexWrap: 'wrap', gap: scaleSize(5) },
-    tag:       { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.surface2, borderRadius: scaleSize(6), paddingHorizontal: scaleSize(7), paddingVertical: scaleSize(2), gap: scaleSize(3) },
-    tagTxt:    { fontSize: scaleFont(11), color: colors.textMuted },
-    statusDot: { width: scaleSize(6), height: scaleSize(6), borderRadius: scaleSize(3) },
+    avatar:     { width: scaleSize(44), height: scaleSize(44), borderRadius: scaleSize(22), justifyContent: 'center', alignItems: 'center', marginRight: scaleSize(12) },
+    avatarTxt:  { fontWeight: '800', fontSize: scaleFont(18) },
+    avatarImage: { width: scaleSize(44), height: scaleSize(44), borderRadius: scaleSize(22), marginRight: scaleSize(12) },
+    info:       { flex: 1 },
+    name:       { fontSize: scaleFont(15), fontWeight: '600', color: colors.text, marginBottom: scaleSize(4) },
+    tagRow:     { flexDirection: 'row', flexWrap: 'wrap', gap: scaleSize(5) },
+    tag:        { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.surface2, borderRadius: scaleSize(6), paddingHorizontal: scaleSize(7), paddingVertical: scaleSize(2), gap: scaleSize(3) },
+    tagTxt:     { fontSize: scaleFont(11), color: colors.textMuted },
+    statusDot:  { width: scaleSize(6), height: scaleSize(6), borderRadius: scaleSize(3) },
 
     empty:      { flex: 1, justifyContent: 'center', alignItems: 'center', paddingTop: scaleSize(60) },
     emptyIcon:  { width: scaleSize(70), height: scaleSize(70), borderRadius: scaleSize(35), justifyContent: 'center', alignItems: 'center', marginBottom: scaleSize(14) },

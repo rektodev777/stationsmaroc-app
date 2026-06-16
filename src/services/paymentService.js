@@ -13,7 +13,7 @@ const handleApiError = (error, defaultMessage, navigation) => {
 
 export const getPayments = async (navigation) => {
     try {
-        const response = await apiClient.get('/paiements');
+        const response = await apiClient.get('/purchase-payments');
         if (!response.data?.success) {
             throw new Error(response.data?.message || 'Réponse serveur invalide');
         }
@@ -38,7 +38,7 @@ export const getPendingDebts = async (entityType, navigation) => {
 
 export const getPaymentById = async (id, navigation) => {
     try {
-        const response = await apiClient.get(`/paiements/${id}`);
+        const response = await apiClient.get(`/purchase-payments/${id}`);
         if (!response.data?.success) {
             throw new Error(response.data?.message || 'Paiement non trouvé');
         }
@@ -50,7 +50,7 @@ export const getPaymentById = async (id, navigation) => {
 
 export const createPayment = async (paymentData, navigation) => {
     try {
-        const response = await apiClient.post('/paiements', paymentData);
+        const response = await apiClient.post('/purchase-payments', paymentData);
         if (!response.data?.success) {
             throw new Error(response.data?.message || 'Échec de la création du paiement');
         }
@@ -62,8 +62,7 @@ export const createPayment = async (paymentData, navigation) => {
 
 export const updatePayment = async (id, paymentData, navigation) => {
     try {
-        // Use POST with _method for updates if backend requires it, otherwise PUT
-        const response = await apiClient.post(`/paiements/${id}`, { ...paymentData, _method: 'PUT' });
+        const response = await apiClient.put(`/purchase-payments/${id}`, paymentData);
         if (!response.data?.success) {
             throw new Error(response.data?.message || 'Échec de la mise à jour du paiement');
         }
@@ -75,7 +74,7 @@ export const updatePayment = async (id, paymentData, navigation) => {
 
 export const deletePayment = async (id, navigation) => {
     try {
-        const response = await apiClient.delete(`/paiements/${id}`);
+        const response = await apiClient.delete(`/purchase-payments/${id}`);
         if (!response.data?.success) {
             throw new Error(response.data?.message || 'Échec de la suppression du paiement');
         }

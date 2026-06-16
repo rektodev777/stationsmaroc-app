@@ -23,7 +23,7 @@ export const createPartner = async (data) => {
       formData.append(key, data[key]);
     }
   });
-  const response = await apiClient.post(API_URL, formData, { headers: { 'Content-Type': 'multipart/form-data' } });
+  const response = await apiClient.post(API_URL, formData);
   if (!response.data?.success) throw new Error(response.data?.message || 'Échec création');
   return response.data;
 };
@@ -38,7 +38,7 @@ export const updatePartner = async (id, data) => {
       formData.append(key, data[key]);
     }
   });
-  const response = await apiClient.post(`${API_URL}/${id}`, formData, { headers: { 'Content-Type': 'multipart/form-data' } });
+  const response = await apiClient.post(`${API_URL}/${id}`, formData);
   if (!response.data?.success) throw new Error(response.data?.message || 'Échec mise à jour');
   return response.data;
 };

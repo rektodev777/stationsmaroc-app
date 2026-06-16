@@ -119,11 +119,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     if (user.permissions.includes('all')) return true;
     if (user.permissions.includes(permission)) return true;
 
-    const candidates = [`${permission}.index`];
-
-    if (permission === 'payments') {
-      candidates.push('purchase-payments', 'purchase-payments.index');
-    }
+    const candidates = [`${permission}.index`, permission];
 
     return candidates.some(n => user.permissions.includes(n));
   }, [user]);

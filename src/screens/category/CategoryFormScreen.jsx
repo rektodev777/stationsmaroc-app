@@ -35,6 +35,8 @@ const CategoryFormScreen = () => {
     });
     const [partners, setPartners] = useState([]);
     const [subCategories, setSubCategories] = useState([]);
+    const [productsBySubCat, setProductsBySubCat] = useState({});
+    const [expandedSubCat, setExpandedSubCat] = useState(null);
     const [loading,    setLoading]    = useState(!!categoryId);
     const [submitting, setSubmitting] = useState(false);
     const [errors,     setErrors]     = useState({});
@@ -59,10 +61,11 @@ const CategoryFormScreen = () => {
                 const data = await getCategoryById(categoryId);
                 const cat = data?.category || data;
                 setSubCategories(data?.subCategories || []);
+                setProductsBySubCat(data?.products || {});
                 setForm({
                     name:       cat.name   || '',
                     partner_id: cat.partner_id || null,
-                    active:     cat.active !== false,
+                    active:     cat.active === true || cat.active === 1,
                     image:  cat.image
                         ? { uri: `${BASE_URL}${cat.image.startsWith('/') ? '' : '/'}${cat.image}`, name: cat.image.split('/').pop(), type: 'image/jpeg', isFromServer: true }
                         : null,
@@ -246,40 +249,6 @@ const CategoryFormScreen = () => {
                             </>
                         )}
 
-                        <View style={{ height: scaleSize(14) }} />
-
-                        {/* ── Image ── */}
-                        <FormLabel label="Image (Optionnel)" />
-                        {form.image ? (
-                            <View style={s.imagePreviewWrap}>
-                                <Image source={{ uri: form.image.uri }} style={s.imagePreview} resizeMode="cover" />
-                                {!isViewMode && (
-                                    <TouchableOpacity style={s.imageRemoveBtn} onPress={removeImage}>
-                                        <Ionicons name="close-circle" size={scaleSize(22)} color={colors.danger} />
-                                    </TouchableOpacity>
-                                )}
-                            </View>
-                        ) : (
-                            !isViewMode && (
-                                <TouchableOpacity
-                                    style={[s.imagePicker, { borderColor: colors.border }]}
-                                    onPress={() => setModalVisible(true)}
-                                >
-                                    <View style={[s.imagePickerIcon, { backgroundColor: colors.primarySoft }]}>
-                                        <Ionicons name="image-outline" size={scaleSize(22)} color={colors.primary} />
-                                    </View>
-                                    <Text style={[s.imagePickerTxt, { color: colors.textMuted }]}>
-                                        Ajouter une image
-                                    </Text>
-                                </TouchableOpacity>
-                            )
-                        )}
-                        {isViewMode && !form.image && (
-                            <ReadOnlyField icon="image-outline" value="Aucune image" />
-                        )}
-
-                        <View style={{ height: scaleSize(14) }} />
-
                         {/* ── Statut ── */}
                         <FormLabel label="Statut" />
                         <View style={s.switchRow}>
@@ -310,42 +279,122 @@ const CategoryFormScreen = () => {
                         </View>
                     </FormSection>
 
+                    {/* ── Image ── */}
+                    <FormSection title="IMAGE" icon="image-outline">
+                        {form.image ? (
+                            <View style={s.attachPreview}>
+                                <Image source={{ uri: form.image.uri }} style={s.attachImage} resizeMode="cover" />
+                                {!isViewMode && (
+                                    <TouchableOpacity style={s.removeAttachBtn} onPress={removeImage}>
+                                        <Ionicons name="close-circle" size={scaleSize(22)} color={colors.danger} />
+                                    </TouchableOpacity>
+                                )}
+                            </View>
+                        ) : (
+                            !isViewMode && (
+                                <TouchableOpacity
+                                    style={[s.attachBtn, { borderColor: colors.primary }]}
+                                    onPress={() => setModalVisible(true)}
+                                >
+                                    <Ionicons name="camera-outline" size={scaleSize(22)} color={colors.primary} />
+                                    <Text style={[s.attachBtnText, { color: colors.primary }]}>Ajouter une image</Text>
+                                </TouchableOpacity>
+                            )
+                        )}
+                        {isViewMode && !form.image && (
+                            <ReadOnlyField icon="image-outline" value="Aucune image" />
+                        )}
+                    </FormSection>
+
                     {isViewMode && subCategories.length > 0 && (
                         <FormSection title="SOUS-CATÉGORIES LIÉES" icon="layers-outline">
                             <View style={s.subCatList}>
-                                {subCategories.map(sc => (
-                                    <View key={sc.id} style={[s.subCatItem, { backgroundColor: colors.inputBg, borderColor: colors.border }]}>
-                                        <View style={s.subCatLeft}>
-                                            <View style={[s.subCatDot, { backgroundColor: colors.primary + '25' }]}>
-                                                <Ionicons name="layers-outline" size={scaleSize(14)} color={colors.primary} />
+                                {subCategories.map(sc => {
+                                    const isExpanded = expandedSubCat === sc.id;
+                                    const scProducts = productsBySubCat[sc.id] || [];
+                                    return (
+                                        <TouchableOpacity
+                                            key={sc.id}
+                                            activeOpacity={0.7}
+                                            onPress={() => setExpandedSubCat(isExpanded ? null : sc.id)}
+                                        >
+                                            <View style={[s.subCatItem, { backgroundColor: colors.inputBg, borderColor: colors.border }]}>
+                                                <View style={s.subCatLeft}>
+                                                    <View style={[s.subCatDot, { backgroundColor: colors.primary + '25' }]}>
+                                                        <Ionicons name="layers-outline" size={scaleSize(14)} color={colors.primary} />
+                                                    </View>
+                                                    <View>
+                                                        <Text style={[s.subCatName, { color: colors.text }]}>{sc.name}</Text>
+                                                        <Text style={[s.subCatStatus, { color: sc.active !== false ? colors.success : colors.danger }]}>
+                                                            {sc.active !== false ? 'Actif' : 'Inactif'}
+                                                        </Text>
+                                                    </View>
+                                                </View>
+                                                <View style={{ flexDirection: 'row', alignItems: 'center', gap: scaleSize(8) }}>
+                                                    {scProducts.length > 0 && (
+                                                        <View style={[s.subCatBadge, { backgroundColor: colors.primarySoft }]}>
+                                                            <Text style={{ fontSize: scaleFont(11), fontWeight: '600', color: colors.primary }}>
+                                                                {scProducts.length}
+                                                            </Text>
+                                                        </View>
+                                                    )}
+                                                    <Ionicons
+                                                        name={isExpanded ? 'chevron-up' : 'chevron-down'}
+                                                        size={scaleSize(16)}
+                                                        color={colors.textMuted}
+                                                    />
+                                                </View>
                                             </View>
-                                            <View>
-                                                <Text style={[s.subCatName, { color: colors.text }]}>{sc.name}</Text>
-                                                <Text style={[s.subCatStatus, { color: sc.active !== false ? colors.success : colors.danger }]}>
-                                                    {sc.active !== false ? 'Actif' : 'Inactif'}
-                                                </Text>
-                                            </View>
-                                        </View>
-                                        <View style={[s.subCatBadge, { backgroundColor: sc.active !== false ? colors.successSoft : colors.dangerSoft }]}>
-                                            <View style={[s.statusDot, { backgroundColor: sc.active !== false ? colors.success : colors.danger }]} />
-                                        </View>
-                                    </View>
-                                ))}
+                                            {isExpanded && scProducts.length > 0 && (
+                                                <View style={[s.productsContainer, { backgroundColor: colors.card, borderColor: colors.border }]}>
+                                                    {scProducts.map(prod => (
+                                                        <View key={prod.id} style={s.productRow}>
+                                                            <View style={s.productLeft}>
+                                                                {prod.image ? (
+                                                                    <Image source={{ uri: `${BASE_URL}${prod.image.startsWith('/') ? '' : '/'}${prod.image}` }} style={s.productImg} resizeMode="cover" />
+                                                                ) : (
+                                                                    <View style={[s.productImgPlaceholder, { backgroundColor: colors.primarySoft }]}>
+                                                                        <Ionicons name="cube-outline" size={scaleSize(14)} color={colors.primary} />
+                                                                    </View>
+                                                                )}
+                                                                <View style={{ flex: 1 }}>
+                                                                    <Text style={[s.productName, { color: colors.text }]} numberOfLines={1}>{prod.name}</Text>
+                                                                    <Text style={[s.productPrice, { color: colors.textMuted }]}>
+                                                                        {prod.sale_price ? `${Number(prod.sale_price).toFixed(2)} MAD` : '-'}
+                                                                    </Text>
+                                                                </View>
+                                                            </View>
+                                                            <View style={[s.statusDotSm, { backgroundColor: prod.active ? colors.success : colors.danger }]} />
+                                                        </View>
+                                                    ))}
+                                                </View>
+                                            )}
+                                            {isExpanded && scProducts.length === 0 && (
+                                                <View style={[s.productsContainer, { backgroundColor: colors.card, borderColor: colors.border }]}>
+                                                    <Text style={{ fontSize: scaleFont(13), color: colors.textMuted, textAlign: 'center', paddingVertical: scaleSize(8) }}>
+                                                        Aucun produit
+                                                    </Text>
+                                                </View>
+                                            )}
+                                        </TouchableOpacity>
+                                    );
+                                })}
                             </View>
                         </FormSection>
                     )}
 
                     {!isViewMode && (
                         <TouchableOpacity
-                            style={[s.btn, { backgroundColor: colors.primary }, submitting && { opacity: 0.7 }]}
+                            style={[s.submitBtn, { backgroundColor: colors.primary }, submitting && { opacity: 0.75 }]}
                             onPress={handleSubmit}
                             disabled={submitting}
-                            activeOpacity={0.85}
                         >
-                            {submitting ? <ActivityIndicator color="#fff" /> : (
-                                <View style={s.btnRow}>
-                                    <Ionicons name={isEdit ? 'checkmark' : 'add'} size={scaleSize(18)} color="#fff" />
-                                    <Text style={s.btnTxt}>{isEdit ? 'Enregistrer' : 'Créer la catégorie'}</Text>
+                            {submitting ? (
+                                <ActivityIndicator color="#fff" />
+                            ) : (
+                                <View style={{ flexDirection: 'row', alignItems: 'center', gap: scaleSize(8) }}>
+                                    <Ionicons name={isEdit ? 'save-outline' : 'checkmark-circle-outline'} size={scaleSize(20)} color="#fff" />
+                                    <Text style={s.submitText}>{isEdit ? 'Enregistrer les modifications' : 'Créer la catégorie'}</Text>
                                 </View>
                             )}
                         </TouchableOpacity>
@@ -375,19 +424,18 @@ const makeStyles = (colors, scaleSize, scaleFont, isTablet) => StyleSheet.create
     input:  { flex: 1, fontSize: scaleFont(14), paddingHorizontal: scaleSize(13), paddingVertical: scaleSize(14) },
     errRow: { flexDirection: 'row', alignItems: 'center', gap: scaleSize(4), marginTop: scaleSize(4) },
     errTxt: { fontSize: scaleFont(12), color: colors.danger, flex: 1 },
-    imagePicker: {
-        flexDirection: 'row', alignItems: 'center', gap: scaleSize(12),
-        borderWidth: 1, borderStyle: 'dashed', borderRadius: scaleSize(12),
-        padding: scaleSize(14),
+    attachBtn: {
+        flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
+        borderRadius: scaleSize(12), borderWidth: 1.5, borderStyle: 'dashed',
+        paddingVertical: scaleSize(14), gap: scaleSize(8),
     },
-    imagePickerIcon: {
-        width: scaleSize(40), height: scaleSize(40), borderRadius: scaleSize(10),
-        justifyContent: 'center', alignItems: 'center',
+    attachBtnText: { fontSize: scaleFont(14), fontWeight: '600' },
+    attachPreview: { borderRadius: scaleSize(12), overflow: 'hidden', position: 'relative' },
+    attachImage:   { width: '100%', height: scaleSize(180), borderRadius: scaleSize(12) },
+    removeAttachBtn: {
+        position: 'absolute', top: scaleSize(8), right: scaleSize(8),
+        backgroundColor: colors.card, borderRadius: scaleSize(14),
     },
-    imagePickerTxt: { fontSize: scaleFont(14) },
-    imagePreviewWrap: { borderRadius: scaleSize(12), overflow: 'hidden', position: 'relative' },
-    imagePreview:     { width: '100%', height: scaleSize(180), borderRadius: scaleSize(12) },
-    imageRemoveBtn:   { position: 'absolute', top: scaleSize(8), right: scaleSize(8) },
     switchRow:   { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: scaleSize(4) },
     switchLeft:  { flexDirection: 'row', alignItems: 'center', gap: scaleSize(10) },
     statusBadge: { flexDirection: 'row', alignItems: 'center', gap: scaleSize(5), borderRadius: scaleSize(8), paddingHorizontal: scaleSize(10), paddingVertical: scaleSize(5) },
@@ -404,6 +452,20 @@ const makeStyles = (colors, scaleSize, scaleFont, isTablet) => StyleSheet.create
     subCatName:  { fontSize: scaleFont(14), fontWeight: '600' },
     subCatStatus: { fontSize: scaleFont(11), marginTop: scaleSize(1) },
     subCatBadge: { borderRadius: scaleSize(6), paddingHorizontal: scaleSize(6), paddingVertical: scaleSize(4) },
+    productsContainer: {
+        borderRadius: scaleSize(10), borderWidth: 1, marginTop: scaleSize(4),
+        marginBottom: scaleSize(8), paddingHorizontal: scaleSize(12), paddingVertical: scaleSize(6),
+    },
+    productRow: {
+        flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+        paddingVertical: scaleSize(6),
+    },
+    productLeft: { flexDirection: 'row', alignItems: 'center', gap: scaleSize(8), flex: 1 },
+    productImg:  { width: scaleSize(32), height: scaleSize(32), borderRadius: scaleSize(6) },
+    productImgPlaceholder: { width: scaleSize(32), height: scaleSize(32), borderRadius: scaleSize(6), justifyContent: 'center', alignItems: 'center' },
+    productName:  { fontSize: scaleFont(13), fontWeight: '600' },
+    productPrice: { fontSize: scaleFont(11), marginTop: scaleSize(1) },
+    statusDotSm: { width: scaleSize(6), height: scaleSize(6), borderRadius: scaleSize(3) },
     pickerBtn: {
         flexDirection: 'row', alignItems: 'center',
         backgroundColor: colors.inputBg, borderRadius: scaleSize(12),
@@ -427,9 +489,13 @@ const makeStyles = (colors, scaleSize, scaleFont, isTablet) => StyleSheet.create
         justifyContent: 'center', alignItems: 'center',
     },
     radioInner:  { width: scaleSize(10), height: scaleSize(10), borderRadius: scaleSize(5) },
-    btn:    { borderRadius: scaleSize(14), paddingVertical: scaleSize(16), alignItems: 'center', justifyContent: 'center' },
-    btnRow: { flexDirection: 'row', alignItems: 'center', gap: scaleSize(8) },
-    btnTxt: { color: '#fff', fontSize: scaleFont(15), fontWeight: '700' },
+    submitBtn: {
+        borderRadius: scaleSize(14), paddingVertical: scaleSize(16),
+        alignItems: 'center', marginTop: scaleSize(6),
+        shadowColor: colors.primary, shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.3, shadowRadius: 8, elevation: 4,
+    },
+    submitText: { color: '#fff', fontSize: scaleFont(16), fontWeight: '700' },
 });
 
 export default CategoryFormScreen;

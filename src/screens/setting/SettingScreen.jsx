@@ -57,7 +57,7 @@ const SettingScreen = () => {
                                 ? (() => {
                                     const r = Array.isArray(user.roles) ? user.roles[0] : user.roles;
                                     return typeof r === 'object' ? r?.name || 'Utilisateur' : r;
-                                  })()
+                                })()
                                 : 'Utilisateur'}
                         </Text>
                     </View>
@@ -101,7 +101,7 @@ const SettingScreen = () => {
                         {hasPermission('purchases') && (
                             <MI icon="cart-arrow-down" label="Achats" onPress={nav('Purchase')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMC />
                         )}
-                        {/* {hasPermission('payments') && (
+                        {/* {hasPermission('purchase-payments') && (
                             <MI icon="cash-multiple" label="Paiements des crédits" onPress={nav('Payment')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMC />
                         )} */}
                     </>
@@ -119,16 +119,16 @@ const SettingScreen = () => {
                 )} */}
 
                 {/* ── Config ── */}
-                {/* {hasPermission('categories') && (
+                {hasPermission('categories') && (
                     <>
                         <SL title="CONFIGURATION" s={s} pad={PAD} />
                         <MI icon="shape" label="Catégories" onPress={nav('Category')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMC />
                         <MI icon="layers-triple" label="Sous-catégories" onPress={nav('SubCategory')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMC />
                     </>
-                )} */}
-                {/* {hasPermission('products') && (
+                )}
+                {hasPermission('products') && (
                     <MI icon="package-variant" label="Produits" onPress={nav('Product')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMC />
-                )} */}
+                )}
                 {hasPermission('bornes') && (
                     <MI icon="gas-station" label="Bornes" onPress={nav('Borne')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMC />
                 )}
@@ -162,7 +162,7 @@ const SettingScreen = () => {
                 {/* {hasPermission('partners') && (
                     <MI icon="business" label="Partenaires" onPress={nav('Partners')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMI />
                 )} */}
-                 {/* Admin */}
+                {/* Admin */}
 
 
                 {/* {hasPermission('users') && (
@@ -171,6 +171,9 @@ const SettingScreen = () => {
                 {hasPermission('users') && (
                     <MI icon="shield-account" label="Rôles" onPress={nav('Role')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMC />
                 )}
+                {/* {hasPermission('users') && (
+                    <MI icon="shield-checkmark-outline" label="Permissions" onPress={nav('Permission')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMC />
+                )} */}
                 {/* {hasPermission('statistics') && (
                     <MI icon="chart-bar" label="Statistiques" onPress={nav('Statistics')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMC />
                 )} */}

@@ -58,6 +58,8 @@ import InventoryScreen from '../screens/inventory/InventoryScreen';
 import StatisticsScreen from '../screens/statistic/StatisticsScreen';
 import RoleScreen from '../screens/role/RoleScreen';
 import RoleFormScreen from '../screens/role/RoleFormScreen';
+import PermissionScreen from '../screens/permission/PermissionScreen';
+import PermissionFormScreen from '../screens/permission/PermissionFormScreen';
 
 export type RootStackParamList = {
     Login: undefined;
@@ -98,6 +100,8 @@ export type RootStackParamList = {
     Statistics: undefined;
     Role: undefined;
     RoleForm: { mode: string; id?: string; roleData?: any };
+    Permission: undefined;
+    PermissionForm: { mode: string; id?: string; permissionData?: any };
 };
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -158,6 +162,8 @@ const AppNavigator = () => {
             <Stack.Screen name="Statistics" component={StatisticsScreen} />
             <Stack.Screen name="Role" component={RoleScreen} />
             <Stack.Screen name="RoleForm" component={RoleFormScreen} />
+            <Stack.Screen name="Permission" component={PermissionScreen} />
+            <Stack.Screen name="PermissionForm" component={PermissionFormScreen} />
         </Stack.Navigator>
     );
 };

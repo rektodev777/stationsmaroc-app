@@ -33,11 +33,7 @@ export const getCategoryById = async (id) => {
 
 export const createCategory = async (formData) => {
     try {
-        const response = await apiClient.post('/categories', formData, {
-            headers: {
-                'Content-Type': 'multipart/form-data',
-            },
-        });
+        const response = await apiClient.post('/categories', formData);
         if (!response.data?.success) {
             throw new Error(response.data?.message || 'Échec de la création');
         }
@@ -49,12 +45,8 @@ export const createCategory = async (formData) => {
 
 export const updateCategory = async (id, formData) => {
     try {
-        // The new backend should handle POST for updates with multipart/form-data
-        const response = await apiClient.post(`/categories/${id}`, formData, {
-            headers: {
-                'Content-Type': 'multipart/form-data',
-            },
-        });
+        formData.append('_method', 'PUT');
+        const response = await apiClient.post(`/categories/${id}`, formData);
         if (!response.data?.success) {
             throw new Error(response.data?.message || 'Échec de la mise à jour');
         }

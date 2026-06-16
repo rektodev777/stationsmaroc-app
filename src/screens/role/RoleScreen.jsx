@@ -88,6 +88,7 @@ const RoleScreen = () => {
     const renderItem = ({ item }) => {
         const color = roleColor(item.name);
         const initials = (item.name || 'R').charAt(0).toUpperCase();
+        const perms = item.permissions || [];
         return (
             <TouchableOpacity style={styles.item} onPress={() => openOptions(item)} activeOpacity={0.75}>
                 <View style={[styles.avatar, { backgroundColor: color + '20' }]}>
@@ -187,6 +188,10 @@ const makeStyles = (colors, scaleSize) => StyleSheet.create({
     metaRow: { flexDirection: 'row', gap: scaleSize(6), marginTop: scaleSize(6) },
     metaChip: { flexDirection: 'row', alignItems: 'center', gap: scaleSize(4), borderRadius: scaleSize(6), paddingHorizontal: scaleSize(7), paddingVertical: scaleSize(2) },
     metaText: { fontSize: scaleSize(11), color: colors.textMuted, fontWeight: '500' },
+    permRow: { flexDirection: 'row', flexWrap: 'wrap', gap: scaleSize(4), marginTop: scaleSize(4) },
+    permChip: { borderRadius: scaleSize(4), paddingHorizontal: scaleSize(6), paddingVertical: scaleSize(2) },
+    permChipText: { fontSize: scaleSize(10), fontWeight: '500' },
+    permMore: { fontSize: scaleSize(10), color: colors.textMuted, alignSelf: 'center' },
     empty: { flex: 1, justifyContent: 'center', alignItems: 'center', paddingTop: scaleSize(60) },
     emptyText: { fontSize: scaleSize(16), color: colors.textMuted, marginTop: scaleSize(12) },
 });

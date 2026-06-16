@@ -90,7 +90,6 @@ const CategoryScreen = () => {
 
     const renderItem = ({ item }) => {
         const initials = (item.name || 'C').charAt(0).toUpperCase();
-        const subCount = item.sub_categories_count ?? 0;
 
         return (
             <TouchableOpacity style={s.item} onPress={() => openOptions(item)} activeOpacity={0.75}>
@@ -103,10 +102,6 @@ const CategoryScreen = () => {
                 <View style={s.info}>
                     <Text style={s.name} numberOfLines={1}>{item.name}</Text>
                     <View style={s.tagRow}>
-                        <View style={s.tag}>
-                            <Ionicons name="layers-outline" size={scaleSize(11)} color={colors.textMuted} />
-                            <Text style={s.tagTxt}>{subCount} sous-catégorie{subCount !== 1 ? 's' : ''}</Text>
-                        </View>
                         <View style={[
                             s.tag,
                             { backgroundColor: item.active ? colors.successSoft ?? '#e6f9f0' : colors.dangerSoft },
