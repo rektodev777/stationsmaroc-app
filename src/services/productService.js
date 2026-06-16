@@ -63,9 +63,7 @@ export const getProductById = async (id, navigation) => {
 export const createProduct = async (productData, navigation) => {
     try {
         const formData = createProductFormData(productData);
-        const response = await apiClient.post('/products', formData, {
-            headers: { 'Content-Type': 'multipart/form-data' },
-        });
+        const response = await apiClient.post('/products', formData);
         if (!response.data?.success) {
             throw new Error(response.data?.message || 'Échec de la création');
         }
@@ -78,11 +76,8 @@ export const createProduct = async (productData, navigation) => {
 export const updateProduct = async (id, productData, navigation) => {
     try {
         const formData = createProductFormData(productData);
-        formData.append('_method', 'PUT');
 
-        const response = await apiClient.post(`/products/${id}`, formData, {
-            headers: { 'Content-Type': 'multipart/form-data' },
-        });
+        const response = await apiClient.post(`/products/${id}`, formData);
         if (!response.data?.success) {
             throw new Error(response.data?.message || 'Échec de la mise à jour');
         }

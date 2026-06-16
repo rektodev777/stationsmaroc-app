@@ -57,8 +57,12 @@ Adapter les formulaires React Native pour correspondre aux formulaires Laravel a
 
 ### RoleFormScreen.jsx
 - Ajout `partner_id` (super admin only, dropdown radio)
-- Sélecteurs Tout sélectionner / Tout désélectionner dans permissions
+- Boutons "Tout sélectionner" / "Tout désélectionner"
 - Permission counter dynamique
+- Liste des permissions groupées par préfixe avec badge + ligne horizontale (comme admin)
+- Checkbox par permission avec nom + description
+- Bouton "Tout" / "Tout retirer" par groupe
+- Champ de recherche/filtre des permissions
 
 ### userService.js
 - Messages d'erreur création/mise à jour corrigés

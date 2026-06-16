@@ -1,6 +1,6 @@
 import { SafeAreaView } from 'react-native-safe-area-context';
 import React, { useState, useEffect, useMemo } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, TextInput, KeyboardAvoidingView, Platform, Alert, Switch } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, TextInput, KeyboardAvoidingView, Platform, Alert } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { getRole, createRole, updateRole } from '../../services/roleService';
@@ -25,9 +25,7 @@ const RoleFormScreen = () => {
     const canViewAll = hasPermission('all');
 
     const [name,         setName]         = useState('');
-    const [slug,         setSlug]         = useState('');
     const [description,  setDescription]  = useState('');
-    const [active,       setActive]       = useState(true);
     const [selectedPerms, setSelectedPerms] = useState([]);
     const [availablePerms, setAvailablePerms] = useState([]);
     const [permFilter,   setPermFilter]   = useState('');
@@ -74,18 +72,29 @@ const RoleFormScreen = () => {
         const init = async () => {
             setLoading(true);
             try {
-                const [permsData, roleResult] = await Promise.all([
-                    getPermissions().catch(() => []),
-                    id ? getRole(id).catch(() => null) : Promise.resolve(null),
-                ]);
+                let permsData;
+                try {
+                    permsData = await getPermissions();
+                } catch (permErr) {
+                    console.warn('Erreur chargement permissions:', permErr?.response?.data || permErr.message);
+                    permsData = [];
+                }
+
+                let roleResult = null;
+                if (id) {
+                    try {
+                        roleResult = await getRole(id);
+                    } catch (roleErr) {
+                        console.warn('Erreur chargement rôle:', roleErr?.response?.data || roleErr.message);
+                    }
+                }
+
                 setAvailablePerms(permsData || []);
 
                 if (roleResult) {
                     const r = roleResult?.role || roleResult;
                     setName(r.name || '');
-                    setSlug(r.slug || '');
                     setDescription(r.description || '');
-                    setActive(r.active !== undefined ? r.active : true);
                     setPartnerId(r.partner_id || '');
                     if (r.permissions) {
                         const permIds = Array.isArray(r.permissions)
@@ -95,9 +104,7 @@ const RoleFormScreen = () => {
                     }
                 } else if (roleData && (mode === 'view' || mode === 'edit')) {
                     setName(roleData.name || '');
-                    setSlug(roleData.slug || '');
                     setDescription(roleData.description || '');
-                    setActive(roleData.active !== undefined ? roleData.active : true);
                     setPartnerId(roleData.partner_id || '');
                     if (roleData.permissions) {
                         const permIds = Array.isArray(roleData.permissions)
@@ -105,6 +112,10 @@ const RoleFormScreen = () => {
                             : [];
                         setSelectedPerms(permIds);
                     }
+                }
+
+                if (!permsData || permsData.length === 0) {
+                    console.warn('Aucune permission retournée par l\'API — vérifiez le middleware CheckApiRole');
                 }
             } catch (e) {
                 Alert.alert('Erreur', e.message);
@@ -140,7 +151,6 @@ const RoleFormScreen = () => {
     const validate = () => {
         const e = {};
         if (!name.trim()) e.name = 'Nom requis';
-        if (!slug.trim()) e.slug = 'Slug requis';
         setErrors(e);
         return Object.keys(e).length === 0;
     };
@@ -151,9 +161,7 @@ const RoleFormScreen = () => {
         try {
             const payload = {
                 name: name.trim(),
-                slug: slug.trim(),
                 description,
-                active: active ? '1' : '0',
                 permissions: selectedPerms,
             };
             if (partnerId) payload.partner_id = partnerId;
@@ -260,23 +268,6 @@ const RoleFormScreen = () => {
                             </>
                         )}
 
-                        <FormLabel label="Slug *" error={errors.slug} />
-                        {isView ? (
-                            <ReadOnlyField icon="link-outline" value={slug} />
-                        ) : (
-                            <View style={[s.inputRow]}>
-                                <Ionicons name="link-outline" size={scaleSize(16)} color={colors.primary} style={{ marginRight: scaleSize(8) }} />
-                                <TextInput
-                                    style={[s.input, { color: colors.text }]}
-                                    value={slug}
-                                    onChangeText={v => { setSlug(v); if (errors.slug) setErrors(p => ({ ...p, slug: null })); }}
-                                    placeholder="slug-du-role"
-                                    placeholderTextColor={colors.textMuted}
-                                    autoCapitalize="none"
-                                />
-                            </View>
-                        )}
-
                         <FormLabel label="Description" />
                         {isView ? (
                             <ReadOnlyField icon="document-text-outline" value={description || 'Aucune description'} multiline />
@@ -293,29 +284,6 @@ const RoleFormScreen = () => {
                             </View>
                         )}
 
-                        <FormLabel label="Actif" />
-                        <View style={s.switchRow}>
-                            {isView ? (
-                                <View style={[s.statusBadge, { backgroundColor: active ? colors.successSoft : colors.dangerSoft }]}>
-                                    <View style={[s.statusDot, { backgroundColor: active ? colors.success : colors.danger }]} />
-                                    <Text style={[s.statusTxt, { color: active ? colors.success : colors.danger }]}>
-                                        {active ? 'Actif' : 'Inactif'}
-                                    </Text>
-                                </View>
-                            ) : (
-                                <>
-                                    <Text style={[s.switchLabel, { color: colors.text }]}>
-                                        {active ? 'Actif' : 'Inactif'}
-                                    </Text>
-                                    <Switch
-                                        value={active}
-                                        onValueChange={setActive}
-                                        trackColor={{ false: colors.border, true: colors.primary + '60' }}
-                                        thumbColor={active ? colors.primary : colors.textMuted}
-                                    />
-                                </>
-                            )}
-                        </View>
                     </FormSection>
 
                     <FormSection title="PERMISSIONS" icon="key-outline">
@@ -371,8 +339,13 @@ const RoleFormScreen = () => {
                                         {Object.entries(filteredGroups).map(([group, perms]) => (
                                             <View key={group} style={s.permGroup}>
                                                 <View style={s.permGroupHeader}>
-                                                    <Text style={[s.permGroupTitle, { color: colors.text }]}>{group.toUpperCase()}</Text>
-                                                    <TouchableOpacity onPress={() => selectAllInGroup(group)}>
+                                                    <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
+                                                        <View style={[s.permBadge, { backgroundColor: colors.primary + '18' }]}>
+                                                            <Text style={[s.permBadgeText, { color: colors.primary }]}>{group}</Text>
+                                                        </View>
+                                                        <View style={[s.permHr, { backgroundColor: colors.border }]} />
+                                                    </View>
+                                                    <TouchableOpacity onPress={() => selectAllInGroup(group)} style={{ marginLeft: scaleSize(8) }}>
                                                         <Text style={[s.permGroupToggle, { color: colors.primary }]}>
                                                             {perms.every(p => selectedPerms.includes(p.id)) ? 'Tout retirer' : 'Tout'}
                                                         </Text>
@@ -389,15 +362,16 @@ const RoleFormScreen = () => {
                                                                     selected && { backgroundColor: colors.primary + '15', borderColor: colors.primary },
                                                                 ]}
                                                                 onPress={() => togglePerm(p.id)}
+                                                                activeOpacity={0.7}
                                                             >
                                                                 <Ionicons
                                                                     name={selected ? 'checkbox' : 'square-outline'}
-                                                                    size={scaleSize(16)}
+                                                                    size={scaleSize(18)}
                                                                     color={selected ? colors.primary : colors.textMuted}
-                                                                    style={{ marginRight: scaleSize(6) }}
+                                                                    style={{ marginRight: scaleSize(8) }}
                                                                 />
-                                                                <View style={{ flex: 1 }}>
-                                                                    <Text style={[s.permCheckName, { color: selected ? colors.primary : colors.text }]}>{p.name}</Text>
+                                                                <View style={{ flex: 1, overflow: 'hidden' }}>
+                                                                    <Text style={[s.permCheckName, { color: colors.text }]} numberOfLines={1}>{p.name}</Text>
                                                                     {p.description ? (
                                                                         <Text style={[s.permCheckDesc, { color: colors.textMuted }]} numberOfLines={1}>{p.description}</Text>
                                                                     ) : null}
@@ -478,17 +452,7 @@ const makeStyles = (colors, scaleSize, scaleFont, isTablet) => StyleSheet.create
         marginBottom: scaleSize(14),
     },
     input:          { flex: 1, fontSize: scaleFont(14) },
-    switchRow: {
-        flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-        backgroundColor: colors.inputBg, borderRadius: scaleSize(12),
-        borderWidth: 1, borderColor: colors.border,
-        paddingHorizontal: scaleSize(14), paddingVertical: scaleSize(10),
-        marginBottom: scaleSize(14),
-    },
-    switchLabel:    { fontSize: scaleFont(14), fontWeight: '500' },
-    statusBadge: { flexDirection: 'row', alignItems: 'center', gap: scaleSize(5), borderRadius: scaleSize(8), paddingHorizontal: scaleSize(10), paddingVertical: scaleSize(5) },
-    statusDot:   { width: scaleSize(7), height: scaleSize(7), borderRadius: scaleSize(4) },
-    statusTxt:   { fontSize: scaleFont(13), fontWeight: '600' },
+
     permChips:   { flexDirection: 'row', flexWrap: 'wrap', gap: scaleSize(6) },
     permChip:    { borderRadius: scaleSize(8), borderWidth: 1, paddingHorizontal: scaleSize(10), paddingVertical: scaleSize(5) },
     permChipText: { fontSize: scaleFont(12), fontWeight: '600' },
@@ -509,10 +473,15 @@ const makeStyles = (colors, scaleSize, scaleFont, isTablet) => StyleSheet.create
     permGroupsScroll: { maxHeight: scaleSize(420) },
     permGroup:   { marginBottom: scaleSize(14) },
     permGroupHeader: {
-        flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+        flexDirection: 'row', alignItems: 'center',
         marginBottom: scaleSize(6),
     },
-    permGroupTitle: { fontSize: scaleFont(12), fontWeight: '700', letterSpacing: 0.5 },
+    permBadge: {
+        borderRadius: scaleSize(6),
+        paddingHorizontal: scaleSize(10), paddingVertical: scaleSize(4),
+    },
+    permBadgeText: { fontSize: scaleFont(11), fontWeight: '700', letterSpacing: 0.5 },
+    permHr: { flex: 1, height: 1, marginLeft: scaleSize(8) },
     permGroupToggle: { fontSize: scaleFont(12), fontWeight: '600' },
     permGrid:    { flexDirection: 'row', flexWrap: 'wrap', gap: scaleSize(6) },
     permCheckItem: {

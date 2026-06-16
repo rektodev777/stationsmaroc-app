@@ -95,9 +95,7 @@ export const getSaleById = async (id, navigation) => {
 export const createSale = async (saleData, navigation) => {
     try {
         const formData = createSaleFormData(saleData);
-        const response = await apiClient.post('/sales', formData, {
-            headers: { 'Content-Type': 'multipart/form-data' },
-        });
+        const response = await apiClient.post('/sales', formData);
         if (!response.data?.success) throw new Error(response.data?.message);
         return response.data;
     } catch (error) {
@@ -109,9 +107,7 @@ export const updateSale = async (id, saleData, navigation) => {
     try {
         const formData = createSaleFormData(saleData);
         formData.append('_method', 'PUT');
-        const response = await apiClient.post(`/sales/${id}`, formData, {
-            headers: { 'Content-Type': 'multipart/form-data' },
-        });
+        const response = await apiClient.post(`/sales/${id}`, formData);
         if (!response.data?.success) throw new Error(response.data?.message);
         return response.data;
     } catch (error) {

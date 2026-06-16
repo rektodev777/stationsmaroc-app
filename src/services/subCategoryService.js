@@ -37,9 +37,7 @@ export const getSubCategoryById = async (id) => {
 
 export const createSubCategory = async (formData) => {
     try {
-        const response = await apiClient.post('/subcategories', formData, {
-            headers: { 'Content-Type': 'multipart/form-data' },
-        });
+        const response = await apiClient.post('/subcategories', formData);
 
         if (!response.data?.success) {
             throw new Error(response.data?.message || 'Échec de la création');
@@ -58,12 +56,7 @@ export const createSubCategory = async (formData) => {
 
 export const updateSubCategory = async (id, formData) => {
     try {
-        // Pour Laravel qui attend PUT via POST avec _method
-        formData.append('_method', 'PUT');
-
-        const response = await apiClient.post(`/subcategories/${id}`, formData, {
-            headers: { 'Content-Type': 'multipart/form-data' },
-        });
+        const response = await apiClient.post(`/subcategories/${id}`, formData);
 
         return {
             success: true,
@@ -93,21 +86,7 @@ export const updateSubCategory = async (id, formData) => {
 //         }
 //         data.append('_method', 'PUT');
 
-//         const response = await axios.post(`${API_URL}/${id}`, data, { headers });
 
-//         return {
-//             success: true,
-//             data: response.data.data
-//         };
-//     } catch (error) {
-//         console.error('Erreur lors de la mise à jour:', error);
-//         return {
-//             success: false,
-//             errors: error.response?.data?.errors || {},
-//             message: error.response?.data?.message || 'Erreur lors de la mise à jour'
-//         };
-//     }
-// };
 
 export const deleteSubCategory = async (id) => {
     try {

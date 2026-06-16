@@ -32,7 +32,7 @@ const PaymentScreen = () => {
     const [optionsVisible, setOptionsVisible] = useState(false);
     const [deleteItem,     setDeleteItem]     = useState(null);
 
-    const canManage = hasPermission('payments');
+    const canManage = hasPermission('purchase-payments');
 
     const fetchData = useCallback(async (isRefresh = false) => {
         if (!isRefresh) setLoading(true);
