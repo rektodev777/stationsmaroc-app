@@ -138,11 +138,11 @@ const SettingScreen = () => {
                 {hasPermission('transfers') && (
                     <MI icon="bank-transfer" label="Transferts" onPress={nav('Transfer')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMC />
                 )}
-                {/* {hasPermission('transactions') && (
+                {hasPermission('transactions') && (
                     <MI icon="credit-card" label="Crédits" onPress={nav('Transaction')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isFA />
-                )} */}
+                )}
                 {hasPermission('customers') && (
-                    <MI icon="people-alt" label="Clients" onPress={nav('Customer')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMI />
+                    <MI icon="people-alt" label="Clients **" onPress={nav('Customer')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMI />
                 )}
 
 

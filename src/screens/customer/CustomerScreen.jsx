@@ -18,6 +18,14 @@ const SUBSCRIPTION_COLORS = {
     Basic: { color: '#6B7280', bg: '#F3F4F6' },
 };
 
+// Fonction utilitaire pour formater les nombres
+const formatNumber = (value) => {
+    if (value === undefined || value === null) return '0.00';
+    const num = parseFloat(value);
+    if (isNaN(num)) return '0.00';
+    return num.toFixed(2);
+};
+
 const CustomerScreen = () => {
     const navigation = useNavigation();
     const { colors, isTablet } = useAppTheme();
@@ -88,10 +96,19 @@ const CustomerScreen = () => {
     };
 
     const getBalanceBadge = (totalCredit, totalDebit) => {
-        const diff = (totalCredit || 0) - (totalDebit || 0);
-        if (diff > 5000) return { bg: '#D1FAE5', color: '#059669', label: `${diff.toFixed(2)} MAD` };
-        if (diff >= 0) return { bg: '#FEF3C7', color: '#D97706', label: `${diff.toFixed(2)} MAD` };
-        return { bg: '#FEE2E2', color: '#DC2626', label: `${diff.toFixed(2)} MAD` };
+        const credit = parseFloat(totalCredit) || 0;
+        const debit = parseFloat(totalDebit) || 0;
+        const diff = credit - debit;
+        const balance = isNaN(diff) ? 0 : diff;
+        const formattedBalance = formatNumber(balance);
+
+        if (balance > 5000) {
+            return { bg: '#D1FAE5', color: '#059669', label: `${formattedBalance} MAD` };
+        }
+        if (balance >= 0) {
+            return { bg: '#FEF3C7', color: '#D97706', label: `${formattedBalance} MAD` };
+        }
+        return { bg: '#FEE2E2', color: '#DC2626', label: `${formattedBalance} MAD` };
     };
 
     const s = makeStyles(colors, scaleSize, scaleFont, isTablet);
@@ -100,9 +117,16 @@ const CustomerScreen = () => {
         const initials = (item.name || 'C').charAt(0).toUpperCase();
         const subColors = SUBSCRIPTION_COLORS[item.subscription] || { color: colors.textMuted, bg: colors.surface2 };
 
-        // Calcul du solde
-        const totalCredit = item.transactions?.reduce((sum, t) => sum + (t.amount || 0), 0) || 0;
-        const totalDebit = item.sale_credits?.reduce((sum, s) => sum + (s.montant || 0), 0) || 0;
+        const totalCredit = item.transactions?.reduce((sum, t) => {
+            const amount = parseFloat(t.amount) || 0;
+            return sum + amount;
+        }, 0) || 0;
+
+        const totalDebit = item.sale_credits?.reduce((sum, s) => {
+            const montant = parseFloat(s.montant) || 0;
+            return sum + montant;
+        }, 0) || 0;
+
         const badge = getBalanceBadge(totalCredit, totalDebit);
 
         return (
@@ -115,12 +139,12 @@ const CustomerScreen = () => {
                     <View style={s.tagRow}>
                         {item.company ? (
                             <View style={s.tag}>
-                                <Ionicons name="business-outline" size={scaleSize(11)} color={colors.textMuted} />
+                                <Ionicons name="business-outline" size={scaleSize(10)} color={colors.textMuted} />
                                 <Text style={s.tagTxt} numberOfLines={1}>{item.company}</Text>
                             </View>
                         ) : item.phone ? (
                             <View style={s.tag}>
-                                <Ionicons name="call-outline" size={scaleSize(11)} color={colors.textMuted} />
+                                <Ionicons name="call-outline" size={scaleSize(10)} color={colors.textMuted} />
                                 <Text style={s.tagTxt}>{item.phone}</Text>
                             </View>
                         ) : null}
@@ -136,13 +160,13 @@ const CustomerScreen = () => {
                         ) : null}
                         {item.partner ? (
                             <View style={[s.tag, { backgroundColor: colors.primarySoft }]}>
-                                <Ionicons name="business-outline" size={scaleSize(11)} color={colors.primary} />
+                                <Ionicons name="business-outline" size={scaleSize(10)} color={colors.primary} />
                                 <Text style={[s.tagTxt, { color: colors.primary }]} numberOfLines={1}>{item.partner.name}</Text>
                             </View>
                         ) : null}
                     </View>
                 </View>
-                <Ionicons name="chevron-forward" size={scaleSize(16)} color={colors.textMuted} />
+                <Ionicons name="chevron-forward" size={scaleSize(14)} color={colors.textMuted} />
             </TouchableOpacity>
         );
     };
@@ -153,13 +177,13 @@ const CustomerScreen = () => {
 
             <View style={s.statsBar}>
                 <View style={[s.statChip, { backgroundColor: colors.primarySoft }]}>
-                    <MaterialCommunityIcons name="account-multiple" size={scaleSize(14)} color={colors.primary} />
+                    <MaterialCommunityIcons name="account-multiple" size={scaleSize(13)} color={colors.primary} />
                     <Text style={[s.statNum, { color: colors.primary }]}>{customers.length}</Text>
-                    <Text style={s.statLabel}>Total clients</Text>
+                    <Text style={s.statLabel}>Total</Text>
                 </View>
                 {filtered.length !== customers.length && (
                     <View style={[s.statChip, { backgroundColor: colors.warningSoft }]}>
-                        <Ionicons name="search-outline" size={scaleSize(14)} color={colors.warning} />
+                        <Ionicons name="search-outline" size={scaleSize(13)} color={colors.warning} />
                         <Text style={[s.statNum, { color: colors.warning }]}>{filtered.length}</Text>
                         <Text style={s.statLabel}>Résultats</Text>
                     </View>
@@ -167,7 +191,7 @@ const CustomerScreen = () => {
             </View>
 
             <View style={s.searchWrap}>
-                <Ionicons name="search-outline" size={scaleSize(16)} color={colors.textMuted} style={{ marginRight: scaleSize(8) }} />
+                <Ionicons name="search-outline" size={scaleSize(15)} color={colors.textMuted} style={{ marginRight: scaleSize(6) }} />
                 <TextInput
                     style={[s.searchInput, { color: colors.text }]}
                     placeholder="Rechercher un client..."
@@ -177,7 +201,7 @@ const CustomerScreen = () => {
                 />
                 {searchText.length > 0 && (
                     <TouchableOpacity onPress={() => handleSearch('')}>
-                        <Ionicons name="close-circle" size={scaleSize(17)} color={colors.textMuted} />
+                        <Ionicons name="close-circle" size={scaleSize(16)} color={colors.textMuted} />
                     </TouchableOpacity>
                 )}
             </View>
@@ -203,14 +227,14 @@ const CustomerScreen = () => {
                     ListEmptyComponent={() => (
                         <View style={s.empty}>
                             <View style={[s.emptyIcon, { backgroundColor: colors.primarySoft }]}>
-                                <MaterialCommunityIcons name="account-off-outline" size={scaleSize(34)} color={colors.primary} />
+                                <MaterialCommunityIcons name="account-off-outline" size={scaleSize(32)} color={colors.primary} />
                             </View>
                             <Text style={s.emptyTitle}>{searchText ? 'Aucun résultat' : 'Aucun client'}</Text>
                             <Text style={s.emptySub}>{searchText ? 'Essayez un autre terme' : 'Ajoutez votre premier client'}</Text>
                         </View>
                     )}
                     contentContainerStyle={[
-                        { paddingHorizontal: scaleSize(16), paddingBottom: scaleSize(90) },
+                        { paddingHorizontal: scaleSize(14), paddingBottom: scaleSize(85) },
                         filtered.length === 0 && { flexGrow: 1 },
                     ]}
                 />
@@ -238,45 +262,134 @@ const CustomerScreen = () => {
 const makeStyles = (colors, scaleSize, scaleFont, isTablet) => StyleSheet.create({
     container: { flex: 1, backgroundColor: colors.background },
 
+    // Stats
     statsBar: {
-        flexDirection: 'row', gap: scaleSize(10),
-        paddingHorizontal: scaleSize(16), paddingVertical: scaleSize(12),
+        flexDirection: 'row',
+        gap: scaleSize(8),
+        paddingHorizontal: scaleSize(14),
+        paddingVertical: scaleSize(10),
     },
     statChip: {
-        flexDirection: 'row', alignItems: 'center', gap: scaleSize(6),
-        borderRadius: scaleSize(10), paddingHorizontal: scaleSize(12), paddingVertical: scaleSize(8),
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: scaleSize(5),
+        borderRadius: scaleSize(9),
+        paddingHorizontal: scaleSize(10),
+        paddingVertical: scaleSize(6),
     },
-    statNum: { fontSize: scaleFont(15), fontWeight: '800' },
-    statLabel: { fontSize: scaleFont(12), color: colors.textMuted, fontWeight: '500' },
+    statNum: {
+        fontSize: scaleFont(14),
+        fontWeight: '800'
+    },
+    statLabel: {
+        fontSize: scaleFont(11),
+        color: colors.textMuted,
+        fontWeight: '500'
+    },
 
+    // Search
     searchWrap: {
-        flexDirection: 'row', alignItems: 'center',
-        backgroundColor: colors.card, borderRadius: scaleSize(12),
-        marginHorizontal: scaleSize(16), marginBottom: scaleSize(8),
-        paddingHorizontal: scaleSize(13), paddingVertical: scaleSize(10),
-        borderWidth: 1, borderColor: colors.border, elevation: 1,
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: colors.card,
+        borderRadius: scaleSize(11),
+        marginHorizontal: scaleSize(14),
+        marginBottom: scaleSize(7),
+        paddingHorizontal: scaleSize(12),
+        paddingVertical: scaleSize(8),
+        borderWidth: 1,
+        borderColor: colors.border,
+        elevation: 1,
     },
-    searchInput: { flex: 1, fontSize: scaleFont(14) },
-    loader: { flex: 1, justifyContent: 'center', alignItems: 'center' },
+    searchInput: {
+        flex: 1,
+        fontSize: scaleFont(13),
+        paddingVertical: scaleSize(3)
+    },
 
+    // Item
     item: {
-        flexDirection: 'row', alignItems: 'center',
-        backgroundColor: colors.card, borderRadius: scaleSize(14),
-        padding: scaleSize(14), marginBottom: scaleSize(8),
-        borderWidth: 1, borderColor: colors.border, elevation: 1,
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: colors.card,
+        borderRadius: scaleSize(12),
+        padding: scaleSize(12),
+        marginBottom: scaleSize(7),
+        borderWidth: 1,
+        borderColor: colors.border,
+        elevation: 1,
     },
-    avatar: { width: scaleSize(44), height: scaleSize(44), borderRadius: scaleSize(22), justifyContent: 'center', alignItems: 'center', marginRight: scaleSize(12) },
-    avatarTxt: { fontWeight: '800', fontSize: scaleFont(18) },
-    info: { flex: 1 },
-    name: { fontSize: scaleFont(15), fontWeight: '600', color: colors.text, marginBottom: scaleSize(4) },
-    tagRow: { flexDirection: 'row', flexWrap: 'wrap', gap: scaleSize(5), marginTop: scaleSize(3) },
-    tag: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.surface2, borderRadius: scaleSize(6), paddingHorizontal: scaleSize(7), paddingVertical: scaleSize(2), gap: scaleSize(3) },
-    tagTxt: { fontSize: scaleFont(11), color: colors.textMuted },
-    statusDot: { width: scaleSize(6), height: scaleSize(6), borderRadius: scaleSize(3) },
-    empty: { flex: 1, justifyContent: 'center', alignItems: 'center', paddingTop: scaleSize(60) },
-    emptyIcon: { width: scaleSize(70), height: scaleSize(70), borderRadius: scaleSize(35), justifyContent: 'center', alignItems: 'center', marginBottom: scaleSize(14) },
-    emptyTitle: { fontSize: scaleFont(17), fontWeight: '700', color: colors.text },
-    emptySub: { fontSize: scaleFont(13), color: colors.textMuted, marginTop: scaleSize(5) },
+    avatar: {
+        width: scaleSize(38),
+        height: scaleSize(38),
+        borderRadius: scaleSize(19),
+        justifyContent: 'center',
+        alignItems: 'center',
+        marginRight: scaleSize(10)
+    },
+    avatarTxt: {
+        fontWeight: '800',
+        fontSize: scaleFont(16)
+    },
+    info: {
+        flex: 1
+    },
+    name: {
+        fontSize: scaleFont(14),
+        fontWeight: '600',
+        color: colors.text,
+        marginBottom: scaleSize(3)
+    },
+    tagRow: {
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        gap: scaleSize(4),
+        marginTop: scaleSize(2)
+    },
+    tag: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: colors.surface2,
+        borderRadius: scaleSize(5),
+        paddingHorizontal: scaleSize(6),
+        paddingVertical: scaleSize(2),
+        gap: scaleSize(2)
+    },
+    tagTxt: {
+        fontSize: scaleFont(10),
+        color: colors.textMuted
+    },
+    statusDot: {
+        width: scaleSize(5),
+        height: scaleSize(5),
+        borderRadius: scaleSize(3)
+    },
+
+    // Empty
+    empty: {
+        flex: 1,
+        justifyContent: 'center',
+        alignItems: 'center',
+        paddingTop: scaleSize(50)
+    },
+    emptyIcon: {
+        width: scaleSize(60),
+        height: scaleSize(60),
+        borderRadius: scaleSize(30),
+        justifyContent: 'center',
+        alignItems: 'center',
+        marginBottom: scaleSize(12)
+    },
+    emptyTitle: {
+        fontSize: scaleFont(16),
+        fontWeight: '700',
+        color: colors.text
+    },
+    emptySub: {
+        fontSize: scaleFont(12),
+        color: colors.textMuted,
+        marginTop: scaleSize(4)
+    },
 });
 
 export default CustomerScreen;
