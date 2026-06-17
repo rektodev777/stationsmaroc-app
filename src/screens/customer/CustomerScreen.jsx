@@ -13,9 +13,9 @@ import { useAppTheme, scaleSize, scaleFont } from '../../theme/theme';
 import ListSkeleton from '../../components/ListSkeleton';
 
 const SUBSCRIPTION_COLORS = {
-    VIP:     { color: '#D97706', bg: '#FEF3C7' },
+    VIP: { color: '#D97706', bg: '#FEF3C7' },
     Premium: { color: '#1A56DB', bg: '#DBEAFE' },
-    Basic:   { color: '#6B7280', bg: '#F3F4F6' },
+    Basic: { color: '#6B7280', bg: '#F3F4F6' },
 };
 
 const CustomerScreen = () => {
@@ -23,13 +23,13 @@ const CustomerScreen = () => {
     const { colors, isTablet } = useAppTheme();
     const { hasPermission } = useAuth();
 
-    const [customers,     setCustomers]    = useState([]);
-    const [filtered,      setFiltered]     = useState([]);
-    const [loading,       setLoading]      = useState(true);
-    const [refreshing,    setRefreshing]   = useState(false);
-    const [searchText,    setSearchText]   = useState('');
-    const [deleteItem,    setDeleteItem]   = useState(null);
-    const [selectedItem,  setSelectedItem] = useState(null);
+    const [customers, setCustomers] = useState([]);
+    const [filtered, setFiltered] = useState([]);
+    const [loading, setLoading] = useState(true);
+    const [refreshing, setRefreshing] = useState(false);
+    const [searchText, setSearchText] = useState('');
+    const [deleteItem, setDeleteItem] = useState(null);
+    const [selectedItem, setSelectedItem] = useState(null);
     const [optionsVisible, setOptionsVisible] = useState(false);
     const scrollY = useRef(new Animated.Value(0)).current;
 
@@ -53,7 +53,7 @@ const CustomerScreen = () => {
         if (!text.trim()) { setFiltered(customers); return; }
         const q = text.toLowerCase();
         setFiltered(customers.filter(c =>
-            (c.name  || '').toLowerCase().includes(q) ||
+            (c.name || '').toLowerCase().includes(q) ||
             (c.phone || '').toLowerCase().includes(q) ||
             (c.email || '').toLowerCase().includes(q) ||
             (c.company || '').toLowerCase().includes(q)
@@ -63,7 +63,7 @@ const CustomerScreen = () => {
     const goToForm = (mode, customer) => {
         setOptionsVisible(false);
         setSelectedItem(null);
-        navigation.navigate('CustomerForm', { mode, customerId: customer ? customer.id : null });
+        navigation.navigate('CustomerForm', { mode, customer: customer || null });
     };
 
     const openOptions = (item) => {
@@ -87,24 +87,23 @@ const CustomerScreen = () => {
         }
     };
 
-    const fmtBalance = (v) => {
-        const n = parseFloat(v || 0);
-        return n.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
-    };
-
     const getBalanceBadge = (totalCredit, totalDebit) => {
         const diff = (totalCredit || 0) - (totalDebit || 0);
-        if (diff > 5000) return { bg: '#D1FAE5', color: '#059669', label: `${fmtBalance(diff)} MAD` };
-        if (diff >= 0) return { bg: '#FEF3C7', color: '#D97706', label: `${fmtBalance(diff)} MAD` };
-        return { bg: '#FEE2E2', color: '#DC2626', label: `${fmtBalance(diff)} MAD` };
+        if (diff > 5000) return { bg: '#D1FAE5', color: '#059669', label: `${diff.toFixed(2)} MAD` };
+        if (diff >= 0) return { bg: '#FEF3C7', color: '#D97706', label: `${diff.toFixed(2)} MAD` };
+        return { bg: '#FEE2E2', color: '#DC2626', label: `${diff.toFixed(2)} MAD` };
     };
 
     const s = makeStyles(colors, scaleSize, scaleFont, isTablet);
 
     const renderItem = ({ item }) => {
         const initials = (item.name || 'C').charAt(0).toUpperCase();
-        const badge = getBalanceBadge(item.total_credit, item.total_debit);
         const subColors = SUBSCRIPTION_COLORS[item.subscription] || { color: colors.textMuted, bg: colors.surface2 };
+
+        // Calcul du solde
+        const totalCredit = item.transactions?.reduce((sum, t) => sum + (t.amount || 0), 0) || 0;
+        const totalDebit = item.sale_credits?.reduce((sum, s) => sum + (s.montant || 0), 0) || 0;
+        const badge = getBalanceBadge(totalCredit, totalDebit);
 
         return (
             <TouchableOpacity style={s.item} onPress={() => openOptions(item)} activeOpacity={0.75}>
@@ -114,10 +113,10 @@ const CustomerScreen = () => {
                 <View style={s.info}>
                     <Text style={s.name} numberOfLines={1}>{item.name}</Text>
                     <View style={s.tagRow}>
-                        {item.email ? (
+                        {item.company ? (
                             <View style={s.tag}>
-                                <Ionicons name="mail-outline" size={scaleSize(11)} color={colors.textMuted} />
-                                <Text style={s.tagTxt} numberOfLines={1}>{item.email}</Text>
+                                <Ionicons name="business-outline" size={scaleSize(11)} color={colors.textMuted} />
+                                <Text style={s.tagTxt} numberOfLines={1}>{item.company}</Text>
                             </View>
                         ) : item.phone ? (
                             <View style={s.tag}>
@@ -247,7 +246,7 @@ const makeStyles = (colors, scaleSize, scaleFont, isTablet) => StyleSheet.create
         flexDirection: 'row', alignItems: 'center', gap: scaleSize(6),
         borderRadius: scaleSize(10), paddingHorizontal: scaleSize(12), paddingVertical: scaleSize(8),
     },
-    statNum:   { fontSize: scaleFont(15), fontWeight: '800' },
+    statNum: { fontSize: scaleFont(15), fontWeight: '800' },
     statLabel: { fontSize: scaleFont(12), color: colors.textMuted, fontWeight: '500' },
 
     searchWrap: {
@@ -258,7 +257,7 @@ const makeStyles = (colors, scaleSize, scaleFont, isTablet) => StyleSheet.create
         borderWidth: 1, borderColor: colors.border, elevation: 1,
     },
     searchInput: { flex: 1, fontSize: scaleFont(14) },
-    loader:      { flex: 1, justifyContent: 'center', alignItems: 'center' },
+    loader: { flex: 1, justifyContent: 'center', alignItems: 'center' },
 
     item: {
         flexDirection: 'row', alignItems: 'center',
@@ -266,18 +265,18 @@ const makeStyles = (colors, scaleSize, scaleFont, isTablet) => StyleSheet.create
         padding: scaleSize(14), marginBottom: scaleSize(8),
         borderWidth: 1, borderColor: colors.border, elevation: 1,
     },
-    avatar:    { width: scaleSize(44), height: scaleSize(44), borderRadius: scaleSize(22), justifyContent: 'center', alignItems: 'center', marginRight: scaleSize(12) },
+    avatar: { width: scaleSize(44), height: scaleSize(44), borderRadius: scaleSize(22), justifyContent: 'center', alignItems: 'center', marginRight: scaleSize(12) },
     avatarTxt: { fontWeight: '800', fontSize: scaleFont(18) },
-    info:      { flex: 1 },
-    name:      { fontSize: scaleFont(15), fontWeight: '600', color: colors.text, marginBottom: scaleSize(4) },
-    tagRow:    { flexDirection: 'row', flexWrap: 'wrap', gap: scaleSize(5), marginTop: scaleSize(3) },
-    tag:       { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.surface2, borderRadius: scaleSize(6), paddingHorizontal: scaleSize(7), paddingVertical: scaleSize(2), gap: scaleSize(3) },
-    tagTxt:    { fontSize: scaleFont(11), color: colors.textMuted },
-    empty:      { flex: 1, justifyContent: 'center', alignItems: 'center', paddingTop: scaleSize(60) },
-    emptyIcon:  { width: scaleSize(70), height: scaleSize(70), borderRadius: scaleSize(35), justifyContent: 'center', alignItems: 'center', marginBottom: scaleSize(14) },
+    info: { flex: 1 },
+    name: { fontSize: scaleFont(15), fontWeight: '600', color: colors.text, marginBottom: scaleSize(4) },
+    tagRow: { flexDirection: 'row', flexWrap: 'wrap', gap: scaleSize(5), marginTop: scaleSize(3) },
+    tag: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.surface2, borderRadius: scaleSize(6), paddingHorizontal: scaleSize(7), paddingVertical: scaleSize(2), gap: scaleSize(3) },
+    tagTxt: { fontSize: scaleFont(11), color: colors.textMuted },
+    statusDot: { width: scaleSize(6), height: scaleSize(6), borderRadius: scaleSize(3) },
+    empty: { flex: 1, justifyContent: 'center', alignItems: 'center', paddingTop: scaleSize(60) },
+    emptyIcon: { width: scaleSize(70), height: scaleSize(70), borderRadius: scaleSize(35), justifyContent: 'center', alignItems: 'center', marginBottom: scaleSize(14) },
     emptyTitle: { fontSize: scaleFont(17), fontWeight: '700', color: colors.text },
-    emptySub:   { fontSize: scaleFont(13), color: colors.textMuted, marginTop: scaleSize(5) },
-
+    emptySub: { fontSize: scaleFont(13), color: colors.textMuted, marginTop: scaleSize(5) },
 });
 
 export default CustomerScreen;

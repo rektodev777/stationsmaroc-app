@@ -1,7 +1,6 @@
 import { apiClient } from './authService';
 
 const handleApiError = (error, defaultMessage) => {
-    // The apiClient interceptor will handle 401s if navigation is configured
     console.error('API Error:', error.response?.data || error.message);
     const errorMessage = error.response?.data?.message || error.message || defaultMessage;
     throw new Error(errorMessage);
@@ -37,7 +36,7 @@ export const createCustomer = async (customerData) => {
         if (!response.data?.success) {
             throw new Error(response.data?.message || 'Échec de la création');
         }
-        return response.data; // Return the whole {success, message, data} object
+        return response.data;
     } catch (error) {
         handleApiError(error, 'Erreur lors de la création du client');
     }
