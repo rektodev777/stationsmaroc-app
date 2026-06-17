@@ -151,11 +151,13 @@ const ProductFormScreen = () => {
                     type: asset.mimeType || 'image/jpeg',
                 });
             }
-        } catch (e) { Alert.alert('Erreur', "Impossible d'accéder à la source d'image"); }
+        } catch (e) {
+            Alert.alert('Erreur', "Impossible d'accéder à la source d'image");
+        }
     };
 
     const removeImage = () => {
-        // null = suppression explicite (sera traduit en remove_image=1 si l'image venait du serveur)
+        // null = suppression explicite (sera traduit en remove_image=1)
         setField('image', form.image?.isFromServer ? null : undefined);
     };
 
@@ -183,17 +185,27 @@ const ProductFormScreen = () => {
                 borne_active: form.borne_active,
                 bornes: form.bornes,
                 partner_id: form.partner_id || null,
-                // undefined -> inchangée, null -> supprimée, objet -> nouveau fichier
-                image: form.image?.isFromServer
-                    ? undefined
-                    : form.image === null
-                        ? null
-                        : form.image,
-                remove_image: form.image === null,
             };
 
-            if (isEdit) await updateProduct(existing.id, payload, navigation);
-            else await createProduct(payload, navigation);
+            // Gérer l'image
+            if (form.image === null) {
+                // Suppression explicite
+                payload.remove_image = true;
+            } else if (form.image && !form.image.isFromServer) {
+                // Nouvelle image à uploader
+                payload.image = {
+                    uri: form.image.uri,
+                    name: form.image.name || 'photo.jpg',
+                    type: form.image.type || 'image/jpeg',
+                };
+            }
+            // Si form.image est undefined ou a isFromServer=true, on ne fait rien
+
+            if (isEdit) {
+                await updateProduct(existing.id, payload, navigation);
+            } else {
+                await createProduct(payload, navigation);
+            }
             navigation.goBack();
         } catch (e) {
             Alert.alert('Erreur', e.message || 'Une erreur est survenue');
