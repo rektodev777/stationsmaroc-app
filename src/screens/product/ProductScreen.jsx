@@ -51,7 +51,7 @@ const ProductScreen = () => {
         const q = text.toLowerCase();
         setFiltered(products.filter(p =>
             (p.name || '').toLowerCase().includes(q) ||
-            (p.category?.name || '').toLowerCase().includes(q)
+            (p.sub_category?.name || '').toLowerCase().includes(q)
         ));
     };
 
@@ -107,6 +107,14 @@ const ProductScreen = () => {
                 <View style={s.info}>
                     <Text style={s.name} numberOfLines={1}>{item.name}</Text>
                     <View style={s.tagRow}>
+                        {/* Afficher uniquement le nom de la sous-catégorie */}
+                        {item.sub_category?.name ? (
+                            <View style={s.tag}>
+                                <Ionicons name="pricetag-outline" size={scaleSize(11)} color={colors.textMuted} />
+                                <Text style={s.tagTxt}>{item.sub_category.name}</Text>
+                            </View>
+                        ) : null}
+
                         <Text style={[s.price, { color: colors.textMuted }]}>
                             {formatCurrency(item.sale_price || item.price)} MAD
                         </Text>
@@ -123,6 +131,7 @@ const ProductScreen = () => {
                                 {item.active ? 'Actif' : 'Inactif'}
                             </Text>
                         </View>
+
                     </View>
                 </View>
 
