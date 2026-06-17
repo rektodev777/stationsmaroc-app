@@ -13,33 +13,33 @@ import { createCategory, updateCategory, getCategoryById } from '../../services/
 import { useAppTheme, scaleSize, scaleFont } from '../../theme/theme';
 import { useAuth } from '../../context/AuthContext';
 import { getPartners } from '../../services/partnerService';
-import FormSkeleton from '../../components/FormSkeleton'
+import FormSkeleton from '../../components/FormSkeleton';
 import { BASE_URL } from '../../constants';
 
 const CategoryFormScreen = () => {
     const navigation = useNavigation();
-    const route      = useRoute();
+    const route = useRoute();
     const { colors, isTablet } = useAppTheme();
     const { hasPermission } = useAuth();
 
     const { categoryId, mode = 'create' } = route.params || {};
-    const isEdit     = mode === 'edit';
+    const isEdit = mode === 'edit';
     const isViewMode = mode === 'view';
 
     const [form, setForm] = useState({
-        name:         '',
-        partner_id:   null,
-        active:       true,
-        image:        null,
-        remove_image: false,
+        name: '',
+        partner_id: null,
+        active: true,
+        // image: undefined -> inchangée | objet {uri,name,type,isFromServer?} -> fichier | null -> supprimée
+        image: undefined,
     });
     const [partners, setPartners] = useState([]);
     const [subCategories, setSubCategories] = useState([]);
     const [productsBySubCat, setProductsBySubCat] = useState({});
     const [expandedSubCat, setExpandedSubCat] = useState(null);
-    const [loading,    setLoading]    = useState(!!categoryId);
+    const [loading, setLoading] = useState(!!categoryId);
     const [submitting, setSubmitting] = useState(false);
-    const [errors,     setErrors]     = useState({});
+    const [errors, setErrors] = useState({});
     const [modalVisible, setModalVisible] = useState(false);
     const [showPartnerPicker, setShowPartnerPicker] = useState(false);
 
@@ -50,7 +50,7 @@ const CategoryFormScreen = () => {
                     const p = await getPartners();
                     setPartners(p || []);
                 }
-            } catch (_) {}
+            } catch (_) { }
         })();
     }, []);
 
@@ -63,13 +63,17 @@ const CategoryFormScreen = () => {
                 setSubCategories(data?.subCategories || []);
                 setProductsBySubCat(data?.products || {});
                 setForm({
-                    name:       cat.name   || '',
+                    name: cat.name || '',
                     partner_id: cat.partner_id || null,
-                    active:     cat.active === true || cat.active === 1,
-                    image:  cat.image
-                        ? { uri: `${BASE_URL}${cat.image.startsWith('/') ? '' : '/'}${cat.image}`, name: cat.image.split('/').pop(), type: 'image/jpeg', isFromServer: true }
-                        : null,
-                    remove_image: false,
+                    active: cat.active === true || cat.active === 1,
+                    image: cat.image
+                        ? {
+                            uri: `${BASE_URL}${cat.image.startsWith('/') ? '' : '/'}${cat.image}`,
+                            name: cat.image.split('/').pop(),
+                            type: 'image/jpeg',
+                            isFromServer: true,
+                        }
+                        : undefined,
                 });
             } catch (e) {
                 Alert.alert('Erreur', e.message);
@@ -99,17 +103,19 @@ const CategoryFormScreen = () => {
             if (!result.canceled && result.assets?.[0]) {
                 const asset = result.assets[0];
                 setField('image', {
-                    uri:  asset.uri,
+                    uri: asset.uri,
                     name: asset.fileName || `image_${Date.now()}.jpg`,
                     type: asset.mimeType || 'image/jpeg',
                 });
-                setField('remove_image', false);
             }
-        } catch (e) { Alert.alert('Erreur', "Impossible d'accéder à la source d'image"); }
+        } catch (e) {
+            Alert.alert('Erreur', "Impossible d'accéder à la source d'image");
+        }
     };
 
     const removeImage = () => {
-        setForm(p => ({ ...p, image: null, remove_image: !!p.image?.isFromServer }));
+        // null = suppression explicite (sera traduit en remove_image=1 si l'image venait du serveur)
+        setField('image', form.image?.isFromServer ? null : undefined);
     };
 
     const validate = () => {
@@ -119,30 +125,33 @@ const CategoryFormScreen = () => {
         return Object.keys(e).length === 0;
     };
 
-    const buildFormData = () => {
-        const fd = new FormData();
-        fd.append('name', form.name.trim());
-        if (form.partner_id) fd.append('partner_id', form.partner_id);
-        fd.append('active', form.active ? '1' : '0');
-        if (form.image && !form.image.isFromServer) {
-            fd.append('image', { uri: form.image.uri, name: form.image.name, type: form.image.type });
-        }
-        if (form.remove_image) {
-            fd.append('remove_image', '1');
-        }
-        return fd;
-    };
-
     const handleSubmit = async () => {
         if (isViewMode || !validate()) return;
         setSubmitting(true);
         try {
-            const fd = buildFormData();
-            if (isEdit) await updateCategory(categoryId, fd, navigation);
-            else        await createCategory(fd, navigation);
+            const payload = {
+                name: form.name.trim(),
+                active: form.active,
+                partner_id: form.partner_id,
+                // undefined -> inchangée, null -> supprimée, objet -> nouveau fichier
+                image: form.image?.isFromServer
+                    ? undefined
+                    : form.image === null
+                        ? null
+                        : form.image,
+            };
+
+            if (isEdit) {
+                await updateCategory(categoryId, payload);
+            } else {
+                await createCategory(payload);
+            }
             navigation.goBack();
-        } catch (e) { Alert.alert('Erreur', e.message); }
-        finally     { setSubmitting(false); }
+        } catch (e) {
+            Alert.alert('Erreur', e.message);
+        } finally {
+            setSubmitting(false);
+        }
     };
 
     const s = makeStyles(colors, scaleSize, scaleFont, isTablet);
@@ -412,17 +421,17 @@ const makeStyles = (colors, scaleSize, scaleFont, isTablet) => StyleSheet.create
         flexDirection: 'row', alignItems: 'center',
         backgroundColor: colors.inputBg,
         borderRadius: scaleSize(12), borderWidth: 1, borderColor: colors.border,
-        overflow: 'hidden',
+        overflow: 'hidden', marginBottom: scaleSize(14),
     },
-    inputErr:  { borderColor: colors.danger },
+    inputErr: { borderColor: colors.danger },
     inputIcon: {
         width: scaleSize(46), height: scaleSize(50),
         justifyContent: 'center', alignItems: 'center',
         borderRightWidth: 1, borderRightColor: colors.border,
         backgroundColor: colors.primarySoft,
     },
-    input:  { flex: 1, fontSize: scaleFont(14), paddingHorizontal: scaleSize(13), paddingVertical: scaleSize(14) },
-    errRow: { flexDirection: 'row', alignItems: 'center', gap: scaleSize(4), marginTop: scaleSize(4) },
+    input: { flex: 1, fontSize: scaleFont(14), paddingHorizontal: scaleSize(13), paddingVertical: scaleSize(14) },
+    errRow: { flexDirection: 'row', alignItems: 'center', gap: scaleSize(4), marginTop: scaleSize(4), marginBottom: scaleSize(8) },
     errTxt: { fontSize: scaleFont(12), color: colors.danger, flex: 1 },
     attachBtn: {
         flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
@@ -431,39 +440,36 @@ const makeStyles = (colors, scaleSize, scaleFont, isTablet) => StyleSheet.create
     },
     attachBtnText: { fontSize: scaleFont(14), fontWeight: '600' },
     attachPreview: { borderRadius: scaleSize(12), overflow: 'hidden', position: 'relative' },
-    attachImage:   { width: '100%', height: scaleSize(180), borderRadius: scaleSize(12) },
+    attachImage: { width: '100%', height: scaleSize(180), borderRadius: scaleSize(12) },
     removeAttachBtn: {
         position: 'absolute', top: scaleSize(8), right: scaleSize(8),
         backgroundColor: colors.card, borderRadius: scaleSize(14),
     },
-    switchRow:   { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: scaleSize(4) },
-    switchLeft:  { flexDirection: 'row', alignItems: 'center', gap: scaleSize(10) },
+    switchRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: scaleSize(4), marginBottom: scaleSize(14) },
+    switchLeft: { flexDirection: 'row', alignItems: 'center', gap: scaleSize(10) },
     statusBadge: { flexDirection: 'row', alignItems: 'center', gap: scaleSize(5), borderRadius: scaleSize(8), paddingHorizontal: scaleSize(10), paddingVertical: scaleSize(5) },
-    statusDot:   { width: scaleSize(7), height: scaleSize(7), borderRadius: scaleSize(4) },
-    statusTxt:   { fontSize: scaleFont(13), fontWeight: '600' },
+    statusDot: { width: scaleSize(7), height: scaleSize(7), borderRadius: scaleSize(4) },
+    statusTxt: { fontSize: scaleFont(13), fontWeight: '600' },
     subCatList: { gap: scaleSize(8) },
     subCatItem: {
         flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
         borderRadius: scaleSize(10), borderWidth: 1,
         paddingHorizontal: scaleSize(12), paddingVertical: scaleSize(10),
     },
-    subCatLeft:  { flexDirection: 'row', alignItems: 'center', gap: scaleSize(10), flex: 1 },
-    subCatDot:   { width: scaleSize(28), height: scaleSize(28), borderRadius: scaleSize(8), justifyContent: 'center', alignItems: 'center' },
-    subCatName:  { fontSize: scaleFont(14), fontWeight: '600' },
+    subCatLeft: { flexDirection: 'row', alignItems: 'center', gap: scaleSize(10), flex: 1 },
+    subCatDot: { width: scaleSize(28), height: scaleSize(28), borderRadius: scaleSize(8), justifyContent: 'center', alignItems: 'center' },
+    subCatName: { fontSize: scaleFont(14), fontWeight: '600' },
     subCatStatus: { fontSize: scaleFont(11), marginTop: scaleSize(1) },
     subCatBadge: { borderRadius: scaleSize(6), paddingHorizontal: scaleSize(6), paddingVertical: scaleSize(4) },
     productsContainer: {
         borderRadius: scaleSize(10), borderWidth: 1, marginTop: scaleSize(4),
         marginBottom: scaleSize(8), paddingHorizontal: scaleSize(12), paddingVertical: scaleSize(6),
     },
-    productRow: {
-        flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-        paddingVertical: scaleSize(6),
-    },
+    productRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: scaleSize(6) },
     productLeft: { flexDirection: 'row', alignItems: 'center', gap: scaleSize(8), flex: 1 },
-    productImg:  { width: scaleSize(32), height: scaleSize(32), borderRadius: scaleSize(6) },
+    productImg: { width: scaleSize(32), height: scaleSize(32), borderRadius: scaleSize(6) },
     productImgPlaceholder: { width: scaleSize(32), height: scaleSize(32), borderRadius: scaleSize(6), justifyContent: 'center', alignItems: 'center' },
-    productName:  { fontSize: scaleFont(13), fontWeight: '600' },
+    productName: { fontSize: scaleFont(13), fontWeight: '600' },
     productPrice: { fontSize: scaleFont(11), marginTop: scaleSize(1) },
     statusDotSm: { width: scaleSize(6), height: scaleSize(6), borderRadius: scaleSize(3) },
     pickerBtn: {
@@ -472,7 +478,7 @@ const makeStyles = (colors, scaleSize, scaleFont, isTablet) => StyleSheet.create
         borderWidth: 1, borderColor: colors.border,
         paddingHorizontal: scaleSize(14), paddingVertical: scaleSize(13),
     },
-    pickerBtnText:  { flex: 1, fontSize: scaleFont(14) },
+    pickerBtnText: { flex: 1, fontSize: scaleFont(14) },
     dropdown: {
         borderRadius: scaleSize(12), borderWidth: 1,
         marginBottom: scaleSize(14), overflow: 'hidden', maxHeight: scaleSize(200),
@@ -482,13 +488,13 @@ const makeStyles = (colors, scaleSize, scaleFont, isTablet) => StyleSheet.create
         paddingHorizontal: scaleSize(16), paddingVertical: scaleSize(12),
         borderBottomWidth: 1, borderBottomColor: colors.border,
     },
-    dropdownText:   { fontSize: scaleFont(14) },
+    dropdownText: { fontSize: scaleFont(14) },
     radioOuter: {
         width: scaleSize(20), height: scaleSize(20), borderRadius: scaleSize(10),
         borderWidth: 2, borderColor: colors.border,
         justifyContent: 'center', alignItems: 'center',
     },
-    radioInner:  { width: scaleSize(10), height: scaleSize(10), borderRadius: scaleSize(5) },
+    radioInner: { width: scaleSize(10), height: scaleSize(10), borderRadius: scaleSize(5) },
     submitBtn: {
         borderRadius: scaleSize(14), paddingVertical: scaleSize(16),
         alignItems: 'center', marginTop: scaleSize(6),
