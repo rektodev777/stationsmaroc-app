@@ -31,9 +31,31 @@ export const getCategoryById = async (id) => {
     }
 };
 
-export const createCategory = async (formData) => {
+export const createCategory = async (categoryData) => {
     try {
-        const response = await apiClient.post('/categories', formData);
+        const formData = new FormData();
+
+        formData.append('name', categoryData.name);
+        formData.append('active', categoryData.active ? '1' : '0');
+        if (categoryData.partner_id) formData.append('partner_id', categoryData.partner_id);
+
+        // Nouvelle image uniquement si un objet {uri, name, type} est fourni
+        if (categoryData.image) {
+            const fileExtension = categoryData.image.uri.split('.').pop().toLowerCase();
+            const fileName = categoryData.image.name || `category_${Date.now()}.${fileExtension}`;
+
+            formData.append('image', {
+                uri: categoryData.image.uri,
+                name: fileName,
+                type: categoryData.image.type || `image/${fileExtension}`,
+            });
+        }
+
+        const response = await apiClient.post('/categories', formData, {
+            headers: { 'Content-Type': 'multipart/form-data' },
+            timeout: 30000,
+        });
+
         if (!response.data?.success) {
             throw new Error(response.data?.message || 'Échec de la création');
         }
@@ -43,9 +65,35 @@ export const createCategory = async (formData) => {
     }
 };
 
-export const updateCategory = async (id, formData) => {
+export const updateCategory = async (id, categoryData) => {
     try {
-        const response = await apiClient.post(`/categories/${id}`, formData);
+        const formData = new FormData();
+
+        formData.append('name', categoryData.name);
+        formData.append('active', categoryData.active ? '1' : '0');
+        if (categoryData.partner_id) formData.append('partner_id', categoryData.partner_id);
+
+        // image === null  -> suppression explicite
+        // image objet     -> nouveau fichier à uploader
+        // image undefined -> inchangée, on n'envoie rien
+        if (categoryData.image === null) {
+            formData.append('remove_image', '1');
+        } else if (categoryData.image) {
+            const fileExtension = categoryData.image.uri.split('.').pop().toLowerCase();
+            const fileName = categoryData.image.name || `category_${Date.now()}.${fileExtension}`;
+
+            formData.append('image', {
+                uri: categoryData.image.uri,
+                name: fileName,
+                type: categoryData.image.type || `image/${fileExtension}`,
+            });
+        }
+
+        const response = await apiClient.post(`/categories/${id}`, formData, {
+            headers: { 'Content-Type': 'multipart/form-data' },
+            timeout: 30000,
+        });
+
         if (!response.data?.success) {
             throw new Error(response.data?.message || 'Échec de la mise à jour');
         }

@@ -7,7 +7,7 @@ export const getSubCategories = async () => {
         return {
             success: true,
             subCategories: Array.isArray(d.subCategories) ? d.subCategories : [],
-            categories:    Array.isArray(d.categories)    ? d.categories    : [],
+            categories: Array.isArray(d.categories) ? d.categories : [],
         };
     } catch (error) {
         return {
@@ -37,15 +37,21 @@ export const getSubCategoryById = async (id) => {
 
 export const createSubCategory = async (formData) => {
     try {
-        const response = await apiClient.post('/subcategories', formData);
+        const response = await apiClient.post('/subcategories', formData, {
+            headers: { 'Content-Type': 'multipart/form-data' },
+            timeout: 30000,
+        });
 
         if (!response.data?.success) {
-            throw new Error(response.data?.message || 'Échec de la création');
+            return {
+                success: false,
+                message: response.data?.message || 'Échec de la création',
+            };
         }
 
-        return response.data;
+        return { success: true, data: response.data.data };
     } catch (error) {
-        console.error('Erreur lors de la création:', error);
+        console.error('Erreur lors de la création:', error.response?.data || error.message);
         return {
             success: false,
             errors: error.response?.data?.errors || {},
@@ -56,14 +62,21 @@ export const createSubCategory = async (formData) => {
 
 export const updateSubCategory = async (id, formData) => {
     try {
-        const response = await apiClient.post(`/subcategories/${id}`, formData);
+        const response = await apiClient.post(`/subcategories/${id}`, formData, {
+            headers: { 'Content-Type': 'multipart/form-data' },
+            timeout: 30000,
+        });
 
-        return {
-            success: true,
-            data: response.data.data
-        };
+        if (!response.data?.success) {
+            return {
+                success: false,
+                message: response.data?.message || 'Échec de la mise à jour',
+            };
+        }
+
+        return { success: true, data: response.data.data };
     } catch (error) {
-        console.error('Erreur lors de la mise à jour:', error);
+        console.error('Erreur lors de la mise à jour:', error.response?.data || error.message);
         return {
             success: false,
             errors: error.response?.data?.errors || {},
@@ -71,22 +84,6 @@ export const updateSubCategory = async (id, formData) => {
         };
     }
 };
-
-// export const updateSubCategory = async (id, formData) => {
-//     try {
-//         const headers = {
-//             ...(await getAuthHeaders()),
-//             'Content-Type': 'multipart/form-data',
-//         };
-
-//         // Pour Laravel qui attend PUT via POST avec _method
-//         const data = new FormData();
-//         for (let key in formData) {
-//             data.append(key, formData[key]);
-//         }
-//         data.append('_method', 'PUT');
-
-
 
 export const deleteSubCategory = async (id) => {
     try {
