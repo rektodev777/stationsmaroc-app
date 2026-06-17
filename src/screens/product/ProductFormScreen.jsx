@@ -26,22 +26,24 @@ const ProductFormScreen = () => {
 
     const { mode = 'create' } = route.params || {};
     const existing = route.params?.product || null;
-    const isView   = mode === 'view';
-    const isEdit   = mode === 'edit';
+    const isView = mode === 'view';
+    const isEdit = mode === 'edit';
     const canViewAll = hasPermission('all');
 
     const [form, setForm] = useState({
         sub_category_id: existing?.sub_category_id?.toString() || '',
-        name:            existing?.name || '',
-        description:     existing?.description || '',
-        purchase_price:  existing?.purchase_price?.toString() || '',
-        sale_price:      existing?.sale_price?.toString() || '',
-        image:           existing?.image ? { uri: `${BASE_URL}${existing.image.startsWith('/') ? '' : '/'}${existing.image}`, name: existing.image.split('/').pop(), type: 'image/jpeg', isFromServer: true } : null,
-        remove_image:    false,
-        active:          existing?.active !== undefined ? existing.active : true,
-        borne_active:    existing?.borne_active !== undefined ? existing.borne_active : true,
-        bornes:          existing?.bornes ? (Array.isArray(existing.bornes) ? existing.bornes.map(b => b.id) : []) : [],
-        partner_id:      existing?.partner_id || '',
+        name: existing?.name || '',
+        description: existing?.description || '',
+        purchase_price: existing?.purchase_price?.toString() || '',
+        sale_price: existing?.sale_price?.toString() || '',
+        // undefined -> inchangée | objet {uri,name,type,isFromServer?} -> fichier | null -> supprimée
+        image: existing?.image
+            ? { uri: `${BASE_URL}${existing.image.startsWith('/') ? '' : '/'}${existing.image}`, name: existing.image.split('/').pop(), type: 'image/jpeg', isFromServer: true }
+            : undefined,
+        active: existing?.active !== undefined ? existing.active : true,
+        borne_active: existing?.borne_active !== undefined ? existing.borne_active : true,
+        bornes: existing?.bornes ? (Array.isArray(existing.bornes) ? existing.bornes.map(b => b.id) : []) : [],
+        partner_id: existing?.partner_id || '',
     });
 
     const [subCategories, setSubCategories] = useState([]);
@@ -65,7 +67,7 @@ const ProductFormScreen = () => {
                 const subs = Array.isArray(sc) ? sc : (sc?.subCategories || []);
                 setSubCategories(subs);
                 setAllBornes(Array.isArray(br) ? br : []);
-            } catch (_) {}
+            } catch (_) { }
         })();
     }, []);
 
@@ -75,7 +77,7 @@ const ProductFormScreen = () => {
             try {
                 const p = await getPartners();
                 setPartners(Array.isArray(p) ? p : []);
-            } catch (_) {}
+            } catch (_) { }
         })();
     }, [canViewAll]);
 
@@ -99,15 +101,16 @@ const ProductFormScreen = () => {
                 setForm(f => ({
                     ...f,
                     sub_category_id: p.sub_category_id?.toString() || '',
-                    name:            p.name || '',
-                    description:     p.description || '',
-                    purchase_price:  p.purchase_price?.toString() || '',
-                    sale_price:      p.sale_price?.toString() || '',
-                    image:           p.image ? { uri: `${BASE_URL}${p.image.startsWith('/') ? '' : '/'}${p.image}`, name: p.image.split('/').pop(), type: 'image/jpeg', isFromServer: true } : null,
-                    remove_image:    false,
-                    active:          p.active !== undefined ? p.active : true,
-                    borne_active:    p.borne_active !== undefined ? p.borne_active : true,
-                    bornes:          p.bornes ? (Array.isArray(p.bornes) ? p.bornes.map(b => b.id) : []) : [],
+                    name: p.name || '',
+                    description: p.description || '',
+                    purchase_price: p.purchase_price?.toString() || '',
+                    sale_price: p.sale_price?.toString() || '',
+                    image: p.image
+                        ? { uri: `${BASE_URL}${p.image.startsWith('/') ? '' : '/'}${p.image}`, name: p.image.split('/').pop(), type: 'image/jpeg', isFromServer: true }
+                        : undefined,
+                    active: p.active !== undefined ? p.active : true,
+                    borne_active: p.borne_active !== undefined ? p.borne_active : true,
+                    bornes: p.bornes ? (Array.isArray(p.bornes) ? p.bornes.map(b => b.id) : []) : [],
                 }));
             } catch (e) {
                 Alert.alert('Erreur', e.message);
@@ -143,25 +146,25 @@ const ProductFormScreen = () => {
             if (!result.canceled && result.assets?.[0]) {
                 const asset = result.assets[0];
                 setField('image', {
-                    uri:  asset.uri,
+                    uri: asset.uri,
                     name: asset.fileName || `image_${Date.now()}.jpg`,
                     type: asset.mimeType || 'image/jpeg',
                 });
-                setField('remove_image', false);
             }
         } catch (e) { Alert.alert('Erreur', "Impossible d'accéder à la source d'image"); }
     };
 
     const removeImage = () => {
-        setForm(p => ({ ...p, image: null, remove_image: !!p.image?.isFromServer }));
+        // null = suppression explicite (sera traduit en remove_image=1 si l'image venait du serveur)
+        setField('image', form.image?.isFromServer ? null : undefined);
     };
 
     const validate = () => {
         const e = {};
-        if (!form.name.trim())                e.name = 'Nom requis';
-        if (!form.sub_category_id)            e.sub_category_id = 'Sous-catégorie requise';
+        if (!form.name.trim()) e.name = 'Nom requis';
+        if (!form.sub_category_id) e.sub_category_id = 'Sous-catégorie requise';
         if (!form.purchase_price || isNaN(form.purchase_price)) e.purchase_price = 'Prix d\'achat invalide';
-        if (!form.sale_price || isNaN(form.sale_price))         e.sale_price = 'Prix de vente invalide';
+        if (!form.sale_price || isNaN(form.sale_price)) e.sale_price = 'Prix de vente invalide';
         setErrors(e);
         return Object.keys(e).length === 0;
     };
@@ -171,12 +174,26 @@ const ProductFormScreen = () => {
         setSubmitting(true);
         try {
             const payload = {
-                ...form,
+                sub_category_id: form.sub_category_id,
+                name: form.name.trim(),
+                description: form.description,
                 purchase_price: parseFloat(form.purchase_price),
-                sale_price:     parseFloat(form.sale_price),
+                sale_price: parseFloat(form.sale_price),
+                active: form.active,
+                borne_active: form.borne_active,
+                bornes: form.bornes,
+                partner_id: form.partner_id || null,
+                // undefined -> inchangée, null -> supprimée, objet -> nouveau fichier
+                image: form.image?.isFromServer
+                    ? undefined
+                    : form.image === null
+                        ? null
+                        : form.image,
+                remove_image: form.image === null,
             };
+
             if (isEdit) await updateProduct(existing.id, payload, navigation);
-            else        await createProduct(payload, navigation);
+            else await createProduct(payload, navigation);
             navigation.goBack();
         } catch (e) {
             Alert.alert('Erreur', e.message || 'Une erreur est survenue');
@@ -189,7 +206,6 @@ const ProductFormScreen = () => {
 
     const selectedSub = subCategories.find(c => c.id?.toString() === form.sub_category_id?.toString());
     const selectedBornes = allBornes.filter(b => form.bornes.includes(b.id));
-    const borneFilter = form.borne_active && form.bornes;
 
     if (loading) return (
         <SafeAreaView style={s.container}>
@@ -447,7 +463,7 @@ const ProductFormScreen = () => {
                         )}
 
                         {/* Bornes multi-select (only when borne_active) */}
-                        {(isView ? form.borne_active : form.borne_active) && (
+                        {form.borne_active && (
                             <>
                                 <FormLabel label="Borne(s)" />
                                 {isView ? (
@@ -541,8 +557,8 @@ const ProductFormScreen = () => {
 };
 
 const makeStyles = (colors, scaleSize, scaleFont, isTablet) => StyleSheet.create({
-    container:     { flex: 1, backgroundColor: colors.background },
-    loader:        { flex: 1, justifyContent: 'center', alignItems: 'center' },
+    container: { flex: 1, backgroundColor: colors.background },
+    loader: { flex: 1, justifyContent: 'center', alignItems: 'center' },
     inputRow: {
         flexDirection: 'row', alignItems: 'center',
         backgroundColor: colors.inputBg, borderRadius: scaleSize(12),
@@ -550,8 +566,8 @@ const makeStyles = (colors, scaleSize, scaleFont, isTablet) => StyleSheet.create
         paddingHorizontal: scaleSize(14), paddingVertical: scaleSize(12),
         marginBottom: scaleSize(14),
     },
-    inputError:    { borderColor: colors.danger },
-    input:         { flex: 1, fontSize: scaleFont(14) },
+    inputError: { borderColor: colors.danger },
+    input: { flex: 1, fontSize: scaleFont(14) },
     currencyLabel: { fontSize: scaleFont(13), fontWeight: '600', marginLeft: scaleSize(8) },
     pickerBtn: {
         flexDirection: 'row', alignItems: 'center',
@@ -600,8 +616,8 @@ const makeStyles = (colors, scaleSize, scaleFont, isTablet) => StyleSheet.create
     },
     imagePickerTxt: { fontSize: scaleFont(14) },
     imagePreviewWrap: { borderRadius: scaleSize(12), overflow: 'hidden', position: 'relative', marginBottom: scaleSize(14) },
-    imagePreview:     { width: '100%', height: scaleSize(180), borderRadius: scaleSize(12) },
-    imageRemoveBtn:   { position: 'absolute', top: scaleSize(8), right: scaleSize(8) },
+    imagePreview: { width: '100%', height: scaleSize(180), borderRadius: scaleSize(12) },
+    imageRemoveBtn: { position: 'absolute', top: scaleSize(8), right: scaleSize(8) },
     switchRow: {
         flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
         backgroundColor: colors.inputBg, borderRadius: scaleSize(12),
@@ -610,10 +626,10 @@ const makeStyles = (colors, scaleSize, scaleFont, isTablet) => StyleSheet.create
         marginBottom: scaleSize(14),
     },
     statusBadge: { flexDirection: 'row', alignItems: 'center', gap: scaleSize(5), borderRadius: scaleSize(8), paddingHorizontal: scaleSize(10), paddingVertical: scaleSize(5) },
-    statusDot:   { width: scaleSize(7), height: scaleSize(7), borderRadius: scaleSize(4) },
-    statusTxt:   { fontSize: scaleFont(13), fontWeight: '600' },
-    borneChips:  { flexDirection: 'row', flexWrap: 'wrap', gap: scaleSize(6), marginBottom: scaleSize(14) },
-    borneChip:   { borderRadius: scaleSize(8), borderWidth: 1, paddingHorizontal: scaleSize(10), paddingVertical: scaleSize(5), flexDirection: 'row', alignItems: 'center' },
+    statusDot: { width: scaleSize(7), height: scaleSize(7), borderRadius: scaleSize(4) },
+    statusTxt: { fontSize: scaleFont(13), fontWeight: '600' },
+    borneChips: { flexDirection: 'row', flexWrap: 'wrap', gap: scaleSize(6), marginBottom: scaleSize(14) },
+    borneChip: { borderRadius: scaleSize(8), borderWidth: 1, paddingHorizontal: scaleSize(10), paddingVertical: scaleSize(5), flexDirection: 'row', alignItems: 'center' },
     borneChipText: { fontSize: scaleFont(12), fontWeight: '600' },
     submitBtn: {
         borderRadius: scaleSize(14), paddingVertical: scaleSize(16),

@@ -1,13 +1,7 @@
 import React from 'react';
-import {
-    View, Text, StyleSheet, TouchableOpacity,
-    ScrollView, Switch, Platform,
-} from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Switch, Platform, } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import {
-    Ionicons, MaterialCommunityIcons,
-    MaterialIcons, FontAwesome,
-} from '@expo/vector-icons';
+import { Ionicons, MaterialCommunityIcons, MaterialIcons, FontAwesome, } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import { useAuth } from '../../context/AuthContext';
 import { useAppTheme, scaleSize, scaleFont } from '../../theme/theme';
