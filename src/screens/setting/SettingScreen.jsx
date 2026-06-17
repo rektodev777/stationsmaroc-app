@@ -141,9 +141,9 @@ const SettingScreen = () => {
                 {/* {hasPermission('transactions') && (
                     <MI icon="credit-card" label="Crédits" onPress={nav('Transaction')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isFA />
                 )} */}
-                {/* {hasPermission('customers') && (
+                {hasPermission('customers') && (
                     <MI icon="people-alt" label="Clients" onPress={nav('Customer')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMI />
-                )} */}
+                )}
 
 
                 {/* Admin */}
