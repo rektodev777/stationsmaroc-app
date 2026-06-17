@@ -18,7 +18,7 @@ import DatePickerField from '../../components/DatePickerField';
 const PAYMENT_MODES = [
     { label: 'Espèce',            value: 'espece',   icon: 'cash-outline' },
     { label: 'Chèque',            value: 'cheque',   icon: 'document-text-outline' },
-    { label: 'Virement bancaire', value: 'virement', icon: 'swap-horizontal-outline' },
+    { label: 'Virement', value: 'virement', icon: 'swap-horizontal-outline' },
 ];
 
 const PurchaseFormScreen = () => {
@@ -348,11 +348,6 @@ const PurchaseFormScreen = () => {
                                 </View>
                             )}
                         </View>
-
-                        {/* <View style={[s.totalRow, { backgroundColor: colors.primary + '08', borderColor: colors.primary + '30', marginTop: scaleSize(12) }]}>
-                            <Text style={[s.totalLabel, { color: colors.textSecondary }]}>Total TTC</Text>
-                            <Text style={[s.totalValue, { color: colors.primary }]}>{totalAmount} MAD</Text>
-                        </View> */}
 
                         <View style={{ height: scaleSize(12) }} />
                         <FormLabel label="Total TTC (calculé)" />

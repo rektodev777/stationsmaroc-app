@@ -1,6 +1,6 @@
 import { SafeAreaView } from 'react-native-safe-area-context';
 import React, { useState, useCallback, useMemo } from 'react';
-import { View, Text, FlatList, TouchableOpacity, ActivityIndicator, TextInput, RefreshControl, Alert, StyleSheet,  } from 'react-native';
+import { View, Text, FlatList, TouchableOpacity, ActivityIndicator, TextInput, RefreshControl, Alert, StyleSheet, } from 'react-native';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { getPurchases, deletePurchase } from '../../services/purchaseService';
@@ -13,9 +13,9 @@ import FloatingActionButton from '../../components/FloatingActionButton';
 import ListSkeleton from '../../components/ListSkeleton';
 
 const STATUS_CONFIG = {
-    paid:             { label: 'Payé',             color: '#059669', bg: '#D1FAE5' },
-    partially_paid:   { label: 'Partiel',          color: '#D97706', bg: '#FEF3C7' },
-    unpaid:           { label: 'Non payé',         color: '#DC2626', bg: '#FEE2E2' },
+    paid: { label: 'Payé', color: '#059669', bg: '#D1FAE5' },
+    partially_paid: { label: 'Partiel', color: '#D97706', bg: '#FEF3C7' },
+    unpaid: { label: 'Non payé', color: '#DC2626', bg: '#FEE2E2' },
 };
 
 const PurchaseScreen = () => {
@@ -23,13 +23,13 @@ const PurchaseScreen = () => {
     const { colors, isTablet } = useAppTheme();
     const { user: currentUser, hasPermission } = useAuth();
 
-    const [purchases,    setPurchases]    = useState([]);
-    const [loading,      setLoading]      = useState(true);
-    const [refreshing,   setRefreshing]   = useState(false);
-    const [searchText,   setSearchText]   = useState('');
+    const [purchases, setPurchases] = useState([]);
+    const [loading, setLoading] = useState(true);
+    const [refreshing, setRefreshing] = useState(false);
+    const [searchText, setSearchText] = useState('');
     const [selectedItem, setSelectedItem] = useState(null);
     const [optionsVisible, setOptionsVisible] = useState(false);
-    const [deleteItem,   setDeleteItem]   = useState(null);
+    const [deleteItem, setDeleteItem] = useState(null);
 
     const canManage = hasPermission('purchases');
 
@@ -88,9 +88,9 @@ const PurchaseScreen = () => {
 
     const formatDate = (d) => {
         const date = new Date(d);
-        return date.getDate().toString().padStart(2,'0') + '/' +
-               (date.getMonth()+1).toString().padStart(2,'0') + '/' +
-               date.getFullYear();
+        return date.getDate().toString().padStart(2, '0') + '/' +
+            (date.getMonth() + 1).toString().padStart(2, '0') + '/' +
+            date.getFullYear();
     };
 
     const s = makeStyles(colors, scaleSize, scaleFont, isTablet);
@@ -142,7 +142,9 @@ const PurchaseScreen = () => {
                         </View>
                         <View style={s.metaChip}>
                             <Ionicons name="cube-outline" size={scaleSize(12)} color={colors.textMuted} />
-                            <Text style={s.metaText}>Qté: {item.quantity || 0}</Text>
+                            <Text style={s.metaText}>
+                                Qté: {Number(item.quantity || 0).toFixed(2)}
+                            </Text>
                         </View>
                         <View style={[s.statusBadge, { backgroundColor: st.bg }]}>
                             <Text style={[s.statusText, { color: st.color }]}>{st.label}</Text>
@@ -160,8 +162,8 @@ const PurchaseScreen = () => {
             {/* Stats bar */}
             <View style={s.statsBar}>
                 {[
-                    { label: 'Total',    val: purchases.length,                                          color: colors.primary },
-                    { label: 'Payés',    val: purchases.filter(p => (p.status || p.payment_status) === 'paid').length, color: '#059669' },
+                    { label: 'Total', val: purchases.length, color: colors.primary },
+                    { label: 'Payés', val: purchases.filter(p => (p.status || p.payment_status) === 'paid').length, color: '#059669' },
                     { label: 'En cours', val: purchases.filter(p => (p.status || p.payment_status) !== 'paid').length, color: '#DC2626' },
                 ].map(st => (
                     <View key={st.label} style={s.statItem}>
@@ -246,15 +248,15 @@ const PurchaseScreen = () => {
 };
 
 const makeStyles = (colors, scaleSize, scaleFont, isTablet) => StyleSheet.create({
-    container:   { flex: 1, backgroundColor: colors.background },
+    container: { flex: 1, backgroundColor: colors.background },
     statsBar: {
         flexDirection: 'row', backgroundColor: colors.card,
         borderBottomWidth: 1, borderBottomColor: colors.border,
         paddingVertical: scaleSize(12),
     },
-    statItem:    { flex: 1, alignItems: 'center' },
-    statNum:     { fontSize: scaleFont(20), fontWeight: '800' },
-    statLabel:   { fontSize: scaleFont(11), color: colors.textMuted, marginTop: scaleSize(2) },
+    statItem: { flex: 1, alignItems: 'center' },
+    statNum: { fontSize: scaleFont(20), fontWeight: '800' },
+    statLabel: { fontSize: scaleFont(11), color: colors.textMuted, marginTop: scaleSize(2) },
     searchWrap: {
         flexDirection: 'row', alignItems: 'center',
         backgroundColor: colors.card, borderRadius: scaleSize(12),
@@ -263,7 +265,7 @@ const makeStyles = (colors, scaleSize, scaleFont, isTablet) => StyleSheet.create
         borderWidth: 1, borderColor: colors.border, elevation: 1,
     },
     searchInput: { flex: 1, fontSize: scaleFont(14), color: colors.text },
-    loader:      { flex: 1, justifyContent: 'center', alignItems: 'center' },
+    loader: { flex: 1, justifyContent: 'center', alignItems: 'center' },
     card: {
         flexDirection: 'row', backgroundColor: colors.card,
         borderRadius: scaleSize(16), marginBottom: scaleSize(10),
@@ -272,26 +274,26 @@ const makeStyles = (colors, scaleSize, scaleFont, isTablet) => StyleSheet.create
         shadowColor: '#000', shadowOffset: { width: 0, height: 2 },
         shadowOpacity: 0.06, shadowRadius: 6,
     },
-    cardAccent:  { width: scaleSize(4) },
-    cardBody:    { flex: 1, padding: scaleSize(14) },
-    cardRow:     { flexDirection: 'row', alignItems: 'center' },
+    cardAccent: { width: scaleSize(4) },
+    cardBody: { flex: 1, padding: scaleSize(14) },
+    cardRow: { flexDirection: 'row', alignItems: 'center' },
     supplierAvatar: {
         width: scaleSize(40), height: scaleSize(40),
         borderRadius: scaleSize(12), justifyContent: 'center',
         alignItems: 'center', marginRight: scaleSize(10),
     },
     supplierLetter: { fontSize: scaleFont(18), fontWeight: '800' },
-    supplierName:   { fontSize: scaleFont(15), fontWeight: '700', color: colors.text },
-    reference:      { fontSize: scaleFont(12), color: colors.textMuted, marginTop: scaleSize(2) },
-    amount:         { fontSize: scaleFont(17), fontWeight: '800' },
-    currency:       { fontSize: scaleFont(11), color: colors.textMuted },
+    supplierName: { fontSize: scaleFont(15), fontWeight: '700', color: colors.text },
+    reference: { fontSize: scaleFont(12), color: colors.textMuted, marginTop: scaleSize(2) },
+    amount: { fontSize: scaleFont(17), fontWeight: '800' },
+    currency: { fontSize: scaleFont(11), color: colors.textMuted },
     metaChip: {
         flexDirection: 'row', alignItems: 'center',
         backgroundColor: colors.surface2, borderRadius: scaleSize(6),
         paddingHorizontal: scaleSize(8), paddingVertical: scaleSize(4),
         marginRight: scaleSize(6), gap: scaleSize(4),
     },
-    metaText:    { fontSize: scaleFont(11), color: colors.textMuted },
+    metaText: { fontSize: scaleFont(11), color: colors.textMuted },
     partnerBadge: {
         flexDirection: 'row', alignItems: 'center',
         backgroundColor: colors.primary, borderRadius: scaleSize(6),
@@ -300,7 +302,7 @@ const makeStyles = (colors, scaleSize, scaleFont, isTablet) => StyleSheet.create
     },
     partnerText: { fontSize: scaleFont(10), color: '#fff', fontWeight: '600' },
     statusBadge: { borderRadius: scaleSize(20), paddingHorizontal: scaleSize(10), paddingVertical: scaleSize(3), marginLeft: 'auto' },
-    statusText:  { fontSize: scaleFont(11), fontWeight: '700' },
+    statusText: { fontSize: scaleFont(11), fontWeight: '700' },
     empty: {
         flex: 1, justifyContent: 'center', alignItems: 'center',
         paddingTop: scaleSize(60),
@@ -309,8 +311,8 @@ const makeStyles = (colors, scaleSize, scaleFont, isTablet) => StyleSheet.create
         width: scaleSize(80), height: scaleSize(80), borderRadius: scaleSize(40),
         justifyContent: 'center', alignItems: 'center', marginBottom: scaleSize(16),
     },
-    emptyTitle:  { fontSize: scaleFont(18), fontWeight: '700', color: colors.text },
-    emptySub:    { fontSize: scaleFont(13), color: colors.textMuted, marginTop: scaleSize(6) },
+    emptyTitle: { fontSize: scaleFont(18), fontWeight: '700', color: colors.text },
+    emptySub: { fontSize: scaleFont(13), color: colors.textMuted, marginTop: scaleSize(6) },
 });
 
 export default PurchaseScreen;
