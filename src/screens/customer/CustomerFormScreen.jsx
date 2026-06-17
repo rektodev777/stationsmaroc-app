@@ -7,6 +7,7 @@ import Header from '../../components/Header';
 import FormSection from '../../components/FormSection';
 import FormLabel from '../../components/FormLabel';
 import ReadOnlyField from '../../components/ReadOnlyField';
+import InvoiceModal from '../../components/InvoiceModal';
 import { createCustomer, updateCustomer, getCustomerById } from '../../services/customerService';
 import { useAppTheme, scaleSize, scaleFont } from '../../theme/theme';
 import FormSkeleton from '../../components/FormSkeleton';
@@ -37,7 +38,7 @@ const CustomerFormScreen = () => {
         company: existing?.company || '',
         ice: existing?.ice || '',
         rc: existing?.rc || '',
-        if_number: existing?.if || '',
+        if: existing?.if || '',
         address: existing?.address || '',
         city: existing?.city || '',
         country: existing?.country || 'Maroc',
@@ -53,6 +54,7 @@ const CustomerFormScreen = () => {
     const [showDebitFields, setShowDebitFields] = useState(false);
     const [showSubscriptionPicker, setShowSubscriptionPicker] = useState(false);
     const [showPaymentPicker, setShowPaymentPicker] = useState(false);
+    const [invoiceModalVisible, setInvoiceModalVisible] = useState(false);
 
     const [customerData, setCustomerData] = useState(null);
     const [transactionsByMonth, setTransactionsByMonth] = useState([]);
@@ -87,7 +89,7 @@ const CustomerFormScreen = () => {
                         company: customer.company || '',
                         ice: customer.ice || '',
                         rc: customer.rc || '',
-                        if_number: customer.if || '', // Changé de 'if' à 'if_number'
+                        if: customer.if || '',
                         address: customer.address || '',
                         city: customer.city || '',
                         country: customer.country || 'Maroc',
@@ -139,7 +141,7 @@ const CustomerFormScreen = () => {
                 company: form.company || null,
                 ice: form.ice || null,
                 rc: form.rc || null,
-                if: form.if_number || null, // Envoyer 'if' à l'API
+                if: form['if'] || null,
                 address: form.address || null,
                 city: form.city || null,
                 country: form.country || 'Maroc',
@@ -179,7 +181,7 @@ const CustomerFormScreen = () => {
         { label: 'Société', field: 'company', placeholder: 'Nom de la société', icon: 'business-outline', kb: 'default' },
         { label: 'ICE', field: 'ice', placeholder: 'Identifiant Commun de l\'Entreprise', icon: 'document-text-outline', kb: 'default' },
         { label: 'RC', field: 'rc', placeholder: 'Registre de Commerce', icon: 'document-text-outline', kb: 'default' },
-        { label: 'IF', field: 'if_number', placeholder: 'Identifiant Fiscal', icon: 'document-text-outline', kb: 'default' }, // Changé de 'if' à 'if_number'
+        { label: 'IF', field: 'if', placeholder: 'Identifiant Fiscal', icon: 'document-text-outline', kb: 'default' },
         { label: 'Adresse', field: 'address', placeholder: 'Adresse complète', icon: 'location-outline', kb: 'default' },
         { label: 'Ville', field: 'city', placeholder: 'Ville', icon: 'location-outline', kb: 'default' },
         { label: 'Pays', field: 'country', placeholder: 'Pays', icon: 'globe-outline', kb: 'default' },
@@ -202,17 +204,27 @@ const CustomerFormScreen = () => {
                     contentContainerStyle={{ padding: scaleSize(16), paddingBottom: scaleSize(60) }}
                 >
                     <FormSection title="INFORMATIONS" icon="person-outline">
-                        {FIELDS.map(({ label, field, placeholder, icon }) => (
-                            <View key={field}>
-                                <FormLabel label={label} />
-                                <ReadOnlyField icon={icon} value={form[field] || 'Non renseigné'} />
-                            </View>
-                        ))}
+                        {FIELDS.map(({ label, field, icon }) => {
+                            const value = form[field];
+                            let displayValue = value;
+                            if (field === 'if' && !value) {
+                                displayValue = 'Non renseigné';
+                            }
+                            return (
+                                <View key={field}>
+                                    <FormLabel label={label} />
+                                    <ReadOnlyField
+                                        icon={icon}
+                                        value={displayValue || 'Non renseigné'}
+                                    />
+                                </View>
+                            );
+                        })}
                         <FormLabel label="Abonnement" />
                         <ReadOnlyField icon="ribbon-outline" value={form.subscription} />
                     </FormSection>
 
-                    {/* Résumé des comptes centré */}
+                    {/* Résumé des comptes */}
                     <FormSection title="RÉSUMÉ DES COMPTES" icon="cash-outline">
                         <View style={s.summaryRow}>
                             <View style={[s.summaryItem, { backgroundColor: colors.successSoft }]}>
@@ -324,13 +336,36 @@ const CustomerFormScreen = () => {
                         </FormSection>
                     )}
 
-                    <TouchableOpacity
-                        style={[s.submitBtn, { backgroundColor: colors.primary }]}
-                        onPress={() => navigation.goBack()}
-                    >
-                        <Text style={s.submitText}>Retour</Text>
-                    </TouchableOpacity>
+                    {/* Actions : Retour et Facture */}
+                    <View style={s.viewActions}>
+                        <TouchableOpacity
+                            style={[s.submitBtn, { backgroundColor: colors.primary, flex: 1 }]}
+                            onPress={() => navigation.goBack()}
+                        >
+                            <Text style={s.submitText}>Retour</Text>
+                        </TouchableOpacity>
+
+                        {customerData && (
+                            <TouchableOpacity
+                                style={[s.submitBtn, { backgroundColor: colors.success, flex: 1 }]}
+                                onPress={() => setInvoiceModalVisible(true)}
+                            >
+                                <View style={{ flexDirection: 'row', alignItems: 'center', gap: scaleSize(8) }}>
+                                    <Ionicons name="document-text-outline" size={scaleSize(20)} color="#fff" />
+                                    <Text style={s.submitText}>Facture</Text>
+                                </View>
+                            </TouchableOpacity>
+                        )}
+                    </View>
                 </ScrollView>
+
+                {/* Modal Facture */}
+                <InvoiceModal
+                    visible={invoiceModalVisible}
+                    onClose={() => setInvoiceModalVisible(false)}
+                    customerId={customerId}
+                    customerName={customerData?.name}
+                />
             </SafeAreaView>
         );
     }
@@ -659,6 +694,11 @@ const makeStyles = (colors, scaleSize, scaleFont, isTablet) => StyleSheet.create
     monthTotalValue: {
         fontSize: scaleFont(13),
         fontWeight: '700',
+    },
+    viewActions: {
+        flexDirection: 'row',
+        gap: scaleSize(10),
+        marginTop: scaleSize(6),
     },
 });
 
