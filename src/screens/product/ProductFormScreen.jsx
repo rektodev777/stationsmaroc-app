@@ -18,6 +18,24 @@ import FormSkeleton from '../../components/FormSkeleton';
 import { BASE_URL } from '../../constants';
 import { getPartners } from '../../services/partnerService';
 
+// Fonction utilitaire pour convertir les valeurs en booléen
+const toBoolean = (value) => {
+    if (value === null || value === undefined) return true;
+    if (typeof value === 'boolean') return value;
+    if (typeof value === 'number') return value === 1;
+    if (typeof value === 'string') {
+        return value === '1' || value === 'true' || value === 'on';
+    }
+    return Boolean(value);
+};
+
+// Fonction pour nettoyer le nom du fichier
+const sanitizeFileName = (fileName) => {
+    if (!fileName) return `image_${Date.now()}.jpg`;
+    // Remplacer les caractères spéciaux et les espaces
+    return fileName.replace(/[^a-zA-Z0-9._-]/g, '_');
+};
+
 const ProductFormScreen = () => {
     const navigation = useNavigation();
     const route = useRoute();
@@ -30,18 +48,18 @@ const ProductFormScreen = () => {
     const isEdit = mode === 'edit';
     const canViewAll = hasPermission('all');
 
+    // Initialisation du formulaire
     const [form, setForm] = useState({
         sub_category_id: existing?.sub_category_id?.toString() || '',
         name: existing?.name || '',
         description: existing?.description || '',
         purchase_price: existing?.purchase_price?.toString() || '',
         sale_price: existing?.sale_price?.toString() || '',
-        // undefined -> inchangée | objet {uri,name,type,isFromServer?} -> fichier | null -> supprimée
         image: existing?.image
             ? { uri: `${BASE_URL}${existing.image.startsWith('/') ? '' : '/'}${existing.image}`, name: existing.image.split('/').pop(), type: 'image/jpeg', isFromServer: true }
             : undefined,
-        active: existing?.active !== undefined ? existing.active : true,
-        borne_active: existing?.borne_active !== undefined ? existing.borne_active : true,
+        active: toBoolean(existing?.active),
+        borne_active: toBoolean(existing?.borne_active),
         bornes: existing?.bornes ? (Array.isArray(existing.bornes) ? existing.bornes.map(b => b.id) : []) : [],
         partner_id: existing?.partner_id || '',
     });
@@ -108,8 +126,8 @@ const ProductFormScreen = () => {
                     image: p.image
                         ? { uri: `${BASE_URL}${p.image.startsWith('/') ? '' : '/'}${p.image}`, name: p.image.split('/').pop(), type: 'image/jpeg', isFromServer: true }
                         : undefined,
-                    active: p.active !== undefined ? p.active : true,
-                    borne_active: p.borne_active !== undefined ? p.borne_active : true,
+                    active: toBoolean(p.active),
+                    borne_active: toBoolean(p.borne_active),
                     bornes: p.bornes ? (Array.isArray(p.bornes) ? p.bornes.map(b => b.id) : []) : [],
                 }));
             } catch (e) {
@@ -138,16 +156,27 @@ const ProductFormScreen = () => {
             let result;
             if (source === 'camera') {
                 await ImagePicker.requestCameraPermissionsAsync();
-                result = await ImagePicker.launchCameraAsync({ allowsEditing: true, aspect: [4, 3], quality: 0.8 });
+                result = await ImagePicker.launchCameraAsync({
+                    allowsEditing: true,
+                    aspect: [4, 3],
+                    quality: 0.8
+                });
             } else {
                 await ImagePicker.requestMediaLibraryPermissionsAsync();
-                result = await ImagePicker.launchImageLibraryAsync({ allowsEditing: true, aspect: [4, 3], quality: 0.8 });
+                result = await ImagePicker.launchImageLibraryAsync({
+                    allowsEditing: true,
+                    aspect: [4, 3],
+                    quality: 0.8
+                });
             }
             if (!result.canceled && result.assets?.[0]) {
                 const asset = result.assets[0];
+                // Nettoyer le nom du fichier pour éviter les caractères spéciaux
+                const fileName = sanitizeFileName(asset.fileName);
+
                 setField('image', {
                     uri: asset.uri,
-                    name: asset.fileName || `image_${Date.now()}.jpg`,
+                    name: fileName,
                     type: asset.mimeType || 'image/jpeg',
                 });
             }
@@ -157,7 +186,6 @@ const ProductFormScreen = () => {
     };
 
     const removeImage = () => {
-        // null = suppression explicite (sera traduit en remove_image=1)
         setField('image', form.image?.isFromServer ? null : undefined);
     };
 
@@ -181,25 +209,22 @@ const ProductFormScreen = () => {
                 description: form.description,
                 purchase_price: parseFloat(form.purchase_price),
                 sale_price: parseFloat(form.sale_price),
-                active: form.active,
-                borne_active: form.borne_active,
-                bornes: form.bornes,
+                active: toBoolean(form.active),
+                borne_active: toBoolean(form.borne_active),
+                bornes: form.bornes || [],
                 partner_id: form.partner_id || null,
             };
 
             // Gérer l'image
             if (form.image === null) {
-                // Suppression explicite
                 payload.remove_image = true;
             } else if (form.image && !form.image.isFromServer) {
-                // Nouvelle image à uploader
                 payload.image = {
                     uri: form.image.uri,
                     name: form.image.name || 'photo.jpg',
                     type: form.image.type || 'image/jpeg',
                 };
             }
-            // Si form.image est undefined ou a isFromServer=true, on ne fait rien
 
             if (isEdit) {
                 await updateProduct(existing.id, payload, navigation);
@@ -218,6 +243,10 @@ const ProductFormScreen = () => {
 
     const selectedSub = subCategories.find(c => c.id?.toString() === form.sub_category_id?.toString());
     const selectedBornes = allBornes.filter(b => form.bornes.includes(b.id));
+
+    // Valeurs booléennes pour l'affichage
+    const isActive = toBoolean(form.active);
+    const isBorneActive = toBoolean(form.borne_active);
 
     if (loading) return (
         <SafeAreaView style={s.container}>
@@ -432,24 +461,24 @@ const ProductFormScreen = () => {
                             <ReadOnlyField icon="image-outline" value="Aucune image" />
                         )}
 
-                        {/* Active */}
+                        {/* Active - Utilisation de isActive */}
                         <FormLabel label="Statut" />
                         <View style={s.switchRow}>
                             {isView ? (
-                                <View style={[s.statusBadge, { backgroundColor: form.active ? colors.successSoft : colors.dangerSoft }]}>
-                                    <View style={[s.statusDot, { backgroundColor: form.active ? colors.success : colors.danger }]} />
-                                    <Text style={[s.statusTxt, { color: form.active ? colors.success : colors.danger }]}>
-                                        {form.active ? 'Actif' : 'Inactif'}
+                                <View style={[s.statusBadge, { backgroundColor: isActive ? colors.successSoft : colors.dangerSoft }]}>
+                                    <View style={[s.statusDot, { backgroundColor: isActive ? colors.success : colors.danger }]} />
+                                    <Text style={[s.statusTxt, { color: isActive ? colors.success : colors.danger }]}>
+                                        {isActive ? 'Actif' : 'Inactif'}
                                     </Text>
                                 </View>
                             ) : (
                                 <>
                                     <Text style={{ fontSize: scaleFont(14), color: colors.text }}>Produit actif</Text>
                                     <Switch
-                                        value={form.active}
+                                        value={isActive}
                                         onValueChange={v => setField('active', v)}
                                         trackColor={{ false: colors.border, true: colors.primary + '60' }}
-                                        thumbColor={form.active ? colors.primary : colors.textMuted}
+                                        thumbColor={isActive ? colors.primary : colors.textMuted}
                                     />
                                 </>
                             )}
@@ -458,24 +487,24 @@ const ProductFormScreen = () => {
 
                     {/* Bornes */}
                     <FormSection title="CONFIGURATION" icon="cog-outline">
-                        {/* borne_active switch */}
+                        {/* borne_active - Utilisation de isBorneActive */}
                         <FormLabel label="Configurable" />
                         {isView ? (
-                            <ReadOnlyField icon="settings-outline" value={form.borne_active ? 'Actif' : 'Inactif'} />
+                            <ReadOnlyField icon="settings-outline" value={isBorneActive ? 'Actif' : 'Inactif'} />
                         ) : (
                             <View style={s.switchRow}>
                                 <Text style={{ fontSize: scaleFont(14), color: colors.text }}>Produit configurable actif</Text>
                                 <Switch
-                                    value={form.borne_active}
+                                    value={isBorneActive}
                                     onValueChange={v => setField('borne_active', v)}
                                     trackColor={{ false: colors.border, true: colors.primary + '60' }}
-                                    thumbColor={form.borne_active ? colors.primary : colors.textMuted}
+                                    thumbColor={isBorneActive ? colors.primary : colors.textMuted}
                                 />
                             </View>
                         )}
 
                         {/* Bornes multi-select (only when borne_active) */}
-                        {form.borne_active && (
+                        {isBorneActive && (
                             <>
                                 <FormLabel label="Borne(s)" />
                                 {isView ? (
