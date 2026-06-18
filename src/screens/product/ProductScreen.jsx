@@ -19,7 +19,7 @@ const ProductScreen = () => {
     const { user: currentUser, hasPermission } = useAuth();
 
     // 🔥 Permissions spécifiques
-    const canCreate = hasPermission('products.store') || hasPermission('all');
+    const canCreate = hasPermission('products.create') || hasPermission('all');
     const canView = hasPermission('products.show') || hasPermission('all');
     const canEdit = hasPermission('products.edit') || hasPermission('all');
     const canDelete = hasPermission('products.destroy') || hasPermission('all');

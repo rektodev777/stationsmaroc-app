@@ -198,7 +198,7 @@ const SettingScreen = () => {
                 {canViewStatistics && (
                     <>
                         <SL title="STATISTIQUES" s={s} pad={PAD} />
-                        <MI icon="chart-bar" label="Statistiques *" onPress={nav('Statistics')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMC />
+                        <MI icon="chart-bar" label="Statistiques" onPress={nav('Statistics')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMC />
                     </>
                 )}
 

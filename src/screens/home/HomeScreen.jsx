@@ -10,7 +10,7 @@ import { useAuth } from '../../context/AuthContext';
 import { getBalance } from '../../services/balanceService';
 import { getDashboardData } from '../../services/dashboardService';
 import { useAppTheme, scaleSize, scaleFont } from '../../theme/theme';
-import SkeletonLoader from '../../components/SkeletonLoader';
+import SkeletonLoader from '../../components/skeletons/SkeletonLoader';
 import Header from '../../components/Header';
 
 const STATS_CONFIG = [

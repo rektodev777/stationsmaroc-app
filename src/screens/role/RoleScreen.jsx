@@ -26,7 +26,7 @@ const RoleScreen = () => {
     const { hasPermission } = useAuth();
 
     // 🔥 Permissions spécifiques
-    const canCreate = hasPermission('roles.store') || hasPermission('all');
+    const canCreate = hasPermission('roles.create') || hasPermission('all');
     const canView = hasPermission('roles.show') || hasPermission('all');
     const canEdit = hasPermission('roles.edit') || hasPermission('all');
     const canDelete = hasPermission('roles.destroy') || hasPermission('all');

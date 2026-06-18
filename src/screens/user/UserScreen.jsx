@@ -31,7 +31,7 @@ const UserScreen = () => {
     const { hasPermission } = useAuth();
 
     // 🔥 Permissions spécifiques
-    const canCreate = hasPermission('users.store') || hasPermission('all');
+    const canCreate = hasPermission('users.create') || hasPermission('all');
     const canView = hasPermission('users.show') || hasPermission('all');
     const canEdit = hasPermission('users.edit') || hasPermission('all');
     const canDelete = hasPermission('users.destroy') || hasPermission('all');

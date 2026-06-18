@@ -18,7 +18,7 @@ const SaleScreen = () => {
     const { user, hasPermission } = useAuth();
 
     // 🔥 Permissions spécifiques
-    const canCreate = hasPermission('sales.store') || hasPermission('all');
+    const canCreate = hasPermission('sales.create') || hasPermission('all');
     const canView = hasPermission('sales.show') || hasPermission('all');
     const canEdit = hasPermission('sales.edit') || hasPermission('all');
     const canDelete = hasPermission('sales.destroy') || hasPermission('all');

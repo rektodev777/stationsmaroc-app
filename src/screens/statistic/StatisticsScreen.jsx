@@ -1,7 +1,7 @@
 import React, { useState, useCallback, useEffect } from 'react';
 import {
     View, Text, ScrollView, StyleSheet, TouchableOpacity,
-    ActivityIndicator, RefreshControl, useWindowDimensions,
+    RefreshControl, useWindowDimensions,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -14,18 +14,64 @@ import Header from '../../components/Header';
 import BarChartCard from '../../components/charts/BarChartCard';
 import LineChartCard from '../../components/charts/LineChartCard';
 import PieChartCard from '../../components/charts/PieChartCard';
+import StatisticsSkeleton from '../../components/skeletons/StatisticsSkeleton';
 
+// 🔥 Icônes corrigées
 const TABS = [
-    { key: 'purchases', label: 'Achats', icon: 'truck-outline' },
-    { key: 'sales',     label: 'Ventes', icon: 'cart-outline' },
-    { key: 'credits',   label: 'Crédits', icon: 'wallet-outline' },
-    { key: 'balances',  label: 'Balances', icon: 'wallet-outline' },
+    { key: 'purchases', label: 'Achats', icon: 'cart-outline' },
+    { key: 'sales', label: 'Ventes', icon: 'cash-outline' },
+    { key: 'credits', label: 'Crédits', icon: 'card-outline' },
+    { key: 'balances', label: 'Balances', icon: 'wallet-outline' },
 ];
 
 const PURCHASE_SUB_TABS = [
-    { key: 'configurable',    label: 'Configurables' },
+    { key: 'configurable', label: 'Configurables' },
     { key: 'nonConfigurable', label: 'Non configurables' },
 ];
+
+// 🔥 Composant EmptyState pour afficher un message centré avec icône
+const EmptyState = ({ icon, title, subtitle, colors }) => {
+    const s = emptyStateStyles(colors, scaleSize, scaleFont);
+    return (
+        <View style={s.container}>
+            <View style={[s.iconContainer, { backgroundColor: colors.primarySoft }]}>
+                <Ionicons name={icon} size={scaleSize(48)} color={colors.primary} />
+            </View>
+            <Text style={s.title}>{title}</Text>
+            {subtitle && <Text style={s.subtitle}>{subtitle}</Text>}
+        </View>
+    );
+};
+
+const emptyStateStyles = (colors, scaleSize, scaleFont) => StyleSheet.create({
+    container: {
+        flex: 1,
+        justifyContent: 'center',
+        alignItems: 'center',
+        paddingHorizontal: scaleSize(32),
+        minHeight: scaleSize(500),
+    },
+    iconContainer: {
+        width: scaleSize(80),
+        height: scaleSize(80),
+        borderRadius: scaleSize(40),
+        justifyContent: 'center',
+        alignItems: 'center',
+        marginBottom: scaleSize(16),
+    },
+    title: {
+        fontSize: scaleFont(18),
+        fontWeight: '700',
+        color: colors.text,
+        textAlign: 'center',
+        marginBottom: scaleSize(4),
+    },
+    subtitle: {
+        fontSize: scaleFont(14),
+        color: colors.textMuted,
+        textAlign: 'center',
+    },
+});
 
 const StatisticsScreen = () => {
     const navigation = useNavigation();
@@ -70,15 +116,26 @@ const StatisticsScreen = () => {
     if (!hasPermission('statistics')) return (
         <SafeAreaView style={s.container}>
             <Header title="Statistiques" showBackButton />
-            <View style={s.errWrap}>
-                <View style={[s.errIcon, { backgroundColor: colors.dangerSoft }]}>
-                    <Ionicons name="lock-closed-outline" size={scaleSize(36)} color={colors.danger} />
-                </View>
-                <Text style={s.errTitle}>Accès restreint</Text>
-                <Text style={s.errMsg}>Vous n'avez pas la permission de consulter les statistiques.</Text>
+            <View style={{ flex: 1 }}>
+                <EmptyState
+                    icon="lock-closed-outline"
+                    title="Accès restreint"
+                    subtitle="Vous n'avez pas la permission de consulter les statistiques."
+                    colors={colors}
+                />
             </View>
         </SafeAreaView>
     );
+
+    // 🔥 Skeleton Loader
+    if (loading && !refreshing) {
+        return (
+            <SafeAreaView style={s.container}>
+                <Header title="Statistiques" showBackButton />
+                <StatisticsSkeleton />
+            </SafeAreaView>
+        );
+    }
 
     const r = v => Math.round((parseFloat(v) || 0) * 100) / 100;
     const n = v => parseFloat(v) || 0;
@@ -96,6 +153,33 @@ const StatisticsScreen = () => {
             </View>
         </View>
     );
+
+    const processBalancesByMonth = (balancesData) => {
+        if (!balancesData || !balancesData.months) {
+            return { months: [], credits: [], debits: [], charges: [], sales: [], purchases: [] };
+        }
+        return {
+            months: balancesData.months || [],
+            credits: (balancesData.credits || []).map(v => parseFloat(v) || 0),
+            debits: (balancesData.debits || []).map(v => parseFloat(v) || 0),
+            charges: (balancesData.charges || []).map(v => parseFloat(v) || 0),
+            sales: (balancesData.sales || []).map(v => parseFloat(v) || 0),
+            purchases: (balancesData.purchases || []).map(v => parseFloat(v) || 0),
+        };
+    };
+
+    const processBalancesByWeek = (balancesData) => {
+        if (!balancesData || !balancesData.weeks) {
+            return { weeks: [], credits: [], debits: [], cash: [], bank: [] };
+        }
+        return {
+            weeks: balancesData.weeks || [],
+            credits: (balancesData.credits || []).map(v => parseFloat(v) || 0),
+            debits: (balancesData.debits || []).map(v => parseFloat(v) || 0),
+            cash: (balancesData.cash || []).map(v => parseFloat(v) || 0),
+            bank: (balancesData.bank || []).map(v => parseFloat(v) || 0),
+        };
+    };
 
     const renderPurchasesTab = () => {
         const isConfig = activeSubTab === 'configurable';
@@ -128,6 +212,22 @@ const StatisticsScreen = () => {
         const monthlyAmounts = achatsParMois.map(d => r(d.total_amount / 1000));
         const monthlyQtys = achatsParMois.map(d => r(d.total_quantity / 1000));
 
+        const hasData = prixData.length > 0 || dateData.length > 0 || achatsParMois.length > 0;
+
+        // 🔥 Empty state centré avec flex:1
+        if (!hasData) {
+            return (
+                <View style={{ flex: 1 }}>
+                    <EmptyState
+                        icon="cart-outline"
+                        title="Aucune donnée d'achat disponible"
+                        subtitle="Commencez par enregistrer vos premiers achats"
+                        colors={colors}
+                    />
+                </View>
+            );
+        }
+
         return (
             <View>
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.subTabRow}>
@@ -143,7 +243,7 @@ const StatisticsScreen = () => {
                 </ScrollView>
 
                 <View style={s.statsRow}>
-                    {renderStatCard('Total achats', safeStats.totalAchats, CHART_COLORS.red, 'truck-outline')}
+                    {renderStatCard('Total achats', safeStats.totalAchats, CHART_COLORS.red, 'cart-outline')}
                     {renderStatCard('Quantité totale', safeStats.quantiteTotale, CHART_COLORS.blue, 'cube-outline', false)}
                 </View>
 
@@ -165,7 +265,7 @@ const StatisticsScreen = () => {
                     />
                 )}
 
-                {lineDatasets[3] && (
+                {lineDatasets[3] && lineDatasets[3].length > 0 && (
                     <LineChartCard
                         title=""
                         data={lineDatasets[3] || []}
@@ -236,19 +336,37 @@ const StatisticsScreen = () => {
         const monthlyAmounts = ventesParMois.map(d => r(d.total_amount));
         const monthlyQtys = ventesParMois.map(d => r(d.total_quantity));
 
+        const hasData = configurableSales.length > 0 || nonConfigurableSales.length > 0 || ventesParMois.length > 0;
+
+        // 🔥 Empty state centré avec flex:1
+        if (!hasData) {
+            return (
+                <View style={{ flex: 1 }}>
+                    <EmptyState
+                        icon="cash-outline"
+                        title="Aucune donnée de vente disponible"
+                        subtitle="Commencez par enregistrer vos premières ventes"
+                        colors={colors}
+                    />
+                </View>
+            );
+        }
+
         return (
             <View>
                 <View style={s.statsRow}>
-                    {renderStatCard('Total ventes', safeStats.totalVentes, CHART_COLORS.green, 'cart-outline')}
+                    {renderStatCard('Total ventes', safeStats.totalVentes, CHART_COLORS.green, 'cash-outline')}
                     {renderStatCard('Qté vendue', safeStats.quantiteVenteTotale, CHART_COLORS.blue, 'cube-outline', false)}
                 </View>
 
                 <View style={isTablet ? s.pieRow : null}>
-                    <PieChartCard
-                        title="Top ventes - Configurables"
-                        data={pieData1}
-                        donut
-                    />
+                    {pieData1.length > 0 && (
+                        <PieChartCard
+                            title="Top ventes - Configurables"
+                            data={pieData1}
+                            donut
+                        />
+                    )}
                     {pieData2.length > 0 && (
                         <PieChartCard
                             title="Top ventes - Non configurables"
@@ -288,6 +406,22 @@ const StatisticsScreen = () => {
 
         const diff = n(safeStats.totalCredit) - n(safeStats.totalDebit);
 
+        const hasData = creditsByMonth.length > 0 || creditsByWeek.length > 0;
+
+        // 🔥 Empty state centré avec flex:1
+        if (!hasData) {
+            return (
+                <View style={{ flex: 1 }}>
+                    <EmptyState
+                        icon="card-outline"
+                        title="Aucune donnée de crédit disponible"
+                        subtitle="Commencez par enregistrer vos premiers crédits"
+                        colors={colors}
+                    />
+                </View>
+            );
+        }
+
         return (
             <View>
                 <View style={s.tripleRow}>
@@ -324,18 +458,32 @@ const StatisticsScreen = () => {
     };
 
     const renderBalancesTab = () => {
-        const bbm = safeStats.balancesByMonth || {};
-        const months = bbm.months || [];
-        const credits = (bbm.credits || []).map(v => r(v));
-        const debits = (bbm.debits || []).map(v => r(v));
-        const charges = (bbm.charges || []).map(v => r(v));
-        const sales = (bbm.sales || []).map(v => r(v));
-        const purchases = (bbm.purchases || []).map(v => r(v));
+        const bbm = processBalancesByMonth(safeStats.balancesByMonth);
+        const bbw = processBalancesByWeek(safeStats.balancesByWeekly);
+
+        const { months, credits, debits, charges, sales, purchases } = bbm;
+        const { weeks, credits: weekCredits, debits: weekDebits } = bbw;
 
         const shortMonths = months.map(m => {
             const parts = m.split(' ');
             return parts[0] ? parts[0].slice(0, 3) : m;
         });
+
+        const hasData = months.length > 0 || weeks.length > 0;
+
+        // 🔥 Empty state centré avec flex:1
+        if (!hasData) {
+            return (
+                <View style={{ flex: 1 }}>
+                    <EmptyState
+                        icon="wallet-outline"
+                        title="Aucune donnée de balance disponible"
+                        subtitle="Commencez par enregistrer vos transactions"
+                        colors={colors}
+                    />
+                </View>
+            );
+        }
 
         return (
             <View>
@@ -370,6 +518,21 @@ const StatisticsScreen = () => {
                         formatTooltip={v => fmt(v) + ' MAD'}
                     />
                 )}
+
+                {weekCredits.length > 0 && (
+                    <LineChartCard
+                        title="Balance hebdomadaire"
+                        data={weekCredits.map((v, i) => ({ value: v, label: weeks[i] || '' }))}
+                        data2={weekDebits.map((v, i) => ({ value: v, label: weeks[i] || '' }))}
+                        color={CHART_COLORS.green}
+                        color2={CHART_COLORS.red}
+                        height={isTablet ? 260 : 220}
+                        yAxisSuffix=" MAD"
+                        showLegend
+                        legendLabels={['Crédits', 'Débits']}
+                        formatTooltip={v => fmt(v) + ' MAD'}
+                    />
+                )}
             </View>
         );
     };
@@ -378,73 +541,69 @@ const StatisticsScreen = () => {
         <SafeAreaView style={s.container}>
             <Header title="Statistiques" showBackButton />
 
-            {loading && !refreshing ? (
-                <View style={s.loader}><ActivityIndicator size="large" color={colors.primary} /></View>
-            ) : (
-                <ScrollView
-                    showsVerticalScrollIndicator={false}
-                    refreshControl={
-                        <RefreshControl
-                            refreshing={refreshing}
-                            onRefresh={() => { setRefreshing(true); fetchData(false); }}
-                            colors={[colors.primary]}
-                            tintColor={colors.primary}
-                        />
-                    }
-                    contentContainerStyle={{ paddingBottom: scaleSize(40) }}
-                >
-                    <View style={s.summaryBar}>
-                        <View style={s.summaryItem}>
-                            <Text style={[s.summaryVal, { color: colors.success }]}>
-                                {fmt(safeStats.totalVentes)}
-                            </Text>
-                            <Text style={s.summaryLabel}>Ventes</Text>
-                        </View>
-                        <View style={s.summaryDivider} />
-                        <View style={s.summaryItem}>
-                            <Text style={[s.summaryVal, { color: colors.danger }]}>
-                                {fmt(safeStats.totalAchats)}
-                            </Text>
-                            <Text style={s.summaryLabel}>Achats</Text>
-                        </View>
-                        <View style={s.summaryDivider} />
-                        <View style={s.summaryItem}>
-                            <Text style={[s.summaryVal, { color: colors.warning }]}>
-                                {fmt(n(safeStats.totalCredit) - n(safeStats.totalDebit))}
-                            </Text>
-                            <Text style={s.summaryLabel}>Différence</Text>
-                        </View>
+            <ScrollView
+                showsVerticalScrollIndicator={false}
+                refreshControl={
+                    <RefreshControl
+                        refreshing={refreshing}
+                        onRefresh={() => { setRefreshing(true); fetchData(false); }}
+                        colors={[colors.primary]}
+                        tintColor={colors.primary}
+                    />
+                }
+                contentContainerStyle={{ paddingBottom: scaleSize(40) }}
+            >
+                <View style={s.summaryBar}>
+                    <View style={s.summaryItem}>
+                        <Text style={[s.summaryVal, { color: colors.success }]}>
+                            {fmt(safeStats.totalVentes)}
+                        </Text>
+                        <Text style={s.summaryLabel}>Ventes</Text>
                     </View>
+                    <View style={s.summaryDivider} />
+                    <View style={s.summaryItem}>
+                        <Text style={[s.summaryVal, { color: colors.danger }]}>
+                            {fmt(safeStats.totalAchats)}
+                        </Text>
+                        <Text style={s.summaryLabel}>Achats</Text>
+                    </View>
+                    <View style={s.summaryDivider} />
+                    <View style={s.summaryItem}>
+                        <Text style={[s.summaryVal, { color: colors.warning }]}>
+                            {fmt(n(safeStats.totalCredit) - n(safeStats.totalDebit))}
+                        </Text>
+                        <Text style={s.summaryLabel}>Différence</Text>
+                    </View>
+                </View>
 
-                    <ScrollView
-                        horizontal
-                        showsHorizontalScrollIndicator={false}
-                        contentContainerStyle={s.tabRow}
-                    >
-                        {TABS.map(tab => (
-                            <TouchableOpacity
-                                key={tab.key}
-                                style={[s.tab, activeTab === tab.key && s.tabActive]}
-                                onPress={() => setActiveTab(tab.key)}
-                            >
-                                <Ionicons
-                                    name={tab.icon}
-                                    size={scaleSize(isTablet ? 18 : 16)}
-                                    color={activeTab === tab.key ? '#fff' : colors.textMuted}
-                                />
-                                <Text style={[s.tabText, activeTab === tab.key && s.tabTextActive]}>
-                                    {tab.label}
-                                </Text>
-                            </TouchableOpacity>
-                        ))}
-                    </ScrollView>
-
-                    {activeTab === 'purchases' && renderPurchasesTab()}
-                    {activeTab === 'sales' && renderSalesTab()}
-                    {activeTab === 'credits' && renderCreditsTab()}
-                    {activeTab === 'balances' && renderBalancesTab()}
+                <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    contentContainerStyle={s.tabRow}
+                >
+                    {TABS.map(tab => (
+                        <TouchableOpacity
+                            key={tab.key}
+                            style={[s.tab, activeTab === tab.key && s.tabActive]}
+                            onPress={() => setActiveTab(tab.key)}
+                        >
+                            <Ionicons
+                                name={tab.icon}
+                                size={scaleSize(isTablet ? 18 : 16)}
+                                color={activeTab === tab.key ? '#fff' : colors.textMuted}
+                            />
+                            <Text style={[s.tabText, activeTab === tab.key && s.tabTextActive]}>
+                                {tab.label}
+                            </Text>
+                        </TouchableOpacity>
+                    ))}
                 </ScrollView>
-            )}
+
+                {activeTab === 'purchases' && renderPurchasesTab()}
+                {activeTab === 'sales' && renderSalesTab()}
+                {activeTab === 'credits' && renderCreditsTab()}
+                {activeTab === 'balances' && renderBalancesTab()}
+            </ScrollView>
         </SafeAreaView>
     );
 };
@@ -524,10 +683,15 @@ const makeStyles = (colors, scaleSize, scaleFont, isTablet, SW) => {
         miniValue: { fontWeight: '800' },
         miniLabel: { color: colors.textMuted, fontWeight: '500', marginTop: scaleSize(2) },
 
-        errWrap: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: scaleSize(32) },
-        errIcon: { width: scaleSize(70), height: scaleSize(70), borderRadius: scaleSize(35), justifyContent: 'center', alignItems: 'center', marginBottom: scaleSize(16) },
-        errTitle: { fontSize: scaleFont(18), fontWeight: '700', color: colors.text, marginBottom: scaleSize(8) },
-        errMsg: { fontSize: scaleFont(14), color: colors.textMuted, textAlign: 'center', marginBottom: scaleSize(22), lineHeight: scaleSize(22) },
+        emptySection: {
+            padding: scaleSize(40),
+            alignItems: 'center',
+            justifyContent: 'center',
+        },
+        emptySectionText: {
+            fontSize: scaleFont(14),
+            textAlign: 'center',
+        },
     });
 };
 

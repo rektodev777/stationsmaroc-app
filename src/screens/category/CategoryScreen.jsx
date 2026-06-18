@@ -19,7 +19,7 @@ const CategoryScreen = () => {
     const { user: currentUser, hasPermission } = useAuth();
 
     // 🔥 Permissions spécifiques
-    const canCreate = hasPermission('categories.store') || hasPermission('all');
+    const canCreate = hasPermission('categories.create') || hasPermission('all');
     const canView = hasPermission('categories.show') || hasPermission('all');
     const canEdit = hasPermission('categories.edit') || hasPermission('all');
     const canDelete = hasPermission('categories.destroy') || hasPermission('all');
