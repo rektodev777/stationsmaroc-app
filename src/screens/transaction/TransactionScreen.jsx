@@ -23,6 +23,12 @@ const TransactionScreen = () => {
     const { colors, isTablet } = useAppTheme();
     const { hasPermission } = useAuth();
 
+    // 🔥 Permissions spécifiques
+    const canCreate = hasPermission('transactions.create') || hasPermission('all');
+    const canView = hasPermission('transactions.show') || hasPermission('all');
+    const canEdit = hasPermission('transactions.edit') || hasPermission('all');
+    const canDelete = hasPermission('transactions.destroy') || hasPermission('all');
+
     const [transactions, setTransactions] = useState([]);
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
@@ -30,8 +36,6 @@ const TransactionScreen = () => {
     const [selectedItem, setSelectedItem] = useState(null);
     const [optionsVisible, setOptionsVisible] = useState(false);
     const [deleteItem, setDeleteItem] = useState(null);
-
-    const canManage = hasPermission('transactions');
 
     const fetchData = useCallback(async (isRefresh = false) => {
         if (!isRefresh) setLoading(true);
@@ -67,8 +71,11 @@ const TransactionScreen = () => {
     };
 
     const openOptions = (item) => {
-        setSelectedItem(item);
-        setOptionsVisible(true);
+        // 🔥 Ne permettre l'ouverture que si l'utilisateur a la permission de voir
+        if (canView) {
+            setSelectedItem(item);
+            setOptionsVisible(true);
+        }
     };
 
     const handleDelete = async () => {
@@ -107,6 +114,7 @@ const TransactionScreen = () => {
                 style={s.card}
                 onPress={() => openOptions(item)}
                 activeOpacity={0.75}
+                disabled={!canView}
             >
                 <View style={[s.cardAccent, { backgroundColor: pc.color }]} />
 
@@ -214,17 +222,19 @@ const TransactionScreen = () => {
                 />
             )}
 
+            {/* 🔥 FAB visible uniquement si l'utilisateur a la permission create */}
             <FloatingActionButton
-                visible={canManage}
+                visible={canCreate}
                 onPress={() => goToForm('create', null)}
             />
 
+            {/* 🔥 OptionsModal avec permissions */}
             <OptionsModal
                 visible={optionsVisible}
                 onClose={() => { setOptionsVisible(false); setSelectedItem(null); }}
-                onView={selectedItem ? () => goToForm('view', selectedItem) : null}
-                onEdit={selectedItem && canManage ? () => goToForm('edit', selectedItem) : null}
-                onDelete={selectedItem && canManage ? () => handleDeleteRequest(selectedItem) : null}
+                onView={selectedItem && canView ? () => goToForm('view', selectedItem) : null}
+                onEdit={selectedItem && canEdit ? () => goToForm('edit', selectedItem) : null}
+                onDelete={selectedItem && canDelete ? () => handleDeleteRequest(selectedItem) : null}
             />
 
             <ConfirmDeleteModal

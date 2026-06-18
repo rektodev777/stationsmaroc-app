@@ -31,6 +31,12 @@ const CustomerScreen = () => {
     const { colors, isTablet } = useAppTheme();
     const { hasPermission } = useAuth();
 
+    // 🔥 Permissions spécifiques
+    const canCreate = hasPermission('customers.create') || hasPermission('all');
+    const canView = hasPermission('customers.show') || hasPermission('all');
+    const canEdit = hasPermission('customers.edit') || hasPermission('all');
+    const canDelete = hasPermission('customers.destroy') || hasPermission('all');
+
     const [customers, setCustomers] = useState([]);
     const [filtered, setFiltered] = useState([]);
     const [loading, setLoading] = useState(true);
@@ -40,8 +46,6 @@ const CustomerScreen = () => {
     const [selectedItem, setSelectedItem] = useState(null);
     const [optionsVisible, setOptionsVisible] = useState(false);
     const scrollY = useRef(new Animated.Value(0)).current;
-
-    const canManage = hasPermission('customers');
 
     const fetchData = useCallback(async () => {
         try {
@@ -75,8 +79,11 @@ const CustomerScreen = () => {
     };
 
     const openOptions = (item) => {
-        setSelectedItem(item);
-        setOptionsVisible(true);
+        // 🔥 Ne permettre l'ouverture que si l'utilisateur a la permission de voir
+        if (canView) {
+            setSelectedItem(item);
+            setOptionsVisible(true);
+        }
     };
 
     const handleDeleteRequest = (item) => {
@@ -130,7 +137,12 @@ const CustomerScreen = () => {
         const badge = getBalanceBadge(totalCredit, totalDebit);
 
         return (
-            <TouchableOpacity style={s.item} onPress={() => openOptions(item)} activeOpacity={0.75}>
+            <TouchableOpacity
+                style={s.item}
+                onPress={() => openOptions(item)}
+                activeOpacity={0.75}
+                disabled={!canView}
+            >
                 <View style={[s.avatar, { backgroundColor: colors.primarySoft }]}>
                     <Text style={[s.avatarTxt, { color: colors.primary }]}>{initials}</Text>
                 </View>
@@ -240,15 +252,21 @@ const CustomerScreen = () => {
                 />
             )}
 
-            <FloatingActionButton visible={canManage} onPress={() => goToForm('create')} />
+            {/* 🔥 FAB visible uniquement si l'utilisateur a la permission create */}
+            <FloatingActionButton
+                visible={canCreate}
+                onPress={() => goToForm('create')}
+            />
 
+            {/* 🔥 OptionsModal avec permissions */}
             <OptionsModal
                 visible={optionsVisible}
                 onClose={() => { setOptionsVisible(false); setSelectedItem(null); }}
-                onView={selectedItem ? () => goToForm('view', selectedItem) : null}
-                onEdit={selectedItem && canManage ? () => goToForm('edit', selectedItem) : null}
-                onDelete={selectedItem && canManage ? () => handleDeleteRequest(selectedItem) : null}
+                onView={selectedItem && canView ? () => goToForm('view', selectedItem) : null}
+                onEdit={selectedItem && canEdit ? () => goToForm('edit', selectedItem) : null}
+                onDelete={selectedItem && canDelete ? () => handleDeleteRequest(selectedItem) : null}
             />
+
             <ConfirmDeleteModal
                 visible={deleteItem !== null}
                 onCancel={() => setDeleteItem(null)}

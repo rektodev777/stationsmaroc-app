@@ -1,6 +1,6 @@
 import { SafeAreaView } from 'react-native-safe-area-context';
 import React, { useState, useCallback, useMemo } from 'react';
-import { View, Text, FlatList, TouchableOpacity, ActivityIndicator, TextInput, RefreshControl, Alert, StyleSheet,  } from 'react-native';
+import { View, Text, FlatList, TouchableOpacity, ActivityIndicator, TextInput, RefreshControl, Alert, StyleSheet } from 'react-native';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { getTransfers, deleteTransfer } from '../../services/transferService';
@@ -14,9 +14,9 @@ import { PAYMENT_MODES } from '../../constants';
 import ListSkeleton from '../../components/ListSkeleton';
 
 const MODE_ICON = {
-    espece:  'cash-outline',
-    cheque:  'document-text-outline',
-    virement:'swap-horizontal-outline',
+    espece: 'cash-outline',
+    cheque: 'document-text-outline',
+    virement: 'swap-horizontal-outline',
 };
 
 const TransferScreen = () => {
@@ -24,15 +24,19 @@ const TransferScreen = () => {
     const { colors, isTablet } = useAppTheme();
     const { hasPermission } = useAuth();
 
-    const [transfers,   setTransfers]   = useState([]);
-    const [loading,     setLoading]     = useState(true);
-    const [refreshing,  setRefreshing]  = useState(false);
-    const [searchText,  setSearchText]  = useState('');
-    const [deleteItem,  setDeleteItem]  = useState(null);
+    // 🔥 Permissions spécifiques
+    const canCreate = hasPermission('transfers.create') || hasPermission('all');
+    const canView = hasPermission('transfers.show') || hasPermission('all');
+    const canEdit = hasPermission('transfers.edit') || hasPermission('all');
+    const canDelete = hasPermission('transfers.destroy') || hasPermission('all');
+
+    const [transfers, setTransfers] = useState([]);
+    const [loading, setLoading] = useState(true);
+    const [refreshing, setRefreshing] = useState(false);
+    const [searchText, setSearchText] = useState('');
+    const [deleteItem, setDeleteItem] = useState(null);
     const [selectedItem, setSelectedItem] = useState(null);
     const [optionsVisible, setOptionsVisible] = useState(false);
-
-    const canManage = hasPermission('transfers');
 
     const fetchData = useCallback(async (isRefresh = false) => {
         if (!isRefresh) setLoading(true);
@@ -70,8 +74,11 @@ const TransferScreen = () => {
     };
 
     const openOptions = (item) => {
-        setSelectedItem(item);
-        setOptionsVisible(true);
+        // 🔥 Ne permettre l'ouverture que si l'utilisateur a la permission de voir
+        if (canView) {
+            setSelectedItem(item);
+            setOptionsVisible(true);
+        }
     };
 
     const handleDeleteRequest = (item) => {
@@ -100,8 +107,8 @@ const TransferScreen = () => {
         if (!d) return '';
         const date = new Date(d);
         return date.getDate().toString().padStart(2, '0') + '/' +
-               (date.getMonth() + 1).toString().padStart(2, '0') + '/' +
-               date.getFullYear();
+            (date.getMonth() + 1).toString().padStart(2, '0') + '/' +
+            date.getFullYear();
     };
 
     const totalAmount = useMemo(() =>
@@ -120,6 +127,7 @@ const TransferScreen = () => {
                 style={s.card}
                 onPress={() => openOptions(item)}
                 activeOpacity={0.75}
+                disabled={!canView}
             >
                 <View style={[s.cardAccent, { backgroundColor: colors.primary }]} />
 
@@ -225,15 +233,21 @@ const TransferScreen = () => {
                 />
             )}
 
-            <FloatingActionButton visible={canManage} onPress={() => goToForm('create', null)} />
+            {/* 🔥 FAB visible uniquement si l'utilisateur a la permission create */}
+            <FloatingActionButton
+                visible={canCreate}
+                onPress={() => goToForm('create', null)}
+            />
 
+            {/* 🔥 OptionsModal avec permissions */}
             <OptionsModal
                 visible={optionsVisible}
                 onClose={() => { setOptionsVisible(false); setSelectedItem(null); }}
-                onView={selectedItem ? () => goToForm('view', selectedItem) : null}
-                onEdit={selectedItem && canManage ? () => goToForm('edit', selectedItem) : null}
-                onDelete={selectedItem && canManage ? () => handleDeleteRequest(selectedItem) : null}
+                onView={selectedItem && canView ? () => goToForm('view', selectedItem) : null}
+                onEdit={selectedItem && canEdit ? () => goToForm('edit', selectedItem) : null}
+                onDelete={selectedItem && canDelete ? () => handleDeleteRequest(selectedItem) : null}
             />
+
             <ConfirmDeleteModal
                 visible={deleteItem !== null}
                 onCancel={() => setDeleteItem(null)}
@@ -245,16 +259,16 @@ const TransferScreen = () => {
 };
 
 const makeStyles = (colors, scaleSize, scaleFont, isTablet) => StyleSheet.create({
-    container:   { flex: 1, backgroundColor: colors.background },
+    container: { flex: 1, backgroundColor: colors.background },
     statsBar: {
         flexDirection: 'row', backgroundColor: colors.card,
         borderBottomWidth: 1, borderBottomColor: colors.border,
         paddingVertical: scaleSize(12),
     },
-    statItem:    { flex: 1, alignItems: 'center' },
+    statItem: { flex: 1, alignItems: 'center' },
     statDivider: { width: 1, backgroundColor: colors.border, marginVertical: scaleSize(4) },
-    statNum:     { fontSize: scaleFont(20), fontWeight: '800' },
-    statLabel:   { fontSize: scaleFont(11), color: colors.textMuted, marginTop: scaleSize(2) },
+    statNum: { fontSize: scaleFont(20), fontWeight: '800' },
+    statLabel: { fontSize: scaleFont(11), color: colors.textMuted, marginTop: scaleSize(2) },
     searchWrap: {
         flexDirection: 'row', alignItems: 'center',
         backgroundColor: colors.card, borderRadius: scaleSize(12),
@@ -263,7 +277,7 @@ const makeStyles = (colors, scaleSize, scaleFont, isTablet) => StyleSheet.create
         borderWidth: 1, borderColor: colors.border, elevation: 1,
     },
     searchInput: { flex: 1, fontSize: scaleFont(14), color: colors.text },
-    loader:      { flex: 1, justifyContent: 'center', alignItems: 'center' },
+    loader: { flex: 1, justifyContent: 'center', alignItems: 'center' },
     card: {
         flexDirection: 'row', backgroundColor: colors.card,
         borderRadius: scaleSize(16), marginBottom: scaleSize(10),
@@ -272,25 +286,25 @@ const makeStyles = (colors, scaleSize, scaleFont, isTablet) => StyleSheet.create
         shadowColor: '#000', shadowOffset: { width: 0, height: 2 },
         shadowOpacity: 0.06, shadowRadius: 6,
     },
-    cardAccent:  { width: scaleSize(4) },
-    cardBody:    { flex: 1, padding: scaleSize(14) },
-    cardRow:     { flexDirection: 'row', alignItems: 'center' },
+    cardAccent: { width: scaleSize(4) },
+    cardBody: { flex: 1, padding: scaleSize(14) },
+    cardRow: { flexDirection: 'row', alignItems: 'center' },
     avatar: {
         width: scaleSize(40), height: scaleSize(40),
         borderRadius: scaleSize(12), justifyContent: 'center',
         alignItems: 'center', marginRight: scaleSize(10),
     },
     amountLabel: { fontSize: scaleFont(15), fontWeight: '700', color: colors.text },
-    noteText:    { fontSize: scaleFont(12), color: colors.textMuted, marginTop: scaleSize(2) },
-    amount:      { fontSize: scaleFont(17), fontWeight: '800' },
-    currency:    { fontSize: scaleFont(11), color: colors.textMuted },
+    noteText: { fontSize: scaleFont(12), color: colors.textMuted, marginTop: scaleSize(2) },
+    amount: { fontSize: scaleFont(17), fontWeight: '800' },
+    currency: { fontSize: scaleFont(11), color: colors.textMuted },
     metaChip: {
         flexDirection: 'row', alignItems: 'center',
         backgroundColor: colors.surface2, borderRadius: scaleSize(6),
         paddingHorizontal: scaleSize(8), paddingVertical: scaleSize(4),
         marginRight: scaleSize(6), gap: scaleSize(4),
     },
-    metaText:    { fontSize: scaleFont(11), color: colors.textMuted },
+    metaText: { fontSize: scaleFont(11), color: colors.textMuted },
     empty: {
         flex: 1, justifyContent: 'center', alignItems: 'center',
         paddingTop: scaleSize(60),
@@ -299,8 +313,8 @@ const makeStyles = (colors, scaleSize, scaleFont, isTablet) => StyleSheet.create
         width: scaleSize(80), height: scaleSize(80), borderRadius: scaleSize(40),
         justifyContent: 'center', alignItems: 'center', marginBottom: scaleSize(16),
     },
-    emptyTitle:  { fontSize: scaleFont(18), fontWeight: '700', color: colors.text },
-    emptySub:    { fontSize: scaleFont(13), color: colors.textMuted, marginTop: scaleSize(6) },
+    emptyTitle: { fontSize: scaleFont(18), fontWeight: '700', color: colors.text },
+    emptySub: { fontSize: scaleFont(13), color: colors.textMuted, marginTop: scaleSize(6) },
 });
 
 export default TransferScreen;

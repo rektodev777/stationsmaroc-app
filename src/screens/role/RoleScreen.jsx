@@ -8,6 +8,7 @@ import OptionsModal from '../../components/OptionsModal';
 import ConfirmDeleteModal from '../../components/ConfirmDeleteModal';
 import FloatingActionButton from '../../components/FloatingActionButton';
 import { getRoles, deleteRole } from '../../services/roleService';
+import { useAuth } from '../../context/AuthContext';
 import { useAppTheme, scaleSize } from '../../theme/theme';
 import ListSkeleton from '../../components/ListSkeleton';
 
@@ -22,6 +23,14 @@ const roleColor = (name) => {
 const RoleScreen = () => {
     const navigation = useNavigation();
     const { colors } = useAppTheme();
+    const { hasPermission } = useAuth();
+
+    // 🔥 Permissions spécifiques
+    const canCreate = hasPermission('roles.create') || hasPermission('all');
+    const canView = hasPermission('roles.show') || hasPermission('all');
+    const canEdit = hasPermission('roles.edit') || hasPermission('all');
+    const canDelete = hasPermission('roles.destroy') || hasPermission('all');
+
     const [roles, setRoles] = useState([]);
     const [filtered, setFiltered] = useState([]);
     const [loading, setLoading] = useState(true);
@@ -63,8 +72,11 @@ const RoleScreen = () => {
     };
 
     const openOptions = (item) => {
-        setSelectedItem(item);
-        setOptionsVisible(true);
+        // 🔥 Ne permettre l'ouverture que si l'utilisateur a la permission de voir
+        if (canView) {
+            setSelectedItem(item);
+            setOptionsVisible(true);
+        }
     };
 
     const handleDeleteRequest = (item) => {
@@ -90,7 +102,12 @@ const RoleScreen = () => {
         const initials = (item.name || 'R').charAt(0).toUpperCase();
         const perms = item.permissions || [];
         return (
-            <TouchableOpacity style={styles.item} onPress={() => openOptions(item)} activeOpacity={0.75}>
+            <TouchableOpacity
+                style={styles.item}
+                onPress={() => openOptions(item)}
+                activeOpacity={0.75}
+                disabled={!canView}
+            >
                 <View style={[styles.avatar, { backgroundColor: color + '20' }]}>
                     <Text style={[styles.avatarText, { color }]}>{initials}</Text>
                 </View>
@@ -155,15 +172,21 @@ const RoleScreen = () => {
                 />
             )}
 
-            <FloatingActionButton visible={true} onPress={() => navigateToForm('create')} />
+            {/* 🔥 FAB visible uniquement si l'utilisateur a la permission create */}
+            <FloatingActionButton
+                visible={canCreate}
+                onPress={() => navigateToForm('create')}
+            />
 
+            {/* 🔥 OptionsModal avec permissions */}
             <OptionsModal
                 visible={optionsVisible}
                 onClose={() => { setOptionsVisible(false); setSelectedItem(null); }}
-                onView={selectedItem ? () => navigateToForm('view', selectedItem) : null}
-                onEdit={selectedItem ? () => navigateToForm('edit', selectedItem) : null}
-                onDelete={selectedItem ? () => handleDeleteRequest(selectedItem) : null}
+                onView={selectedItem && canView ? () => navigateToForm('view', selectedItem) : null}
+                onEdit={selectedItem && canEdit ? () => navigateToForm('edit', selectedItem) : null}
+                onDelete={selectedItem && canDelete ? () => handleDeleteRequest(selectedItem) : null}
             />
+
             <ConfirmDeleteModal
                 visible={deleteItem !== null}
                 onCancel={() => setDeleteItem(null)}
@@ -176,17 +199,55 @@ const RoleScreen = () => {
 
 const makeStyles = (colors, scaleSize) => StyleSheet.create({
     container: { flex: 1, backgroundColor: colors.background },
-    searchContainer: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.card, borderRadius: scaleSize(10), marginHorizontal: scaleSize(16), marginVertical: scaleSize(12), paddingHorizontal: scaleSize(15), paddingVertical: scaleSize(10), elevation: 2, shadowColor: colors.text, shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.1, shadowRadius: 3 },
+    searchContainer: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: colors.card,
+        borderRadius: scaleSize(10),
+        marginHorizontal: scaleSize(16),
+        marginVertical: scaleSize(12),
+        paddingHorizontal: scaleSize(15),
+        paddingVertical: scaleSize(10),
+        elevation: 2,
+        shadowColor: colors.text,
+        shadowOffset: { width: 0, height: 1 },
+        shadowOpacity: 0.1,
+        shadowRadius: 3
+    },
     searchInput: { flex: 1, fontSize: scaleSize(16), color: colors.text },
     list: { paddingHorizontal: scaleSize(16), paddingBottom: scaleSize(80) },
-    item: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.card, borderRadius: scaleSize(12), padding: scaleSize(14), marginBottom: scaleSize(10), borderWidth: 1, borderColor: colors.border, elevation: 1 },
-    avatar: { width: scaleSize(46), height: scaleSize(46), borderRadius: scaleSize(23), justifyContent: 'center', alignItems: 'center', marginRight: scaleSize(12) },
+    item: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: colors.card,
+        borderRadius: scaleSize(12),
+        padding: scaleSize(14),
+        marginBottom: scaleSize(10),
+        borderWidth: 1,
+        borderColor: colors.border,
+        elevation: 1
+    },
+    avatar: {
+        width: scaleSize(46),
+        height: scaleSize(46),
+        borderRadius: scaleSize(23),
+        justifyContent: 'center',
+        alignItems: 'center',
+        marginRight: scaleSize(12)
+    },
     avatarText: { fontWeight: 'bold', fontSize: scaleSize(20) },
     info: { flex: 1 },
     name: { fontSize: scaleSize(16), fontWeight: '600', color: colors.text },
     desc: { fontSize: scaleSize(13), color: colors.textSecondary, marginTop: scaleSize(2) },
     metaRow: { flexDirection: 'row', gap: scaleSize(6), marginTop: scaleSize(6) },
-    metaChip: { flexDirection: 'row', alignItems: 'center', gap: scaleSize(4), borderRadius: scaleSize(6), paddingHorizontal: scaleSize(7), paddingVertical: scaleSize(2) },
+    metaChip: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: scaleSize(4),
+        borderRadius: scaleSize(6),
+        paddingHorizontal: scaleSize(7),
+        paddingVertical: scaleSize(2)
+    },
     metaText: { fontSize: scaleSize(11), color: colors.textMuted, fontWeight: '500' },
     permRow: { flexDirection: 'row', flexWrap: 'wrap', gap: scaleSize(4), marginTop: scaleSize(4) },
     permChip: { borderRadius: scaleSize(4), paddingHorizontal: scaleSize(6), paddingVertical: scaleSize(2) },

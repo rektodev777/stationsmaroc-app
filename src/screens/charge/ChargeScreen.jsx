@@ -1,6 +1,6 @@
 import { SafeAreaView } from 'react-native-safe-area-context';
 import React, { useState, useCallback, useMemo, useRef } from 'react';
-import { View, Text, SectionList, StyleSheet, ActivityIndicator, TextInput, RefreshControl, TouchableOpacity, Alert, Animated,  } from 'react-native';
+import { View, Text, SectionList, StyleSheet, ActivityIndicator, TextInput, RefreshControl, TouchableOpacity, Alert, Animated } from 'react-native';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import Header from '../../components/Header';
@@ -19,17 +19,17 @@ const formatCurrency = (value) => {
 };
 
 const PAYMENT_ICONS = {
-    espece:   'cash-outline',
-    cheque:   'document-text-outline',
+    espece: 'cash-outline',
+    cheque: 'document-text-outline',
     virement: 'swap-horizontal-outline',
-    carte:    'card-outline',
+    carte: 'card-outline',
 };
 
 const PAYMENT_LABELS = {
-    espece:   'Espèce',
-    cheque:   'Chèque',
+    espece: 'Espèce',
+    cheque: 'Chèque',
     virement: 'Virement',
-    carte:    'Carte',
+    carte: 'Carte',
 };
 
 const ChargeScreen = () => {
@@ -37,16 +37,20 @@ const ChargeScreen = () => {
     const { colors, isTablet } = useAppTheme();
     const { user: currentUser, hasPermission } = useAuth();
 
-    const [charges,     setCharges]     = useState([]);
-    const [loading,     setLoading]     = useState(true);
-    const [refreshing,  setRefreshing]  = useState(false);
-    const [searchText,  setSearchText]  = useState('');
+    // 🔥 Permissions spécifiques
+    const canCreate = hasPermission('charges.create') || hasPermission('all');
+    const canView = hasPermission('charges.show') || hasPermission('all');
+    const canEdit = hasPermission('charges.edit') || hasPermission('all');
+    const canDelete = hasPermission('charges.destroy') || hasPermission('all');
+
+    const [charges, setCharges] = useState([]);
+    const [loading, setLoading] = useState(true);
+    const [refreshing, setRefreshing] = useState(false);
+    const [searchText, setSearchText] = useState('');
     const [deleteItem, setDeleteItem] = useState(null);
     const [selectedItem, setSelectedItem] = useState(null);
     const [optionsVisible, setOptionsVisible] = useState(false);
     const scrollY = useRef(new Animated.Value(0)).current;
-
-    const canManage = hasPermission('charges');
 
     const fetchData = useCallback(async () => {
         try {
@@ -66,13 +70,13 @@ const ChargeScreen = () => {
     const filtered = useMemo(() =>
         charges.filter(item =>
             (item.commentaire || '').toLowerCase().includes(searchText.toLowerCase()) ||
-            (item.montant     || '').toString().includes(searchText) ||
-            (item.user?.name  || '').toLowerCase().includes(searchText.toLowerCase())
+            (item.montant || '').toString().includes(searchText) ||
+            (item.user?.name || '').toLowerCase().includes(searchText.toLowerCase())
         ), [charges, searchText]);
 
     const totalFiltered = useMemo(() =>
         filtered.reduce((sum, c) => sum + (parseFloat(c.montant) || 0), 0),
-    [filtered]);
+        [filtered]);
 
     const sections = useMemo(() => {
         const grouped = filtered.reduce((acc, charge) => {
@@ -91,8 +95,11 @@ const ChargeScreen = () => {
     };
 
     const openOptions = (item) => {
-        setSelectedItem(item);
-        setOptionsVisible(true);
+        // 🔥 Ne permettre l'ouverture que si l'utilisateur a la permission de voir
+        if (canView) {
+            setSelectedItem(item);
+            setOptionsVisible(true);
+        }
     };
 
     const handleDeleteRequest = (item) => {
@@ -126,17 +133,22 @@ const ChargeScreen = () => {
 
     /* ── Item ── */
     const renderItem = ({ item }) => {
-        const date  = new Date(item.date);
-        const day   = date.getDate().toString().padStart(2, '0');
+        const date = new Date(item.date);
+        const day = date.getDate().toString().padStart(2, '0');
         const month = date.toLocaleDateString('fr-FR', { month: 'short' }).toUpperCase().replace('.', '');
-        const payIcon  = PAYMENT_ICONS[item.payment_mode]  || 'cash-outline';
+        const payIcon = PAYMENT_ICONS[item.payment_mode] || 'cash-outline';
         const payLabel = PAYMENT_LABELS[item.payment_mode] || item.payment_mode;
 
         return (
-            <TouchableOpacity style={s.item} onPress={() => openOptions(item)} activeOpacity={0.75}>
+            <TouchableOpacity
+                style={s.item}
+                onPress={() => openOptions(item)}
+                activeOpacity={0.75}
+                disabled={!canView}
+            >
                 {/* Date avatar */}
                 <View style={[s.dateBox, { backgroundColor: colors.dangerSoft }]}>
-                    <Text style={[s.dateDay,   { color: colors.danger }]}>{day}</Text>
+                    <Text style={[s.dateDay, { color: colors.danger }]}>{day}</Text>
                     <Text style={[s.dateMonth, { color: colors.danger }]}>{month}</Text>
                 </View>
 
@@ -238,16 +250,21 @@ const ChargeScreen = () => {
                 />
             )}
 
-            {/* ── FAB (admin only) ── */}
-            <FloatingActionButton visible={canManage} onPress={() => navigateToForm('create')} />
+            {/* ── FAB ── 🔥 Visible uniquement si l'utilisateur a la permission create */}
+            <FloatingActionButton
+                visible={canCreate}
+                onPress={() => navigateToForm('create')}
+            />
 
+            {/* ── OptionsModal ── 🔥 Avec permissions */}
             <OptionsModal
                 visible={optionsVisible}
                 onClose={() => { setOptionsVisible(false); setSelectedItem(null); }}
-                onView={selectedItem ? () => navigateToForm('view', selectedItem) : null}
-                onEdit={selectedItem && canManage ? () => navigateToForm('edit', selectedItem) : null}
-                onDelete={selectedItem && canManage ? () => handleDeleteRequest(selectedItem) : null}
+                onView={selectedItem && canView ? () => navigateToForm('view', selectedItem) : null}
+                onEdit={selectedItem && canEdit ? () => navigateToForm('edit', selectedItem) : null}
+                onDelete={selectedItem && canDelete ? () => handleDeleteRequest(selectedItem) : null}
             />
+
             <ConfirmDeleteModal
                 visible={deleteItem !== null}
                 onCancel={() => setDeleteItem(null)}
@@ -269,7 +286,7 @@ const makeStyles = (colors, scaleSize, scaleFont, isTablet) => StyleSheet.create
         flexDirection: 'row', alignItems: 'center', gap: scaleSize(6),
         borderRadius: scaleSize(10), paddingHorizontal: scaleSize(12), paddingVertical: scaleSize(8),
     },
-    statNum:   { fontSize: scaleFont(15), fontWeight: '800' },
+    statNum: { fontSize: scaleFont(15), fontWeight: '800' },
     statLabel: { fontSize: scaleFont(12), color: colors.textMuted, fontWeight: '500' },
 
     searchWrap: {
@@ -280,7 +297,7 @@ const makeStyles = (colors, scaleSize, scaleFont, isTablet) => StyleSheet.create
         borderWidth: 1, borderColor: colors.border, elevation: 1,
     },
     searchInput: { flex: 1, fontSize: scaleFont(14) },
-    loader:      { flex: 1, justifyContent: 'center', alignItems: 'center' },
+    loader: { flex: 1, justifyContent: 'center', alignItems: 'center' },
 
     sectionHeader: {
         flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
@@ -301,19 +318,19 @@ const makeStyles = (colors, scaleSize, scaleFont, isTablet) => StyleSheet.create
         width: scaleSize(46), height: scaleSize(46), borderRadius: scaleSize(10),
         justifyContent: 'center', alignItems: 'center', marginRight: scaleSize(12),
     },
-    dateDay:   { fontSize: scaleFont(17), fontWeight: '800', lineHeight: scaleFont(20) },
+    dateDay: { fontSize: scaleFont(17), fontWeight: '800', lineHeight: scaleFont(20) },
     dateMonth: { fontSize: scaleFont(10), fontWeight: '700' },
-    info:      { flex: 1 },
-    name:      { fontSize: scaleFont(15), fontWeight: '600', color: colors.text, marginBottom: scaleSize(4) },
-    tagRow:    { flexDirection: 'row', flexWrap: 'wrap', gap: scaleSize(5) },
-    tag:       { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.surface2, borderRadius: scaleSize(6), paddingHorizontal: scaleSize(7), paddingVertical: scaleSize(2), gap: scaleSize(3) },
-    tagTxt:    { fontSize: scaleFont(11), color: colors.textMuted },
-    amount:    { fontSize: scaleFont(14), fontWeight: '700', marginLeft: scaleSize(8) },
+    info: { flex: 1 },
+    name: { fontSize: scaleFont(15), fontWeight: '600', color: colors.text, marginBottom: scaleSize(4) },
+    tagRow: { flexDirection: 'row', flexWrap: 'wrap', gap: scaleSize(5) },
+    tag: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.surface2, borderRadius: scaleSize(6), paddingHorizontal: scaleSize(7), paddingVertical: scaleSize(2), gap: scaleSize(3) },
+    tagTxt: { fontSize: scaleFont(11), color: colors.textMuted },
+    amount: { fontSize: scaleFont(14), fontWeight: '700', marginLeft: scaleSize(8) },
 
-    empty:      { flex: 1, justifyContent: 'center', alignItems: 'center', paddingTop: scaleSize(60) },
-    emptyIcon:  { width: scaleSize(70), height: scaleSize(70), borderRadius: scaleSize(35), justifyContent: 'center', alignItems: 'center', marginBottom: scaleSize(14) },
+    empty: { flex: 1, justifyContent: 'center', alignItems: 'center', paddingTop: scaleSize(60) },
+    emptyIcon: { width: scaleSize(70), height: scaleSize(70), borderRadius: scaleSize(35), justifyContent: 'center', alignItems: 'center', marginBottom: scaleSize(14) },
     emptyTitle: { fontSize: scaleFont(17), fontWeight: '700', color: colors.text },
-    emptySub:   { fontSize: scaleFont(13), color: colors.textMuted, marginTop: scaleSize(5) },
+    emptySub: { fontSize: scaleFont(13), color: colors.textMuted, marginTop: scaleSize(5) },
 
 });
 

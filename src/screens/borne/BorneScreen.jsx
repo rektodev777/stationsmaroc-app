@@ -1,6 +1,6 @@
 import { SafeAreaView } from 'react-native-safe-area-context';
 import React, { useState, useCallback, useRef } from 'react';
-import { View, Text, FlatList, StyleSheet, ActivityIndicator, TextInput, RefreshControl, TouchableOpacity, Alert, Animated,  } from 'react-native';
+import { View, Text, FlatList, StyleSheet, ActivityIndicator, TextInput, RefreshControl, TouchableOpacity, Alert, Animated } from 'react-native';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import Header from '../../components/Header';
@@ -8,16 +8,24 @@ import OptionsModal from '../../components/OptionsModal';
 import ConfirmDeleteModal from '../../components/ConfirmDeleteModal';
 import FloatingActionButton from '../../components/FloatingActionButton';
 import { getBornes, deleteBorne } from '../../services/borneService';
+import { useAuth } from '../../context/AuthContext';
 import { useAppTheme, scaleSize, scaleFont } from '../../theme/theme';
 import ListSkeleton from '../../components/ListSkeleton';
 
 const BorneScreen = () => {
     const navigation = useNavigation();
     const { colors, isTablet } = useAppTheme();
+    const { hasPermission } = useAuth();
 
-    const [bornes,     setBornes]     = useState([]);
-    const [filtered,   setFiltered]   = useState([]);
-    const [loading,    setLoading]    = useState(true);
+    // 🔥 Permissions spécifiques
+    const canCreate = hasPermission('bornes.create') || hasPermission('all');
+    const canView = hasPermission('bornes.show') || hasPermission('all');
+    const canEdit = hasPermission('bornes.edit') || hasPermission('all');
+    const canDelete = hasPermission('bornes.destroy') || hasPermission('all');
+
+    const [bornes, setBornes] = useState([]);
+    const [filtered, setFiltered] = useState([]);
+    const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
     const [searchText, setSearchText] = useState('');
     const [deleteItem, setDeleteItem] = useState(null);
@@ -48,8 +56,11 @@ const BorneScreen = () => {
     };
 
     const openOptions = (item) => {
-        setSelectedItem(item);
-        setOptionsVisible(true);
+        // 🔥 Ne permettre l'ouverture que si l'utilisateur a la permission de voir
+        if (canView) {
+            setSelectedItem(item);
+            setOptionsVisible(true);
+        }
     };
 
     const goToForm = (mode, borne) => {
@@ -78,12 +89,17 @@ const BorneScreen = () => {
 
     const renderItem = ({ item }) => {
         const initials = (item.name || 'B').charAt(0).toUpperCase();
-        const litre    = parseFloat(item.litre || 0)
+        const litre = parseFloat(item.litre || 0)
             .toFixed(2)
             .replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
 
         return (
-            <TouchableOpacity style={s.item} onPress={() => openOptions(item)} activeOpacity={0.75}>
+            <TouchableOpacity
+                style={s.item}
+                onPress={() => openOptions(item)}
+                activeOpacity={0.75}
+                disabled={!canView}
+            >
                 {/* Avatar */}
                 <View style={[s.avatar, { backgroundColor: colors.primarySoft }]}>
                     <Text style={[s.avatarTxt, { color: colors.primary }]}>{initials}</Text>
@@ -192,16 +208,21 @@ const BorneScreen = () => {
                 />
             )}
 
-            {/* ── FAB ── */}
-            <FloatingActionButton visible={true} onPress={() => goToForm('create')} />
+            {/* ── FAB ── 🔥 Visible uniquement si l'utilisateur a la permission create */}
+            <FloatingActionButton
+                visible={canCreate}
+                onPress={() => goToForm('create')}
+            />
 
+            {/* ── OptionsModal ── 🔥 Avec permissions */}
             <OptionsModal
                 visible={optionsVisible}
                 onClose={() => { setOptionsVisible(false); setSelectedItem(null); }}
-                onView={selectedItem ? () => goToForm('view', selectedItem) : null}
-                onEdit={selectedItem ? () => goToForm('edit', selectedItem) : null}
-                onDelete={selectedItem ? () => handleDeleteRequest(selectedItem) : null}
+                onView={selectedItem && canView ? () => goToForm('view', selectedItem) : null}
+                onEdit={selectedItem && canEdit ? () => goToForm('edit', selectedItem) : null}
+                onDelete={selectedItem && canDelete ? () => handleDeleteRequest(selectedItem) : null}
             />
+
             <ConfirmDeleteModal
                 visible={deleteItem !== null}
                 onCancel={() => setDeleteItem(null)}
@@ -223,7 +244,7 @@ const makeStyles = (colors, scaleSize, scaleFont, isTablet) => StyleSheet.create
         flexDirection: 'row', alignItems: 'center', gap: scaleSize(6),
         borderRadius: scaleSize(10), paddingHorizontal: scaleSize(12), paddingVertical: scaleSize(8),
     },
-    statNum:   { fontSize: scaleFont(15), fontWeight: '800' },
+    statNum: { fontSize: scaleFont(15), fontWeight: '800' },
     statLabel: { fontSize: scaleFont(12), color: colors.textMuted, fontWeight: '500' },
 
     searchWrap: {
@@ -234,7 +255,7 @@ const makeStyles = (colors, scaleSize, scaleFont, isTablet) => StyleSheet.create
         borderWidth: 1, borderColor: colors.border, elevation: 1,
     },
     searchInput: { flex: 1, fontSize: scaleFont(14) },
-    loader:      { flex: 1, justifyContent: 'center', alignItems: 'center' },
+    loader: { flex: 1, justifyContent: 'center', alignItems: 'center' },
 
     item: {
         flexDirection: 'row', alignItems: 'center',
@@ -242,18 +263,18 @@ const makeStyles = (colors, scaleSize, scaleFont, isTablet) => StyleSheet.create
         padding: scaleSize(14), marginBottom: scaleSize(8),
         borderWidth: 1, borderColor: colors.border, elevation: 1,
     },
-    avatar:    { width: scaleSize(44), height: scaleSize(44), borderRadius: scaleSize(22), justifyContent: 'center', alignItems: 'center', marginRight: scaleSize(12) },
+    avatar: { width: scaleSize(44), height: scaleSize(44), borderRadius: scaleSize(22), justifyContent: 'center', alignItems: 'center', marginRight: scaleSize(12) },
     avatarTxt: { fontWeight: '800', fontSize: scaleFont(18) },
-    info:      { flex: 1 },
-    name:      { fontSize: scaleFont(15), fontWeight: '600', color: colors.text, marginBottom: scaleSize(4) },
-    tagRow:    { flexDirection: 'row', flexWrap: 'wrap', gap: scaleSize(5) },
-    tag:       { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.surface2, borderRadius: scaleSize(6), paddingHorizontal: scaleSize(7), paddingVertical: scaleSize(2), gap: scaleSize(3) },
-    tagTxt:    { fontSize: scaleFont(11), color: colors.textMuted },
+    info: { flex: 1 },
+    name: { fontSize: scaleFont(15), fontWeight: '600', color: colors.text, marginBottom: scaleSize(4) },
+    tagRow: { flexDirection: 'row', flexWrap: 'wrap', gap: scaleSize(5) },
+    tag: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.surface2, borderRadius: scaleSize(6), paddingHorizontal: scaleSize(7), paddingVertical: scaleSize(2), gap: scaleSize(3) },
+    tagTxt: { fontSize: scaleFont(11), color: colors.textMuted },
     statusDot: { width: scaleSize(6), height: scaleSize(6), borderRadius: scaleSize(3) },
-    empty:      { flex: 1, justifyContent: 'center', alignItems: 'center', paddingTop: scaleSize(60) },
-    emptyIcon:  { width: scaleSize(70), height: scaleSize(70), borderRadius: scaleSize(35), justifyContent: 'center', alignItems: 'center', marginBottom: scaleSize(14) },
+    empty: { flex: 1, justifyContent: 'center', alignItems: 'center', paddingTop: scaleSize(60) },
+    emptyIcon: { width: scaleSize(70), height: scaleSize(70), borderRadius: scaleSize(35), justifyContent: 'center', alignItems: 'center', marginBottom: scaleSize(14) },
     emptyTitle: { fontSize: scaleFont(17), fontWeight: '700', color: colors.text },
-    emptySub:   { fontSize: scaleFont(13), color: colors.textMuted, marginTop: scaleSize(5) },
+    emptySub: { fontSize: scaleFont(13), color: colors.textMuted, marginTop: scaleSize(5) },
 
 });
 
