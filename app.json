@@ -1,7 +1,7 @@
 {
   "expo": {
     "name": "Station Maroc",
-    "slug": "stationmaroc",
+    "slug": "station-maroc",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -22,12 +22,13 @@
     },
     "extra": {
       "eas": {
-        "projectId": "cb208f72-2821-4d2a-a24a-bf5b05632e07"
+        "projectId": "2cc5d88b-68f4-4158-9d1e-23118d3a9b98"
       }
     },
     "plugins": [
       "expo-font",
       "@react-native-community/datetimepicker"
-    ]
+    ],
+    "owner": "tahraouiachraf01"
   }
 }
