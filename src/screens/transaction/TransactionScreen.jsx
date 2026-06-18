@@ -24,7 +24,7 @@ const TransactionScreen = () => {
     const { hasPermission } = useAuth();
 
     // 🔥 Permissions spécifiques
-    const canCreate = hasPermission('transactions.create') || hasPermission('all');
+    const canCreate = hasPermission('transactions.store') || hasPermission('all');
     const canView = hasPermission('transactions.show') || hasPermission('all');
     const canEdit = hasPermission('transactions.edit') || hasPermission('all');
     const canDelete = hasPermission('transactions.destroy') || hasPermission('all');

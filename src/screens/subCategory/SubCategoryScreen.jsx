@@ -20,7 +20,7 @@ const SubCategoryScreen = () => {
     const { hasPermission } = useAuth();
 
     // 🔥 Permissions spécifiques
-    const canCreate = hasPermission('subcategories.create') || hasPermission('all');
+    const canCreate = hasPermission('subcategories.store') || hasPermission('all');
     const canView = hasPermission('subcategories.show') || hasPermission('all');
     const canEdit = hasPermission('subcategories.edit') || hasPermission('all');
     const canDelete = hasPermission('subcategories.destroy') || hasPermission('all');

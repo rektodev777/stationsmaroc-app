@@ -25,7 +25,7 @@ const TransferScreen = () => {
     const { hasPermission } = useAuth();
 
     // 🔥 Permissions spécifiques
-    const canCreate = hasPermission('transfers.create') || hasPermission('all');
+    const canCreate = hasPermission('transfers.store') || hasPermission('all');
     const canView = hasPermission('transfers.show') || hasPermission('all');
     const canEdit = hasPermission('transfers.edit') || hasPermission('all');
     const canDelete = hasPermission('transfers.destroy') || hasPermission('all');
