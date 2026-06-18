@@ -9,7 +9,7 @@ const handleApiError = (error, defaultMessage, navigation) => {
     const errorMessage = error.response?.data?.message || error.message || defaultMessage;
 
     if (error.response?.status === 401) {
-        navigation.navigate('Login');
+        navigation?.navigate('Login');
     }
 
     throw new Error(errorMessage);
@@ -24,7 +24,11 @@ export const getUsers = async (navigation) => {
             throw new Error(response.data?.message || 'Réponse serveur invalide');
         }
 
-        return response.data.data || [];
+        // Retourner les utilisateurs et les rôles accessibles
+        return {
+            users: response.data.data || [],
+            accessibleRoles: response.data.accessible_roles || []
+        };
     } catch (error) {
         handleApiError(error, 'Erreur lors du chargement des utilisateurs', navigation);
     }
@@ -39,7 +43,10 @@ export const getUser = async (id, navigation) => {
             throw new Error(response.data?.message || 'Utilisateur non trouvé');
         }
 
-        return response.data.data || null;
+        return {
+            user: response.data.data || null,
+            accessibleRoles: response.data.accessible_roles || []
+        };
     } catch (error) {
         handleApiError(error, 'Erreur lors du chargement de l\'utilisateur', navigation);
     }
@@ -48,7 +55,18 @@ export const getUser = async (id, navigation) => {
 // Fonction pour créer un utilisateur
 export const createUser = async (data, navigation) => {
     try {
-        const response = await apiClient.post(API_URL, data);
+        const cleanData = { ...data };
+        if (cleanData.phone === '') delete cleanData.phone;
+        if (!cleanData.role || !Array.isArray(cleanData.role)) {
+            cleanData.role = [];
+        }
+        if (!cleanData.password) {
+            throw new Error('Le mot de passe est requis');
+        }
+
+        console.log('Payload création:', JSON.stringify(cleanData, null, 2));
+
+        const response = await apiClient.post(API_URL, cleanData);
 
         if (!response.data?.success) {
             throw new Error(response.data?.message || 'Échec de la création');
@@ -76,7 +94,24 @@ export const createUser = async (data, navigation) => {
 // Fonction pour mettre à jour un utilisateur
 export const updateUser = async (id, data, navigation) => {
     try {
-        const response = await apiClient.put(`${API_URL}/${id}`, data);
+        const cleanData = { ...data };
+
+        if (cleanData.phone === '') delete cleanData.phone;
+        if (cleanData.password === '' || cleanData.password === undefined) {
+            delete cleanData.password;
+            delete cleanData.password_confirmation;
+        }
+
+        if (!cleanData.role || !Array.isArray(cleanData.role)) {
+            cleanData.role = [];
+        }
+
+        // Filtrer les rôles pour n'envoyer que ceux accessibles
+        // (le backend fera la validation, mais on peut pré-filtrer)
+
+        console.log('Payload mise à jour:', JSON.stringify(cleanData, null, 2));
+
+        const response = await apiClient.put(`${API_URL}/${id}`, cleanData);
 
         if (!response.data?.success) {
             throw new Error(response.data?.message || 'Échec de la mise à jour');

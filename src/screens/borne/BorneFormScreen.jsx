@@ -95,7 +95,7 @@ const BorneFormScreen = () => {
     if (fetching) {
         return (
             <SafeAreaView style={s.container}>
-                <Header title="Chargement..." />
+                <Header title="" />
                 <FormSkeleton />
             </SafeAreaView>
         );

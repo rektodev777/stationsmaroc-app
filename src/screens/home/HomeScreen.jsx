@@ -14,12 +14,12 @@ import SkeletonLoader from '../../components/SkeletonLoader';
 import Header from '../../components/Header';
 
 const STATS_CONFIG = [
-    { key: 'users', title: 'Utilisateurs', iconName: 'account-group', screen: 'User', accent: '#6C63FF' },
-    { key: 'bornes', title: 'Bornes', iconName: 'gas-station', screen: 'Borne', accent: '#00C48C' },
-    { key: 'products', title: 'Produits', iconName: 'package-variant', screen: 'Product', accent: '#FF6B6B' },
     { key: 'categories', title: 'Catégories', iconName: 'shape', screen: 'Category', accent: '#FFB946' },
-    { key: 'customers', title: 'Clients', iconName: 'account-multiple', screen: 'Customer', accent: '#0095FF' },
     { key: 'suppliers', title: 'Fournisseurs', iconName: 'truck-delivery', screen: 'Supplier', accent: '#FF7AC6' },
+    { key: 'products', title: 'Produits', iconName: 'package-variant', screen: 'Product', accent: '#FF6B6B' },
+    { key: 'bornes', title: 'Bornes', iconName: 'gas-station', screen: 'Borne', accent: '#00C48C' },
+    { key: 'users', title: 'Utilisateurs', iconName: 'account-group', screen: 'User', accent: '#6C63FF' },
+    { key: 'customers', title: 'Clients', iconName: 'account-multiple', screen: 'Customer', accent: '#0095FF' },
 ];
 
 const HomeScreen = () => {
