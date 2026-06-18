@@ -32,7 +32,7 @@ const CustomerScreen = () => {
     const { hasPermission } = useAuth();
 
     // 🔥 Permissions spécifiques
-    const canCreate = hasPermission('customers.create') || hasPermission('all');
+    const canCreate = hasPermission('customers.store') || hasPermission('all');
     const canView = hasPermission('customers.show') || hasPermission('all');
     const canEdit = hasPermission('customers.edit') || hasPermission('all');
     const canDelete = hasPermission('customers.destroy') || hasPermission('all');

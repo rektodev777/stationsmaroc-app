@@ -18,7 +18,7 @@ const SupplierScreen = () => {
     const { hasPermission } = useAuth();
 
     // 🔥 Permissions spécifiques
-    const canCreate = hasPermission('suppliers.create') || hasPermission('all');
+    const canCreate = hasPermission('suppliers.store') || hasPermission('all');
     const canView = hasPermission('suppliers.show') || hasPermission('all');
     const canEdit = hasPermission('suppliers.edit') || hasPermission('all');
     const canDelete = hasPermission('suppliers.destroy') || hasPermission('all');

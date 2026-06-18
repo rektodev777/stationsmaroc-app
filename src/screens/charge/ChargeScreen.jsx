@@ -38,10 +38,11 @@ const ChargeScreen = () => {
     const { user: currentUser, hasPermission } = useAuth();
 
     // 🔥 Permissions spécifiques
-    const canCreate = hasPermission('charges.create') || hasPermission('all');
+    const canCreate = hasPermission('charges.store') || hasPermission('all');
     const canView = hasPermission('charges.show') || hasPermission('all');
     const canEdit = hasPermission('charges.edit') || hasPermission('all');
     const canDelete = hasPermission('charges.destroy') || hasPermission('all');
+    const canViewAll = hasPermission('all'); // 🔥 Pour afficher le partenaire
 
     const [charges, setCharges] = useState([]);
     const [loading, setLoading] = useState(true);
@@ -55,14 +56,17 @@ const ChargeScreen = () => {
     const fetchData = useCallback(async () => {
         try {
             setLoading(true);
-            const [chargesData] = await Promise.all([
-                getCharges(),
-            ]);
+            const chargesData = await getCharges(navigation);
             const sorted = (chargesData || []).sort((a, b) => new Date(b.date) - new Date(a.date));
             setCharges(sorted);
-        } catch (e) { Alert.alert('Erreur', e.message); }
-        finally { setLoading(false); setRefreshing(false); }
-    }, []);
+        } catch (e) {
+            Alert.alert('Erreur', e.message);
+        }
+        finally {
+            setLoading(false);
+            setRefreshing(false);
+        }
+    }, [navigation]);
 
     useFocusEffect(useCallback(() => { fetchData(); }, [fetchData]));
 
@@ -156,20 +160,22 @@ const ChargeScreen = () => {
                 <View style={s.info}>
                     <Text style={s.name} numberOfLines={1}>{item.commentaire || 'Sans commentaire'}</Text>
                     <View style={s.tagRow}>
-                        {item.partner ? (
+                        {item.user?.name ? (
                             <View style={s.tag}>
-                                <Ionicons name="business-outline" size={scaleSize(11)} color={colors.primary} />
-                                <Text style={[s.tagTxt, { color: colors.primary }]}>{item.partner.name}</Text>
+                                <Ionicons name="person-outline" size={scaleSize(11)} color={colors.primary} />
+                                <Text style={[s.tagTxt, { color: colors.primary }]}>{item.user.name}</Text>
                             </View>
                         ) : null}
                         <View style={s.tag}>
                             <Ionicons name={payIcon} size={scaleSize(11)} color={colors.textMuted} />
                             <Text style={s.tagTxt}>{payLabel}</Text>
                         </View>
-                        {item.user?.name ? (
+
+                        {/* 🔥 Partenaire visible uniquement si l'utilisateur a la permission 'all' */}
+                        {canViewAll && item.partner ? (
                             <View style={s.tag}>
-                                <Ionicons name="person-outline" size={scaleSize(11)} color={colors.textMuted} />
-                                <Text style={s.tagTxt}>{item.user.name}</Text>
+                                <Ionicons name="business-outline" size={scaleSize(11)} color={colors.primary} />
+                                <Text style={[s.tagTxt, { color: colors.primary }]}>{item.partner.name}</Text>
                             </View>
                         ) : null}
                     </View>

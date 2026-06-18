@@ -24,7 +24,7 @@ const PurchaseScreen = () => {
     const { user: currentUser, hasPermission } = useAuth();
 
     // 🔥 Permissions spécifiques
-    const canCreate = hasPermission('purchases.create') || hasPermission('all');
+    const canCreate = hasPermission('purchases.store') || hasPermission('all');
     const canView = hasPermission('purchases.show') || hasPermission('all');
     const canEdit = hasPermission('purchases.edit') || hasPermission('all');
     const canDelete = hasPermission('purchases.destroy') || hasPermission('all');

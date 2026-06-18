@@ -18,7 +18,7 @@ const BorneScreen = () => {
     const { hasPermission } = useAuth();
 
     // 🔥 Permissions spécifiques
-    const canCreate = hasPermission('bornes.create') || hasPermission('all');
+    const canCreate = hasPermission('bornes.store') || hasPermission('all');
     const canView = hasPermission('bornes.show') || hasPermission('all');
     const canEdit = hasPermission('bornes.edit') || hasPermission('all');
     const canDelete = hasPermission('bornes.destroy') || hasPermission('all');
