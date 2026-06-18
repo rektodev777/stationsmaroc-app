@@ -18,17 +18,21 @@ const CategoryScreen = () => {
     const { colors, isTablet } = useAppTheme();
     const { user: currentUser, hasPermission } = useAuth();
 
-    const [categories,   setCategories]   = useState([]);
-    const [filtered,     setFiltered]     = useState([]);
-    const [loading,      setLoading]      = useState(true);
-    const [refreshing,   setRefreshing]   = useState(false);
-    const [searchText,   setSearchText]   = useState('');
+    // 🔥 Permissions spécifiques
+    const canCreate = hasPermission('categories.create') || hasPermission('all');
+    const canView = hasPermission('categories.show') || hasPermission('all');
+    const canEdit = hasPermission('categories.edit') || hasPermission('all');
+    const canDelete = hasPermission('categories.destroy') || hasPermission('all');
+
+    const [categories, setCategories] = useState([]);
+    const [filtered, setFiltered] = useState([]);
+    const [loading, setLoading] = useState(true);
+    const [refreshing, setRefreshing] = useState(false);
+    const [searchText, setSearchText] = useState('');
     const [deleteItem, setDeleteItem] = useState(null);
     const [selectedItem, setSelectedItem] = useState(null);
     const [optionsVisible, setOptionsVisible] = useState(false);
     const scrollY = useRef(new Animated.Value(0)).current;
-
-    const canManage = hasPermission('categories');
 
     const fetchData = useCallback(async () => {
         try {
@@ -66,8 +70,11 @@ const CategoryScreen = () => {
     };
 
     const openOptions = (item) => {
-        setSelectedItem(item);
-        setOptionsVisible(true);
+        // 🔥 Ne permettre l'ouverture que si l'utilisateur a la permission de voir
+        if (canView) {
+            setSelectedItem(item);
+            setOptionsVisible(true);
+        }
     };
 
     const handleDeleteRequest = (item) => {
@@ -92,7 +99,12 @@ const CategoryScreen = () => {
         const initials = (item.name || 'C').charAt(0).toUpperCase();
 
         return (
-            <TouchableOpacity style={s.item} onPress={() => openOptions(item)} activeOpacity={0.75}>
+            <TouchableOpacity
+                style={s.item}
+                onPress={() => openOptions(item)}
+                activeOpacity={0.75}
+                disabled={!canView}
+            >
                 {/* Avatar */}
                 <View style={[s.avatar, { backgroundColor: colors.primarySoft }]}>
                     <Text style={[s.avatarTxt, { color: colors.primary }]}>{initials}</Text>
@@ -197,16 +209,21 @@ const CategoryScreen = () => {
                 />
             )}
 
-            {/* ── FAB (admin only) ── */}
-            <FloatingActionButton visible={canManage} onPress={() => navigateToForm('create')} />
+            {/* ── FAB ── 🔥 Visible uniquement si l'utilisateur a la permission create */}
+            <FloatingActionButton
+                visible={canCreate}
+                onPress={() => navigateToForm('create')}
+            />
 
+            {/* ── OptionsModal ── 🔥 Avec permissions */}
             <OptionsModal
                 visible={optionsVisible}
                 onClose={() => { setOptionsVisible(false); setSelectedItem(null); }}
-                onView={selectedItem ? () => navigateToForm('view', selectedItem) : null}
-                onEdit={selectedItem && canManage ? () => navigateToForm('edit', selectedItem) : null}
-                onDelete={selectedItem && canManage ? () => handleDeleteRequest(selectedItem) : null}
+                onView={selectedItem && canView ? () => navigateToForm('view', selectedItem) : null}
+                onEdit={selectedItem && canEdit ? () => navigateToForm('edit', selectedItem) : null}
+                onDelete={selectedItem && canDelete ? () => handleDeleteRequest(selectedItem) : null}
             />
+
             <ConfirmDeleteModal
                 visible={deleteItem !== null}
                 onCancel={() => setDeleteItem(null)}
@@ -228,7 +245,7 @@ const makeStyles = (colors, scaleSize, scaleFont, isTablet) => StyleSheet.create
         flexDirection: 'row', alignItems: 'center', gap: scaleSize(6),
         borderRadius: scaleSize(10), paddingHorizontal: scaleSize(12), paddingVertical: scaleSize(8),
     },
-    statNum:   { fontSize: scaleFont(15), fontWeight: '800' },
+    statNum: { fontSize: scaleFont(15), fontWeight: '800' },
     statLabel: { fontSize: scaleFont(12), color: colors.textMuted, fontWeight: '500' },
 
     searchWrap: {
@@ -239,7 +256,7 @@ const makeStyles = (colors, scaleSize, scaleFont, isTablet) => StyleSheet.create
         borderWidth: 1, borderColor: colors.border, elevation: 1,
     },
     searchInput: { flex: 1, fontSize: scaleFont(14) },
-    loader:      { flex: 1, justifyContent: 'center', alignItems: 'center' },
+    loader: { flex: 1, justifyContent: 'center', alignItems: 'center' },
 
     item: {
         flexDirection: 'row', alignItems: 'center',
@@ -247,19 +264,19 @@ const makeStyles = (colors, scaleSize, scaleFont, isTablet) => StyleSheet.create
         padding: scaleSize(14), marginBottom: scaleSize(8),
         borderWidth: 1, borderColor: colors.border, elevation: 1,
     },
-    avatar:    { width: scaleSize(44), height: scaleSize(44), borderRadius: scaleSize(22), justifyContent: 'center', alignItems: 'center', marginRight: scaleSize(12) },
+    avatar: { width: scaleSize(44), height: scaleSize(44), borderRadius: scaleSize(22), justifyContent: 'center', alignItems: 'center', marginRight: scaleSize(12) },
     avatarTxt: { fontWeight: '800', fontSize: scaleFont(18) },
-    info:      { flex: 1 },
-    name:      { fontSize: scaleFont(15), fontWeight: '600', color: colors.text, marginBottom: scaleSize(4) },
-    tagRow:    { flexDirection: 'row', flexWrap: 'wrap', gap: scaleSize(5) },
-    tag:       { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.surface2, borderRadius: scaleSize(6), paddingHorizontal: scaleSize(7), paddingVertical: scaleSize(2), gap: scaleSize(3) },
-    tagTxt:    { fontSize: scaleFont(11), color: colors.textMuted },
+    info: { flex: 1 },
+    name: { fontSize: scaleFont(15), fontWeight: '600', color: colors.text, marginBottom: scaleSize(4) },
+    tagRow: { flexDirection: 'row', flexWrap: 'wrap', gap: scaleSize(5) },
+    tag: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.surface2, borderRadius: scaleSize(6), paddingHorizontal: scaleSize(7), paddingVertical: scaleSize(2), gap: scaleSize(3) },
+    tagTxt: { fontSize: scaleFont(11), color: colors.textMuted },
     statusDot: { width: scaleSize(6), height: scaleSize(6), borderRadius: scaleSize(3) },
 
-    empty:      { flex: 1, justifyContent: 'center', alignItems: 'center', paddingTop: scaleSize(60) },
-    emptyIcon:  { width: scaleSize(70), height: scaleSize(70), borderRadius: scaleSize(35), justifyContent: 'center', alignItems: 'center', marginBottom: scaleSize(14) },
+    empty: { flex: 1, justifyContent: 'center', alignItems: 'center', paddingTop: scaleSize(60) },
+    emptyIcon: { width: scaleSize(70), height: scaleSize(70), borderRadius: scaleSize(35), justifyContent: 'center', alignItems: 'center', marginBottom: scaleSize(14) },
     emptyTitle: { fontSize: scaleFont(17), fontWeight: '700', color: colors.text },
-    emptySub:   { fontSize: scaleFont(13), color: colors.textMuted, marginTop: scaleSize(5) },
+    emptySub: { fontSize: scaleFont(13), color: colors.textMuted, marginTop: scaleSize(5) },
 
 });
 

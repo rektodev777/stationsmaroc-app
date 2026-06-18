@@ -8,7 +8,7 @@ const handleApiError = (error, defaultMessage, navigation) => {
         navigation.navigate('Login');
     }
 
-    throw error; // Rethrow for the caller to handle
+    throw error;
 };
 
 export const getPayments = async (navigation) => {
@@ -23,16 +23,17 @@ export const getPayments = async (navigation) => {
     }
 };
 
-export const getPendingDebts = async (entityType, navigation) => {
+// Fonction pour récupérer les achats en attente de paiement
+export const getPendingPurchases = async (navigation) => {
     try {
-        // The endpoint should be generalized if it's for both suppliers and customers
-        const response = await apiClient.get(`/${entityType}/pending-debts`);
+        const response = await apiClient.get('/purchase-payments/pending');
         if (!response.data?.success) {
             throw new Error(response.data?.message || 'Réponse serveur invalide');
         }
         return response.data.data || [];
     } catch (error) {
-        handleApiError(error, `Erreur lors de la récupération des dettes en attente pour ${entityType}`, navigation);
+        console.error('Erreur getPendingPurchases:', error);
+        handleApiError(error, 'Erreur lors de la récupération des achats en attente', navigation);
     }
 };
 

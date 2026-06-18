@@ -122,7 +122,7 @@ const SettingScreen = () => {
                     <MI icon="cart-arrow-down" label="Achats" onPress={nav('Purchase')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMC />
                 )}
                 {canViewPurchasePayments && (
-                    <MI icon="cash-multiple" label="Paiements des crédits *" onPress={nav('Payment')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMC />
+                    <MI icon="cash-multiple" label="Paiements des crédits" onPress={nav('Payment')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMC />
                 )}
 
                 {/* ── Gestion des Ventes ── */}

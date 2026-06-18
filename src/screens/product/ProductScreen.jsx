@@ -18,6 +18,12 @@ const ProductScreen = () => {
     const { colors, isTablet } = useAppTheme();
     const { user: currentUser, hasPermission } = useAuth();
 
+    // 🔥 Permissions spécifiques
+    const canCreate = hasPermission('products.create') || hasPermission('all');
+    const canView = hasPermission('products.show') || hasPermission('all');
+    const canEdit = hasPermission('products.edit') || hasPermission('all');
+    const canDelete = hasPermission('products.destroy') || hasPermission('all');
+
     const [products, setProducts] = useState([]);
     const [filtered, setFiltered] = useState([]);
     const [loading, setLoading] = useState(true);
@@ -27,8 +33,6 @@ const ProductScreen = () => {
     const [selectedItem, setSelectedItem] = useState(null);
     const [optionsVisible, setOptionsVisible] = useState(false);
     const scrollY = useRef(new Animated.Value(0)).current;
-
-    const canManage = hasPermission('products');
 
     const fetchData = useCallback(async () => {
         try {
@@ -62,8 +66,11 @@ const ProductScreen = () => {
     };
 
     const openOptions = (item) => {
-        setSelectedItem(item);
-        setOptionsVisible(true);
+        // 🔥 Ne permettre l'ouverture que si l'utilisateur a la permission de voir
+        if (canView) {
+            setSelectedItem(item);
+            setOptionsVisible(true);
+        }
     };
 
     const handleDeleteRequest = (item) => {
@@ -90,7 +97,12 @@ const ProductScreen = () => {
         const initials = (item.name || 'P').charAt(0).toUpperCase();
 
         return (
-            <TouchableOpacity style={s.item} onPress={() => openOptions(item)} activeOpacity={0.75}>
+            <TouchableOpacity
+                style={s.item}
+                onPress={() => openOptions(item)}
+                activeOpacity={0.75}
+                disabled={!canView}
+            >
                 {/* Avatar / Image */}
                 {item.image ? (
                     <Image
@@ -215,16 +227,21 @@ const ProductScreen = () => {
                 />
             )}
 
-            {/* ── FAB (admin only) ── */}
-            <FloatingActionButton visible={canManage} onPress={() => navigateToForm('create')} />
+            {/* ── FAB ── 🔥 Visible uniquement si l'utilisateur a la permission create */}
+            <FloatingActionButton
+                visible={canCreate}
+                onPress={() => navigateToForm('create')}
+            />
 
+            {/* ── OptionsModal ── 🔥 Avec permissions */}
             <OptionsModal
                 visible={optionsVisible}
                 onClose={() => { setOptionsVisible(false); setSelectedItem(null); }}
-                onView={selectedItem ? () => navigateToForm('view', selectedItem) : null}
-                onEdit={selectedItem && canManage ? () => navigateToForm('edit', selectedItem) : null}
-                onDelete={selectedItem && canManage ? () => handleDeleteRequest(selectedItem) : null}
+                onView={selectedItem && canView ? () => navigateToForm('view', selectedItem) : null}
+                onEdit={selectedItem && canEdit ? () => navigateToForm('edit', selectedItem) : null}
+                onDelete={selectedItem && canDelete ? () => handleDeleteRequest(selectedItem) : null}
             />
+
             <ConfirmDeleteModal
                 visible={deleteItem !== null}
                 onCancel={() => setDeleteItem(null)}
