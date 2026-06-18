@@ -95,22 +95,22 @@ const SettingScreen = () => {
                         {hasPermission('purchases') && (
                             <MI icon="cart-arrow-down" label="Achats" onPress={nav('Purchase')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMC />
                         )}
-                        {/* {hasPermission('purchase-payments') && (
-                            <MI icon="cash-multiple" label="Paiements des crédits" onPress={nav('Payment')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMC />
-                        )} */}
+                        {hasPermission('purchase-payments') && (
+                            <MI icon="cash-multiple" label="Paiements des crédits *" onPress={nav('Payment')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMC />
+                        )}
                     </>
                 )}
 
                 {/* ── Ventes ── */}
-                {/* {hasPermission('sales') && (
+                {hasPermission('sales') && (
                     <>
                         <SL title="GESTION DES VENTES" s={s} pad={PAD} />
-                        <MI icon="cart-arrow-up" label="Ventes" onPress={nav('Sale')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMC />
+                        <MI icon="cart-arrow-up" label="Ventes *" onPress={nav('Sale')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMC />
                     </>
-                )} */}
-                {/* {hasPermission('charges') && (
-                    <MI icon="cash-minus" label="Charges" onPress={nav('Charge')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMC />
-                )} */}
+                )}
+                {hasPermission('charges') && (
+                    <MI icon="cash-minus" label="Charges *" onPress={nav('Charge')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMC />
+                )}
 
                 {/* ── Config ── */}
                 {hasPermission('categories') && (
@@ -153,24 +153,25 @@ const SettingScreen = () => {
                 {/* {hasPermission('sessions') && (
                     <MI icon="laptop" label="Sessions" onPress={nav('Sessions')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMI />
                 )} */}
+                {/* {hasPermission('users') && (
+                    <MI icon="shield-checkmark-outline" label="Permissions" onPress={nav('Permission')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMC />
+                )} */}
                 {/* {hasPermission('partners') && (
                     <MI icon="business" label="Partenaires" onPress={nav('Partners')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMI />
                 )} */}
                 {/* Admin */}
 
 
-                {/* {hasPermission('users') && (
-                    <MI icon="account-group" label="Utilisateurs" onPress={nav('User')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMC />
-                )} */}
+                {hasPermission('users') && (
+                    <MI icon="account-group" label="Utilisateurs *" onPress={nav('User')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMC />
+                )}
                 {hasPermission('users') && (
                     <MI icon="shield-account" label="Rôles" onPress={nav('Role')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMC />
                 )}
-                {/* {hasPermission('users') && (
-                    <MI icon="shield-checkmark-outline" label="Permissions" onPress={nav('Permission')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMC />
-                )} */}
-                {/* {hasPermission('statistics') && (
-                    <MI icon="chart-bar" label="Statistiques" onPress={nav('Statistics')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMC />
-                )} */}
+
+                {hasPermission('statistics') && (
+                    <MI icon="chart-bar" label="Statistiques *" onPress={nav('Statistics')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMC />
+                )}
 
                 {/* ── Compte ── */}
                 <SL title="COMPTE" s={s} pad={PAD} />
