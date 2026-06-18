@@ -92,7 +92,7 @@ const ChargeFormScreen = () => {
     if (loading) {
         return (
             <SafeAreaView style={s.container}>
-                <Header title="Chargement..." />
+                <Header title="" />
                 <FormSkeleton />
             </SafeAreaView>
         );

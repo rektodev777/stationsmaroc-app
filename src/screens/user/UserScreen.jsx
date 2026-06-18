@@ -37,13 +37,15 @@ const UserScreen = () => {
     const [optionsVisible, setOptionsVisible] = useState(false);
     const scrollY = useRef(new Animated.Value(0)).current;
 
+    // Dans fetchData
     const fetchData = useCallback(async () => {
         try {
             setLoading(true);
-            const data = await getUsers(navigation);
-            const list = data || [];
+            const result = await getUsers(navigation);
+            const list = result?.users || [];
             setUsers(list);
             setFiltered(list);
+            // Stocker les rôles accessibles si besoin
         } catch (error) {
             Alert.alert('Erreur', error.message);
         } finally {
@@ -104,7 +106,6 @@ const UserScreen = () => {
                 <View style={styles.info}>
                     <View style={styles.nameRow}>
                         <Text style={styles.name} numberOfLines={1}>{item.name}</Text>
-                        <View style={[styles.activeDot, { backgroundColor: isActive ? colors.success : colors.danger }]} />
                     </View>
                     <Text style={styles.email} numberOfLines={1}>{item.email}</Text>
                     <View style={styles.tagRow}>
@@ -116,6 +117,8 @@ const UserScreen = () => {
                         </Text>
                     </View>
                 </View>
+
+                <Ionicons name="chevron-forward" size={scaleSize(16)} color={colors.textMuted} />
             </TouchableOpacity>
         );
     };

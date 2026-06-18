@@ -20,6 +20,30 @@ const SettingScreen = () => {
     const PAD = scaleSize(isTablet ? 24 : 14);
     const nav = screen => () => navigation.navigate(screen);
 
+    // Vérifications des permissions par module
+    const canViewSuppliers = hasPermission('suppliers.index') || hasPermission('all');
+    const canViewPurchases = hasPermission('purchases.index') || hasPermission('all');
+    const canViewPurchasePayments = hasPermission('purchase-payments.index') || hasPermission('all');
+    const canViewSales = hasPermission('sales.index') || hasPermission('all');
+    const canViewCharges = hasPermission('charges.index') || hasPermission('all');
+    const canViewCategories = hasPermission('categories.index') || hasPermission('all');
+    const canViewSubCategories = hasPermission('subcategories.index') || hasPermission('all');
+    const canViewProducts = hasPermission('products.index') || hasPermission('all');
+    const canViewBornes = hasPermission('bornes.index') || hasPermission('all');
+    const canViewStocks = hasPermission('stocks.index') || hasPermission('all');
+    const canViewBalances = hasPermission('balances.index') || hasPermission('all');
+    const canViewTransfers = hasPermission('transfers.index') || hasPermission('all');
+    const canViewTransactions = hasPermission('transactions.index') || hasPermission('all');
+    const canViewCustomers = hasPermission('customers.index') || hasPermission('all');
+    const canViewUsers = hasPermission('users.index') || hasPermission('all');
+    const canViewRoles = hasPermission('roles.index') || hasPermission('all');
+    const canViewStatistics = hasPermission('statistics') || hasPermission('all');
+    const canViewPartners = hasPermission('partners.index') || hasPermission('all');
+    const canViewSessions = hasPermission('sessions.index') || hasPermission('all');
+    const canViewInventories = hasPermission('inventories.index') || hasPermission('all');
+    const canViewPermissions = hasPermission('permissions.index') || hasPermission('all');
+    const canViewStations = hasPermission('stations.index') || hasPermission('all');
+
     return (
         <SafeAreaView style={s.container}>
 
@@ -87,90 +111,95 @@ const SettingScreen = () => {
                 <SL title="MENU" s={s} pad={PAD} />
                 <MI icon="home-outline" label="Tableau de bord" onPress={nav('Home')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} />
 
-                {/* ── Achats ── */}
-                {hasPermission('suppliers') && (
-                    <>
-                        <SL title="GESTION DES ACHATS" s={s} pad={PAD} />
-                        <MI icon="truck-delivery" label="Fournisseurs" onPress={nav('Supplier')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMC />
-                        {hasPermission('purchases') && (
-                            <MI icon="cart-arrow-down" label="Achats" onPress={nav('Purchase')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMC />
-                        )}
-                        {hasPermission('purchase-payments') && (
-                            <MI icon="cash-multiple" label="Paiements des crédits *" onPress={nav('Payment')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMC />
-                        )}
-                    </>
+                {/* ── Gestion des Achats ── */}
+                {(canViewSuppliers || canViewPurchases || canViewPurchasePayments) && (
+                    <SL title="GESTION DES ACHATS" s={s} pad={PAD} />
+                )}
+                {canViewSuppliers && (
+                    <MI icon="truck-delivery" label="Fournisseurs" onPress={nav('Supplier')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMC />
+                )}
+                {canViewPurchases && (
+                    <MI icon="cart-arrow-down" label="Achats" onPress={nav('Purchase')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMC />
+                )}
+                {canViewPurchasePayments && (
+                    <MI icon="cash-multiple" label="Paiements des crédits *" onPress={nav('Payment')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMC />
                 )}
 
-                {/* ── Ventes ── */}
-                {hasPermission('sales') && (
-                    <>
-                        <SL title="GESTION DES VENTES" s={s} pad={PAD} />
-                        <MI icon="cart-arrow-up" label="Ventes *" onPress={nav('Sale')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMC />
-                    </>
+                {/* ── Gestion des Ventes ── */}
+                {(canViewSales || canViewCharges) && (
+                    <SL title="GESTION DES VENTES" s={s} pad={PAD} />
                 )}
-                {hasPermission('charges') && (
+                {canViewSales && (
+                    <MI icon="cart-arrow-up" label="Ventes *" onPress={nav('Sale')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMC />
+                )}
+                {canViewCharges && (
                     <MI icon="cash-minus" label="Charges *" onPress={nav('Charge')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMC />
                 )}
 
-                {/* ── Config ── */}
-                {hasPermission('categories') && (
-                    <>
-                        <SL title="CONFIGURATION" s={s} pad={PAD} />
-                        <MI icon="shape" label="Catégories" onPress={nav('Category')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMC />
-                        <MI icon="layers-triple" label="Sous-catégories" onPress={nav('SubCategory')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMC />
-                    </>
+                {/* ── Configuration ── */}
+                {(canViewCategories || canViewSubCategories || canViewProducts || canViewBornes || canViewStocks) && (
+                    <SL title="CONFIGURATION" s={s} pad={PAD} />
                 )}
-                {hasPermission('products') && (
+                {canViewCategories && (
+                    <MI icon="shape" label="Catégories" onPress={nav('Category')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMC />
+                )}
+                {canViewSubCategories && (
+                    <MI icon="layers-triple" label="Sous-catégories" onPress={nav('SubCategory')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMC />
+                )}
+                {canViewProducts && (
                     <MI icon="package-variant" label="Produits" onPress={nav('Product')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMC />
                 )}
-                {hasPermission('bornes') && (
+                {canViewBornes && (
                     <MI icon="gas-station" label="Bornes" onPress={nav('Borne')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMC />
                 )}
-                {hasPermission('stocks') && (
+                {canViewStocks && (
                     <MI icon="warehouse" label="Stock" onPress={nav('Stock')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMC />
                 )}
 
-                {/* ── Admin ── */}
-                <SL title="ADMINISTRATION" s={s} pad={PAD} />
-                {hasPermission('balances') && (
+                {/* ── Administration ── */}
+                {(canViewBalances || canViewTransfers || canViewTransactions || canViewCustomers || canViewUsers || canViewRoles || canViewPartners || canViewSessions || canViewInventories || canViewPermissions || canViewStations) && (
+                    <SL title="ADMINISTRATION" s={s} pad={PAD} />
+                )}
+                {canViewBalances && (
                     <MI icon="bank" label="Balance" onPress={nav('Balance')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMC />
                 )}
-                {hasPermission('transfers') && (
+                {canViewTransfers && (
                     <MI icon="bank-transfer" label="Transferts" onPress={nav('Transfer')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMC />
                 )}
-                {hasPermission('transactions') && (
+                {canViewTransactions && (
                     <MI icon="credit-card" label="Crédits" onPress={nav('Transaction')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isFA />
                 )}
-                {hasPermission('customers') && (
+                {canViewCustomers && (
                     <MI icon="people-alt" label="Clients *" onPress={nav('Customer')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMI />
                 )}
-
-
-                {/* Admin */}
-                {/* {hasPermission('inventories') && (
-                    <MI icon="clipboard-list" label="Inventaire" onPress={nav('Inventory')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMC />
-                )} */}
-                {/* {hasPermission('sessions') && (
-                    <MI icon="laptop" label="Sessions" onPress={nav('Sessions')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMI />
-                )} */}
-                {/* {hasPermission('users') && (
-                    <MI icon="shield-checkmark-outline" label="Permissions" onPress={nav('Permission')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMC />
-                )} */}
-                {/* {hasPermission('partners') && (
+                {/* {canViewPartners && (
                     <MI icon="business" label="Partenaires" onPress={nav('Partners')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMI />
                 )} */}
-                {/* Admin */}
-
-
-                {hasPermission('users') && (
+                {/* {canViewSessions && (
+                    <MI icon="laptop" label="Sessions" onPress={nav('Sessions')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMI />
+                )} */}
+                {/* {canViewInventories && (
+                    <MI icon="clipboard-list" label="Inventaire" onPress={nav('Inventory')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMC />
+                )} */}
+                {/* {canViewPermissions && (
+                    <MI icon="shield-checkmark-outline" label="Permissions" onPress={nav('Permission')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMC />
+                )} */}
+                {/* {canViewStations && (
+                    <MI icon="domain" label="Stations" onPress={nav('Station')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMC />
+                )} */}
+                {canViewUsers && (
                     <MI icon="account-group" label="Utilisateurs *" onPress={nav('User')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMC />
                 )}
-                {hasPermission('users') && (
+                {canViewRoles && (
                     <MI icon="shield-account" label="Rôles" onPress={nav('Role')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMC />
                 )}
 
-                {hasPermission('statistics') && (
-                    <MI icon="chart-bar" label="Statistiques *" onPress={nav('Statistics')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMC />
+                {/* ── Statistiques ── */}
+                {canViewStatistics && (
+                    <>
+                        <SL title="STATISTIQUES" s={s} pad={PAD} />
+                        <MI icon="chart-bar" label="Statistiques *" onPress={nav('Statistics')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMC />
+                    </>
                 )}
 
                 {/* ── Compte ── */}

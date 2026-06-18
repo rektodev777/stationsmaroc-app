@@ -15,26 +15,29 @@ import { useAuth } from '../../context/AuthContext';
 import { ROLES } from '../../constants';
 import FormSkeleton from '../../components/FormSkeleton';
 
+// Format attendu par l'API (cf. UserController : regex:/^0[5-7][0-9]{8}$/), identique à
+// celui utilisé dans le formulaire admin ("Ex: 0601234567")
+const PHONE_REGEX = /^0[5-7][0-9]{8}$/;
+
 const UserFormScreen = () => {
     const navigation = useNavigation();
     const route = useRoute();
     const { colors, isTablet } = useAppTheme();
-    const { hasPermission } = useAuth();
+    const { hasPermission, user: currentUser } = useAuth();
 
     const existing = route.params?.user || null;
     const mode = route.params?.mode || (existing ? 'edit' : 'create');
     const isView = mode === 'view';
     const isEdit = mode === 'edit';
     const canViewAll = hasPermission('all');
+
     const existingRoles = existing?.roles
         ? (Array.isArray(existing.roles)
             ? existing.roles.map(r => typeof r === 'object' ? r.name : r)
             : [existing.roles].map(r => typeof r === 'object' ? r.name : r))
         : [];
 
-    const [availableRoles, setAvailableRoles] = useState(
-        Object.values(ROLES).map(name => ({ name }))
-    );
+    const [availableRoles, setAvailableRoles] = useState([]);
     const [partners, setPartners] = useState([]);
     const [form, setForm] = useState({
         name: existing?.name || '',
@@ -53,15 +56,22 @@ const UserFormScreen = () => {
     const [showPassConfirm, setShowPassConfirm] = useState(false);
     const [showPartnerPicker, setShowPartnerPicker] = useState(false);
 
+    // Dans le useEffect de chargement des rôles
     useEffect(() => {
         (async () => {
             try {
                 const res = await apiClient.get('/roles');
                 if (res.data?.success && Array.isArray(res.data.data)) {
-                    setAvailableRoles(res.data.data);
+                    // Filtrer les rôles accessibles pour l'utilisateur courant
+                    // Si l'utilisateur n'a pas la permission 'all', on filtre les rôles des autres partenaires
+                    let roles = res.data.data;
+                    if (!canViewAll && currentUser?.partner_id) {
+                        roles = roles.filter(r => !r.partner_id || r.partner_id === currentUser.partner_id);
+                    }
+                    setAvailableRoles(roles);
                 }
-            } catch {
-                // fallback silencieux
+            } catch (e) {
+                console.error('Erreur lors du chargement des rôles:', e.response?.data || e.message);
             }
         })();
     }, []);
@@ -72,10 +82,11 @@ const UserFormScreen = () => {
             try {
                 const p = await getPartners();
                 setPartners(Array.isArray(p) ? p : []);
-            } catch (_) {}
+            } catch (_) { }
         })();
     }, [canViewAll]);
 
+    // Filtrer les rôles par partenaire
     const globalRoles = availableRoles.filter(r => !r.partner_id);
     const partnerRoles = availableRoles.filter(r => r.partner_id);
     const partnerRolesGrouped = {};
@@ -92,6 +103,12 @@ const UserFormScreen = () => {
                 try {
                     const u = await getUser(existing.id, navigation);
                     if (u) {
+                        const userRoles = u.roles
+                            ? (Array.isArray(u.roles)
+                                ? u.roles.map(r => typeof r === 'object' ? r.name : r)
+                                : [u.roles].map(r => typeof r === 'object' ? r.name : r))
+                            : [];
+
                         setForm(p => ({
                             ...p,
                             name: u.name || '',
@@ -99,14 +116,10 @@ const UserFormScreen = () => {
                             phone: u.phone || '',
                             active: u.active !== undefined ? u.active : true,
                             partner_id: u.partner_id || '',
-                            role: u.roles
-                                ? (Array.isArray(u.roles)
-                                    ? u.roles.map(r => typeof r === 'object' ? r.name : r)
-                                    : [u.roles].map(r => typeof r === 'object' ? r.name : r))
-                                : p.role,
+                            role: userRoles,
                         }));
                     }
-                } catch (_) {}
+                } catch (_) { }
                 setFetching(false);
             })();
         }
@@ -116,8 +129,31 @@ const UserFormScreen = () => {
         const e = {};
         if (!form.name.trim()) e.name = 'Le nom est requis';
         if (!form.email || !/^\S+@\S+\.\S+$/.test(form.email)) e.email = 'Email invalide';
-        if (!isEdit && !form.password) e.password = 'Mot de passe requis';
-        if (form.password && form.password !== form.password_confirmation) e.password_confirmation = 'Les mots de passe ne correspondent pas';
+
+        // Téléphone optionnel, mais doit respecter le format local attendu par l'API
+        const cleanPhone = (form.phone || '').trim().replace(/\s+/g, '');
+        if (cleanPhone && !PHONE_REGEX.test(cleanPhone)) {
+            e.phone = 'Format invalide (ex: 0612345678)';
+        }
+
+        // Validation du mot de passe - requis pour la création
+        if (!isEdit) {
+            if (!form.password || form.password.length < 8) {
+                e.password = 'Le mot de passe doit contenir au moins 8 caractères';
+            }
+            if (form.password !== form.password_confirmation) {
+                e.password_confirmation = 'Les mots de passe ne correspondent pas';
+            }
+        } else {
+            // En édition, le mot de passe est optionnel mais doit être confirmé si renseigné
+            if (form.password && form.password.length > 0 && form.password.length < 8) {
+                e.password = 'Le mot de passe doit contenir au moins 8 caractères';
+            }
+            if (form.password && form.password !== form.password_confirmation) {
+                e.password_confirmation = 'Les mots de passe ne correspondent pas';
+            }
+        }
+
         if (form.role.length === 0) e.role = 'Sélectionner au moins un rôle';
         setErrors(e);
         return Object.keys(e).length === 0;
@@ -135,25 +171,63 @@ const UserFormScreen = () => {
         if (!validate()) return;
         setLoading(true);
         try {
+            // Nettoyer et préparer le payload
             const payload = {
-                name: form.name,
-                email: form.email,
-                phone: form.phone,
-                roles: form.role,
-                active: form.active ? '1' : '0',
-                password: form.password || undefined,
-                password_confirmation: form.password || undefined,
+                name: form.name.trim(),
+                email: form.email.trim().toLowerCase(),
+                role: form.role, // Le backend attend 'role'
+                active: form.active,
             };
-            if (form.partner_id) payload.partner_id = form.partner_id;
-            if (isEdit && !form.password) {
-                delete payload.password;
-                delete payload.password_confirmation;
+
+            // Ajouter le téléphone uniquement s'il est renseigné (format local, sans espaces)
+            const cleanPhone = (form.phone || '').trim().replace(/\s+/g, '');
+            if (cleanPhone !== '') {
+                payload.phone = cleanPhone;
             }
-            if (isEdit) await updateUser(existing.id, payload, navigation);
-            else await createUser(payload, navigation);
+
+            // Ajouter le partner_id uniquement s'il est renseigné
+            if (form.partner_id) {
+                payload.partner_id = form.partner_id;
+            }
+
+            // Ajouter le mot de passe (obligatoire pour la création)
+            if (!isEdit) {
+                if (!form.password || form.password.trim() === '') {
+                    Alert.alert('Erreur', 'Le mot de passe est requis');
+                    setLoading(false);
+                    return;
+                }
+                payload.password = form.password;
+                payload.password_confirmation = form.password_confirmation;
+            } else {
+                // En édition, le mot de passe est optionnel
+                if (form.password && form.password.trim() !== '') {
+                    payload.password = form.password;
+                    payload.password_confirmation = form.password_confirmation;
+                }
+            }
+
+            console.log('Payload envoyé:', JSON.stringify(payload, null, 2));
+
+            if (isEdit) {
+                await updateUser(existing.id, payload, navigation);
+            } else {
+                await createUser(payload, navigation);
+            }
             navigation.goBack();
         } catch (e) {
-            Alert.alert('Erreur', e.message || 'Erreur inconnue');
+            console.error('Erreur lors de la soumission:', e);
+            if (e.errors) {
+                // Erreurs de validation
+                const formattedErrors = {};
+                Object.entries(e.errors).forEach(([key, value]) => {
+                    formattedErrors[key] = Array.isArray(value) ? value[0] : value;
+                });
+                setErrors(formattedErrors);
+                Alert.alert('Erreur de validation', 'Veuillez corriger les champs en erreur');
+            } else {
+                Alert.alert('Erreur', e.message || 'Erreur inconnue');
+            }
         } finally {
             setLoading(false);
         }
@@ -168,7 +242,7 @@ const UserFormScreen = () => {
 
     if (fetching) return (
         <SafeAreaView style={styles.container}>
-            <Header title="Chargement..." showBackButton />
+            <Header title="" showBackButton />
             <FormSkeleton />
         </SafeAreaView>
     );
@@ -177,8 +251,11 @@ const UserFormScreen = () => {
         <SafeAreaView style={styles.container}>
             <Header title={isView ? 'Détail utilisateur' : isEdit ? 'Modifier utilisateur' : 'Nouvel utilisateur'} showBackButton />
             <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-                <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}
-                    contentContainerStyle={{ padding: scaleSize(16), paddingBottom: scaleSize(60) }}>
+                <ScrollView
+                    keyboardShouldPersistTaps="handled"
+                    showsVerticalScrollIndicator={false}
+                    contentContainerStyle={{ padding: scaleSize(16), paddingBottom: scaleSize(60) }}
+                >
                     <FormSection title="INFORMATIONS" icon="person-outline">
 
                         {canViewAll && !isView && (
@@ -229,33 +306,46 @@ const UserFormScreen = () => {
                             </>
                         )}
 
+                        {/* Nom */}
                         {isView ? (
                             <>
                                 <FormLabel label="Nom" />
                                 <ReadOnlyField icon="person-outline" value={form.name} />
-                                <FormLabel label="Email" />
-                                <ReadOnlyField icon="mail-outline" value={form.email} />
-                                <FormLabel label="Téléphone" />
-                                <ReadOnlyField icon="call-outline" value={form.phone || 'Non renseigné'} />
                             </>
                         ) : (
                             <>
                                 <FormLabel label="Nom *" error={errors.name} />
                                 <View style={[styles.inputRow, errors.name && styles.inputError]}>
                                     <Ionicons name="person-outline" size={scaleSize(18)} color={colors.primary} style={{ marginRight: scaleSize(8) }} />
-                                    <TextInput style={styles.input} placeholder="Nom complet" placeholderTextColor={colors.textMuted}
+                                    <TextInput
+                                        style={styles.input}
+                                        placeholder="Nom complet"
+                                        placeholderTextColor={colors.textMuted}
                                         value={form.name}
                                         onChangeText={v => setField('name', v)}
                                     />
                                 </View>
                                 {errors.name ? <Text style={styles.errorText}>{errors.name}</Text> : null}
+                            </>
+                        )}
 
-                                <View style={{ height: scaleSize(14) }} />
+                        <View style={{ height: scaleSize(14) }} />
 
+                        {/* Email */}
+                        {isView ? (
+                            <>
+                                <FormLabel label="Email" />
+                                <ReadOnlyField icon="mail-outline" value={form.email} />
+                            </>
+                        ) : (
+                            <>
                                 <FormLabel label="Email *" error={errors.email} />
                                 <View style={[styles.inputRow, errors.email && styles.inputError]}>
                                     <Ionicons name="mail-outline" size={scaleSize(18)} color={colors.primary} style={{ marginRight: scaleSize(8) }} />
-                                    <TextInput style={styles.input} placeholder="email@example.com" placeholderTextColor={colors.textMuted}
+                                    <TextInput
+                                        style={styles.input}
+                                        placeholder="email@example.com"
+                                        placeholderTextColor={colors.textMuted}
                                         value={form.email}
                                         onChangeText={v => setField('email', v)}
                                         keyboardType="email-address"
@@ -263,33 +353,56 @@ const UserFormScreen = () => {
                                     />
                                 </View>
                                 {errors.email ? <Text style={styles.errorText}>{errors.email}</Text> : null}
-
-                                <View style={{ height: scaleSize(14) }} />
-
-                                <FormLabel label="Téléphone" error={errors.phone} />
-                                <View style={[styles.inputRow, errors.phone && styles.inputError]}>
-                                    <Ionicons name="call-outline" size={scaleSize(18)} color={colors.primary} style={{ marginRight: scaleSize(8) }} />
-                                    <TextInput style={styles.input} placeholder="+212 6XX XXX XXX" placeholderTextColor={colors.textMuted}
-                                        value={form.phone}
-                                        onChangeText={v => setField('phone', v)}
-                                        keyboardType="phone-pad"
-                                    />
-                                </View>
-                                {errors.phone ? <Text style={styles.errorText}>{errors.phone}</Text> : null}
                             </>
                         )}
 
                         <View style={{ height: scaleSize(14) }} />
 
+                        {/* Téléphone */}
+                        {isView ? (
+                            <>
+                                <FormLabel label="Téléphone" />
+                                <ReadOnlyField icon="call-outline" value={form.phone || 'Non renseigné'} />
+                            </>
+                        ) : (
+                            <>
+                                <FormLabel label="Téléphone" error={errors.phone} />
+                                <View style={[styles.inputRow, errors.phone && styles.inputError]}>
+                                    <Ionicons name="call-outline" size={scaleSize(18)} color={colors.primary} style={{ marginRight: scaleSize(8) }} />
+                                    <TextInput
+                                        style={styles.input}
+                                        placeholder="0612345678"
+                                        placeholderTextColor={colors.textMuted}
+                                        value={form.phone}
+                                        onChangeText={v => setField('phone', v)}
+                                        keyboardType="phone-pad"
+                                        maxLength={10}
+                                    />
+                                </View>
+                                {errors.phone ? (
+                                    <Text style={styles.errorText}>{errors.phone}</Text>
+                                ) : (
+                                    <Text style={[styles.errorText, { color: colors.textMuted }]}>Format attendu : 0612345678</Text>
+                                )}
+                            </>
+                        )}
+
+                        <View style={{ height: scaleSize(14) }} />
+
+                        {/* Mot de passe (uniquement en création/édition) */}
                         {!isView && (
                             <>
-                                {/* Mot de passe */}
                                 <FormLabel label={isEdit ? 'Nouveau mot de passe (optionnel)' : 'Mot de passe *'} error={errors.password} />
                                 <View style={[styles.inputRow, errors.password && styles.inputError]}>
                                     <Ionicons name="lock-closed-outline" size={scaleSize(18)} color={colors.primary} style={{ marginRight: scaleSize(8) }} />
-                                    <TextInput style={styles.input} placeholder="••••••••" placeholderTextColor={colors.textMuted}
-                                        value={form.password} secureTextEntry={!showPass}
-                                        onChangeText={v => setField('password', v)} />
+                                    <TextInput
+                                        style={styles.input}
+                                        placeholder="••••••••"
+                                        placeholderTextColor={colors.textMuted}
+                                        value={form.password}
+                                        secureTextEntry={!showPass}
+                                        onChangeText={v => setField('password', v)}
+                                    />
                                     <TouchableOpacity onPress={() => setShowPass(!showPass)}>
                                         <Ionicons name={showPass ? 'eye-off-outline' : 'eye-outline'} size={scaleSize(18)} color={colors.textMuted} />
                                     </TouchableOpacity>
@@ -298,13 +411,17 @@ const UserFormScreen = () => {
 
                                 <View style={{ height: scaleSize(14) }} />
 
-                                {/* Confirmation mot de passe */}
                                 <FormLabel label={isEdit ? 'Confirmer le nouveau mot de passe' : 'Confirmer le mot de passe *'} error={errors.password_confirmation} />
                                 <View style={[styles.inputRow, errors.password_confirmation && styles.inputError]}>
                                     <Ionicons name="lock-closed-outline" size={scaleSize(18)} color={colors.primary} style={{ marginRight: scaleSize(8) }} />
-                                    <TextInput style={styles.input} placeholder="••••••••" placeholderTextColor={colors.textMuted}
-                                        value={form.password_confirmation} secureTextEntry={!showPassConfirm}
-                                        onChangeText={v => setField('password_confirmation', v)} />
+                                    <TextInput
+                                        style={styles.input}
+                                        placeholder="••••••••"
+                                        placeholderTextColor={colors.textMuted}
+                                        value={form.password_confirmation}
+                                        secureTextEntry={!showPassConfirm}
+                                        onChangeText={v => setField('password_confirmation', v)}
+                                    />
                                     <TouchableOpacity onPress={() => setShowPassConfirm(!showPassConfirm)}>
                                         <Ionicons name={showPassConfirm ? 'eye-off-outline' : 'eye-outline'} size={scaleSize(18)} color={colors.textMuted} />
                                     </TouchableOpacity>
@@ -344,6 +461,9 @@ const UserFormScreen = () => {
                                         <Text style={[styles.roleChipTextView, { color: colors.primary }]}>{role}</Text>
                                     </View>
                                 ))}
+                                {form.role.length === 0 && (
+                                    <Text style={{ color: colors.textMuted }}>Aucun rôle assigné</Text>
+                                )}
                             </View>
                         ) : canViewAll ? (
                             <>
@@ -354,7 +474,8 @@ const UserFormScreen = () => {
                                             {globalRoles.map(r => {
                                                 const selected = form.role.includes(r.name);
                                                 return (
-                                                    <TouchableOpacity key={r.id || r.name}
+                                                    <TouchableOpacity
+                                                        key={r.id || r.name}
                                                         style={[styles.roleChip, selected && { backgroundColor: colors.primary, borderColor: colors.primary }]}
                                                         onPress={() => toggleRole(r.name)}
                                                     >
@@ -376,7 +497,8 @@ const UserFormScreen = () => {
                                                 {partnerRolesGrouped[pid].map(r => {
                                                     const selected = form.role.includes(r.name);
                                                     return (
-                                                        <TouchableOpacity key={r.id || r.name}
+                                                        <TouchableOpacity
+                                                            key={r.id || r.name}
                                                             style={[styles.roleChip, selected && { backgroundColor: colors.primary, borderColor: colors.primary }]}
                                                             onPress={() => toggleRole(r.name)}
                                                         >
@@ -394,7 +516,8 @@ const UserFormScreen = () => {
                                 {availableRoles.map(r => {
                                     const selected = form.role.includes(r.name);
                                     return (
-                                        <TouchableOpacity key={r.id || r.name}
+                                        <TouchableOpacity
+                                            key={r.id || r.name}
                                             style={[styles.roleChip, selected && { backgroundColor: colors.primary, borderColor: colors.primary }]}
                                             onPress={() => toggleRole(r.name)}
                                         >
@@ -402,6 +525,11 @@ const UserFormScreen = () => {
                                         </TouchableOpacity>
                                     );
                                 })}
+                                {availableRoles.length === 0 && (
+                                    <Text style={{ color: colors.textMuted, fontSize: scaleFont(12) }}>
+                                        Aucun rôle disponible. Vérifiez votre connexion ou vos permissions.
+                                    </Text>
+                                )}
                             </View>
                         )}
                         {errors.role ? <Text style={styles.errorText}>{errors.role}</Text> : null}
@@ -410,11 +538,12 @@ const UserFormScreen = () => {
                     {!isView && (
                         <TouchableOpacity
                             style={[styles.submitBtn, { backgroundColor: colors.primary }, loading && { opacity: 0.7 }]}
-                            onPress={handleSubmit} disabled={loading}
+                            onPress={handleSubmit}
+                            disabled={loading}
                         >
                             {loading ? <ActivityIndicator color="#fff" /> : (
                                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: scaleSize(8) }}>
-                                    <Ionicons name={isEdit ? 'checkmark' : 'add'} size={scaleSize(18)} color="#fff" />
+                                    <Ionicons name={isEdit ? 'save-outline' : 'add-circle-outline'} size={scaleSize(20)} color="#fff" />
                                     <Text style={styles.submitText}>{isEdit ? 'Enregistrer' : "Créer l'utilisateur"}</Text>
                                 </View>
                             )}
@@ -428,51 +557,120 @@ const UserFormScreen = () => {
 
 const makeStyles = (colors, scaleSize, scaleFont) => StyleSheet.create({
     container: { flex: 1, backgroundColor: colors.background },
-    inputRow: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.card, borderRadius: scaleSize(10), borderWidth: 1, borderColor: colors.border, paddingHorizontal: scaleSize(14), paddingVertical: scaleSize(12) },
+    inputRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: colors.card,
+        borderRadius: scaleSize(10),
+        borderWidth: 1,
+        borderColor: colors.border,
+        paddingHorizontal: scaleSize(14),
+        paddingVertical: scaleSize(12)
+    },
     inputError: { borderColor: colors.danger },
     input: { flex: 1, fontSize: scaleFont(15), color: colors.text },
     errorText: { fontSize: scaleFont(12), color: colors.danger, marginTop: scaleSize(4) },
     pickerBtn: {
-        flexDirection: 'row', alignItems: 'center',
-        borderRadius: scaleSize(12), borderWidth: 1,
-        paddingHorizontal: scaleSize(14), paddingVertical: scaleSize(12),
+        flexDirection: 'row',
+        alignItems: 'center',
+        borderRadius: scaleSize(12),
+        borderWidth: 1,
+        paddingHorizontal: scaleSize(14),
+        paddingVertical: scaleSize(12),
         marginBottom: scaleSize(14),
     },
     pickerBtnText: { fontSize: scaleFont(14) },
     dropdown: {
-        borderRadius: scaleSize(12), borderWidth: 1,
-        marginBottom: scaleSize(14), overflow: 'hidden',
+        borderRadius: scaleSize(12),
+        borderWidth: 1,
+        marginBottom: scaleSize(14),
+        overflow: 'hidden',
     },
     dropdownItem: {
-        paddingHorizontal: scaleSize(14), paddingVertical: scaleSize(12),
-        borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: 'rgba(0,0,0,0.05)',
+        paddingHorizontal: scaleSize(14),
+        paddingVertical: scaleSize(12),
+        borderBottomWidth: StyleSheet.hairlineWidth,
+        borderBottomColor: 'rgba(0,0,0,0.05)',
     },
     dropdownText: { fontSize: scaleFont(14) },
     radioRow: { flexDirection: 'row', alignItems: 'center', gap: scaleSize(10) },
     radio: {
-        width: scaleSize(20), height: scaleSize(20), borderRadius: scaleSize(10),
-        borderWidth: 2, borderColor: '#ccc',
-        justifyContent: 'center', alignItems: 'center',
+        width: scaleSize(20),
+        height: scaleSize(20),
+        borderRadius: scaleSize(10),
+        borderWidth: 2,
+        borderColor: '#ccc',
+        justifyContent: 'center',
+        alignItems: 'center',
     },
     radioSelected: { borderColor: colors.primary },
     radioInner: {
-        width: scaleSize(10), height: scaleSize(10), borderRadius: scaleSize(5),
+        width: scaleSize(10),
+        height: scaleSize(10),
+        borderRadius: scaleSize(5),
     },
-    groupHeader: { fontSize: scaleFont(12), fontWeight: '600', marginBottom: scaleSize(6), textTransform: 'uppercase', letterSpacing: 0.5 },
-    rolesGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: scaleSize(8) },
-    roleChip: { borderRadius: scaleSize(20), borderWidth: 1, borderColor: colors.border, paddingHorizontal: scaleSize(14), paddingVertical: scaleSize(8), backgroundColor: colors.card },
-    roleChipText: { fontSize: scaleFont(13), color: colors.text, fontWeight: '500' },
-    roleChipView: { borderRadius: scaleSize(20), borderWidth: 1, paddingHorizontal: scaleSize(14), paddingVertical: scaleSize(8) },
-    roleChipTextView: { fontSize: scaleFont(13), fontWeight: '500' },
+    groupHeader: {
+        fontSize: scaleFont(12),
+        fontWeight: '600',
+        marginBottom: scaleSize(6),
+        textTransform: 'uppercase',
+        letterSpacing: 0.5
+    },
+    rolesGrid: {
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        gap: scaleSize(8)
+    },
+    roleChip: {
+        borderRadius: scaleSize(20),
+        borderWidth: 1,
+        borderColor: colors.border,
+        paddingHorizontal: scaleSize(14),
+        paddingVertical: scaleSize(8),
+        backgroundColor: colors.card
+    },
+    roleChipText: {
+        fontSize: scaleFont(13),
+        color: colors.text,
+        fontWeight: '500'
+    },
+    roleChipView: {
+        borderRadius: scaleSize(20),
+        borderWidth: 1,
+        paddingHorizontal: scaleSize(14),
+        paddingVertical: scaleSize(8)
+    },
+    roleChipTextView: {
+        fontSize: scaleFont(13),
+        fontWeight: '500'
+    },
     switchRow: {
-        flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-        backgroundColor: colors.card, borderRadius: scaleSize(10),
-        borderWidth: 1, borderColor: colors.border,
-        paddingHorizontal: scaleSize(14), paddingVertical: scaleSize(10),
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        backgroundColor: colors.card,
+        borderRadius: scaleSize(10),
+        borderWidth: 1,
+        borderColor: colors.border,
+        paddingHorizontal: scaleSize(14),
+        paddingVertical: scaleSize(10),
     },
-    switchLabel: { fontSize: scaleFont(14), fontWeight: '500' },
-    submitBtn: { borderRadius: scaleSize(14), paddingVertical: scaleSize(16), alignItems: 'center', marginTop: scaleSize(8), marginBottom: scaleSize(30) },
-    submitText: { color: '#fff', fontSize: scaleFont(15), fontWeight: '700' },
+    switchLabel: {
+        fontSize: scaleFont(14),
+        fontWeight: '500'
+    },
+    submitBtn: {
+        borderRadius: scaleSize(14),
+        paddingVertical: scaleSize(16),
+        alignItems: 'center',
+        marginTop: scaleSize(8),
+        marginBottom: scaleSize(30)
+    },
+    submitText: {
+        color: '#fff',
+        fontSize: scaleFont(15),
+        fontWeight: '700'
+    },
 });
 
 export default UserFormScreen;

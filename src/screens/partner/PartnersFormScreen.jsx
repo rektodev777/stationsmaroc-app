@@ -123,7 +123,7 @@ const PartnersFormScreen = () => {
 
     if (loading) return (
         <SafeAreaView style={s.container}>
-            <Header title="Chargement..." showBackButton />
+            <Header title="" showBackButton />
             <FormSkeleton />
         </SafeAreaView>
     );
@@ -194,7 +194,7 @@ const PartnersFormScreen = () => {
                                     <Ionicons name="business-outline" size={scaleSize(16)} color={colors.primary} style={{ marginRight: scaleSize(8) }} />
                                     <Text style={[s.pickerBtnText, { color: selectedStation ? colors.text : colors.textMuted }]}>
                                         {stationsLoading
-                                            ? 'Chargement...'
+                                            ? ''
                                             : selectedStation
                                                 ? selectedStation.name
                                                 : 'Sélectionner une station'}

@@ -250,7 +250,7 @@ const ProductFormScreen = () => {
 
     if (loading) return (
         <SafeAreaView style={s.container}>
-            <Header title="Chargement..." showBackButton />
+            <Header title="" showBackButton />
             <FormSkeleton />
         </SafeAreaView>
     );
