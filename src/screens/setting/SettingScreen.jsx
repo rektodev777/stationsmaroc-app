@@ -188,7 +188,7 @@ const SettingScreen = () => {
                     <MI icon="domain" label="Stations" onPress={nav('Station')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMC />
                 )} */}
                 {canViewUsers && (
-                    <MI icon="account-group" label="Utilisateurs *" onPress={nav('User')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMC />
+                    <MI icon="account-group" label="Utilisateurs" onPress={nav('User')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMC />
                 )}
                 {canViewRoles && (
                     <MI icon="shield-account" label="Rôles" onPress={nav('Role')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMC />

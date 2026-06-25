@@ -83,8 +83,21 @@ const UserScreen = () => {
         }
     };
 
+    const handleView = (item) => {
+        setOptionsVisible(false);
+        setSelectedItem(null);
+        navigation.navigate('UserForm', { user: item, mode: 'view' });
+    };
+
+    const handleEdit = (item) => {
+        setOptionsVisible(false);
+        setSelectedItem(null);
+        navigation.navigate('UserForm', { user: item, mode: 'edit' });
+    };
+
     const handleDeleteRequest = (item) => {
         setOptionsVisible(false);
+        setSelectedItem(null);
         setDeleteItem(item);
     };
 
@@ -102,10 +115,11 @@ const UserScreen = () => {
     const styles = makeStyles(colors, scaleSize);
 
     const renderItem = ({ item }) => {
-        const roles = Array.isArray(item.roles) ? item.roles : [item.roles];
+        const roles = (Array.isArray(item.roles) ? item.roles : [item.roles])
+            .filter(Boolean)
+            .map(role => typeof role === 'object' ? role.name || 'Utilisateur' : role);
         const primaryRole = roles[0] || 'Utilisateur';
-        const roleName = typeof primaryRole === 'object' ? primaryRole.name || 'Utilisateur' : primaryRole;
-        const color = roleColor(roleName);
+        const color = roleColor(primaryRole);
         const isActive = item.active !== undefined ? item.active : true;
 
         return (
@@ -124,14 +138,24 @@ const UserScreen = () => {
                     <View style={styles.nameRow}>
                         <Text style={styles.name} numberOfLines={1}>{item.name}</Text>
                     </View>
-                    <Text style={styles.email} numberOfLines={1}>{item.email}</Text>
-                    <View style={styles.tagRow}>
-                        <View style={[styles.roleBadge, { backgroundColor: color + '15' }]}>
-                            <Text style={[styles.roleText, { color }]}>{roleName}</Text>
+                    <View style={styles.metaRow}>
+                        <Text style={styles.email} numberOfLines={1}>{item.email}</Text>
+                        <View style={[styles.statusBadge, { backgroundColor: (isActive ? colors.success : colors.danger) + '14' }]}>
+                            <Text style={[styles.statusText, { color: isActive ? colors.success : colors.danger }]}>
+                                {isActive ? 'Actif' : 'Inactif'}
+                            </Text>
                         </View>
-                        <Text style={[styles.statusText, { color: isActive ? colors.success : colors.danger }]}>
-                            {isActive ? 'Actif' : 'Inactif'}
-                        </Text>
+                    </View>
+
+                    <View style={styles.rolesWrap}>
+                        {roles.length > 0 ? roles.map(roleName => {
+                            const badgeColor = roleColor(roleName);
+                            return (
+                                <View key={roleName} style={[styles.roleBadge, { backgroundColor: badgeColor + '15' }]}>
+                                    <Text style={[styles.roleText, { color: badgeColor }]} numberOfLines={1}>{roleName}</Text>
+                                </View>
+                            );
+                        }) : <></>}
                     </View>
                 </View>
 
@@ -188,8 +212,8 @@ const UserScreen = () => {
             <OptionsModal
                 visible={optionsVisible}
                 onClose={() => { setOptionsVisible(false); setSelectedItem(null); }}
-                onView={selectedItem && canView ? () => navigation.navigate('UserForm', { user: selectedItem, mode: 'view' }) : null}
-                onEdit={selectedItem && canEdit ? () => navigation.navigate('UserForm', { user: selectedItem, mode: 'edit' }) : null}
+                onView={selectedItem && canView ? () => handleView(selectedItem) : null}
+                onEdit={selectedItem && canEdit ? () => handleEdit(selectedItem) : null}
                 onDelete={selectedItem && canDelete ? () => handleDeleteRequest(selectedItem) : null}
             />
 
@@ -251,11 +275,27 @@ const makeStyles = (colors, scaleSize) => StyleSheet.create({
     name: { fontSize: scaleSize(16), fontWeight: '600', color: colors.text, flex: 1 },
     nameRow: { flexDirection: 'row', alignItems: 'center', gap: scaleSize(6) },
     activeDot: { width: scaleSize(8), height: scaleSize(8), borderRadius: scaleSize(4) },
-    email: { fontSize: scaleSize(13), color: colors.textSecondary, marginTop: scaleSize(2) },
-    tagRow: { flexDirection: 'row', alignItems: 'center', gap: scaleSize(8), marginTop: scaleSize(4) },
-    roleBadge: { borderRadius: scaleSize(6), paddingHorizontal: scaleSize(8), paddingVertical: scaleSize(2) },
+    metaRow: { flexDirection: 'row', alignItems: 'center', gap: scaleSize(8), marginTop: scaleSize(2) },
+    email: { flex: 1, fontSize: scaleSize(13), color: colors.textSecondary },
+    rolesSection: {
+        marginTop: scaleSize(8),
+        paddingTop: scaleSize(8),
+        borderTopWidth: 1,
+        borderTopColor: colors.border
+    },
+    rolesLabel: {
+        fontSize: scaleSize(10),
+        fontWeight: '700',
+        color: colors.textMuted,
+        textTransform: 'uppercase',
+        letterSpacing: 0.3,
+        marginBottom: scaleSize(5)
+    },
+    rolesWrap: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: scaleSize(6) },
+    roleBadge: { borderRadius: scaleSize(6), paddingHorizontal: scaleSize(8), paddingVertical: scaleSize(3), maxWidth: '100%' },
     roleText: { fontSize: scaleSize(11), fontWeight: '600' },
-    statusText: { fontSize: scaleSize(11), fontWeight: '500' },
+    statusBadge: { borderRadius: scaleSize(999), paddingHorizontal: scaleSize(8), paddingVertical: scaleSize(3) },
+    statusText: { fontSize: scaleSize(11), fontWeight: '700' },
     empty: { flex: 1, justifyContent: 'center', alignItems: 'center', paddingTop: scaleSize(60) },
     emptyText: { fontSize: scaleSize(16), color: colors.textMuted, marginTop: scaleSize(12) },
 });
