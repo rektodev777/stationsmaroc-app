@@ -4,7 +4,7 @@ import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import * as ImagePicker from 'expo-image-picker';
-import { createSale } from '../../services/saleService';
+import { createSale, updateSale, getSaleById } from '../../services/saleService';
 import { getUsers } from '../../services/userService';
 import { getProducts } from '../../services/productService';
 import { getCustomers } from '../../services/customerService';
@@ -25,7 +25,11 @@ const STEPS = [
 
 const SaleFormScreen = () => {
     const navigation = useNavigation();
+    const route = useRoute();
     const { colors, isTablet } = useAppTheme();
+    const { mode = 'create', saleId = null } = route.params || {};
+    const isEdit = mode === 'edit' && !!saleId;
+    const isView = mode === 'view' && !!saleId;
     const scrollRef = useRef(null);
 
     const [step, setStep] = useState(0);
@@ -52,23 +56,25 @@ const SaleFormScreen = () => {
     useEffect(() => {
         (async () => {
             try {
-                const [u, p, c, b] = await Promise.all([
+                const [u, p, c, b, sale] = await Promise.all([
                     getUsers(navigation),
                     getProducts(navigation),
                     getCustomers(),
                     getBornes(),
+                    saleId ? getSaleById(saleId, navigation) : Promise.resolve(null),
                 ]);
                 setUsers(Array.isArray(u) ? u : []);
                 setAllProducts(Array.isArray(p) ? p : []);
                 setCustomers(Array.isArray(c) ? c : []);
                 setBornes(Array.isArray(b) ? b : []);
+                if (sale) hydrateSale(sale);
             } catch (e) {
                 Alert.alert('Erreur', e.message);
             } finally {
                 setLoading(false);
             }
         })();
-    }, []);
+    }, [saleId]);
 
     const toggleUser = (id) => {
         setSelectedUserIds(prev =>
@@ -138,6 +144,52 @@ const SaleFormScreen = () => {
         setCredits(prev => prev.filter((_, i) => i !== index));
     };
 
+    const hydrateSale = (sale) => {
+        const shift = sale.shift || {};
+        const productSales = sale.product_sales || sale.productSales || [];
+        const saleCredits = sale.credits || [];
+        const tpe = Array.isArray(sale.tpe) ? sale.tpe[0] : sale.tpe;
+
+        if (shift.date_debut) setDateDebut(String(shift.date_debut).slice(0, 10));
+        if (shift.date_fin) setDateFin(String(shift.date_fin).slice(0, 10));
+        setSelectedUserIds((shift.users || []).map(u => u.id));
+
+        const nextProductData = {};
+        productSales.forEach(ps => {
+            const productId = ps.product_id || ps.product?.id;
+            if (!productId) return;
+            const current = nextProductData[productId] || {};
+            if (ps.borne_id) {
+                current.bornes = {
+                    ...(current.bornes || {}),
+                    [ps.borne_id]: {
+                        quantity: String(ps.litre_after ?? ps.quantity ?? ''),
+                        existingImage: ps.image || null,
+                    },
+                };
+            } else {
+                current.quantity = String(ps.quantity ?? '');
+            }
+            nextProductData[productId] = current;
+        });
+        setProductData(nextProductData);
+
+        setNbVentesTPE(tpe?.nombre_vente_tpe != null ? String(tpe.nombre_vente_tpe) : '');
+        setTotalTPE(tpe?.total != null ? String(tpe.total) : '');
+        setTpeAttachments((tpe?.images || []).map((img, idx) => ({
+            name: `Pièce TPE ${idx + 1}`,
+            existingImage: img.image,
+        })));
+
+        setCredits(saleCredits.map(credit => ({
+            id: credit.id,
+            client: credit.customer_id || credit.customer?.id || '',
+            montant: credit.montant != null ? String(credit.montant) : '',
+            attachment: null,
+            existingImage: credit.image || null,
+        })));
+    };
+
     const validateStep = () => {
         const e = {};
         switch (step) {
@@ -201,6 +253,7 @@ const SaleFormScreen = () => {
                 tpeAttachments,
                 nbCredits: credits.length,
                 credits: credits.map(c => ({
+                    id: c.id,
                     client: parseInt(c.client),
                     montant: parseFloat(c.montant),
                     attachment: c.attachment,
@@ -208,14 +261,20 @@ const SaleFormScreen = () => {
                 products: Object.entries(productData).map(([pid, pd]) => ({
                     id: parseInt(pid),
                     quantity: pd.quantity ? parseFloat(pd.quantity) : undefined,
-                    bornes: Object.entries(pd.bornes || {}).map(([bid, bd]) => ({
-                        id: parseInt(bid),
-                        quantity: parseFloat(bd.quantity),
-                        image: bd.image,
-                    })),
+                    bornes: Object.entries(pd.bornes || {})
+                        .filter(([, bd]) => bd?.quantity && parseFloat(bd.quantity) > 0)
+                        .map(([bid, bd]) => ({
+                            id: parseInt(bid),
+                            quantity: parseFloat(bd.quantity),
+                            image: bd.image,
+                        })),
                 })).filter(p => p.quantity || p.bornes.length > 0),
             };
-            await createSale(payload, navigation);
+            if (isEdit) {
+                await updateSale(saleId, payload, navigation);
+            } else {
+                await createSale(payload, navigation);
+            }
             navigation.goBack();
         } catch (e) {
             Alert.alert('Erreur', e.response?.data?.message || e.message);
@@ -229,7 +288,7 @@ const SaleFormScreen = () => {
     if (loading) {
         return (
             <SafeAreaView style={s.container}>
-                <Header title="Nouvelle vente" showBackButton />
+                <Header title={isEdit ? 'Modifier vente' : isView ? 'Détail vente' : 'Nouvelle vente'} showBackButton />
                 <View style={s.loader}><ActivityIndicator size="large" color={colors.primary} /></View>
             </SafeAreaView>
         );
@@ -265,7 +324,7 @@ const SaleFormScreen = () => {
                 <TouchableOpacity style={s.navBtnNext} onPress={handleSubmit} disabled={submitting} activeOpacity={0.8}>
                     {submitting ? <ActivityIndicator color="#fff" size="small" /> : (
                         <>
-                            <Text style={s.navBtnNextTxt}>Confirmer la vente</Text>
+                            <Text style={s.navBtnNextTxt}>{isEdit ? 'Enregistrer la vente' : 'Confirmer la vente'}</Text>
                             <Ionicons name="checkmark-circle" size={scaleSize(18)} color="#fff" />
                         </>
                     )}
@@ -620,7 +679,7 @@ const SaleFormScreen = () => {
 
     return (
         <SafeAreaView style={s.container}>
-            <Header title="Nouvelle vente" showBackButton />
+            <Header title={isEdit ? 'Modifier vente' : isView ? 'Détail vente' : 'Nouvelle vente'} showBackButton />
             {renderStepIndicator()}
             <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
                 <ScrollView ref={scrollRef} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: scaleSize(12), paddingBottom: scaleSize(80) }}>

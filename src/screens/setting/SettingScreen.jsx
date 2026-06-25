@@ -130,7 +130,7 @@ const SettingScreen = () => {
                     <SL title="GESTION DES VENTES" s={s} pad={PAD} />
                 )}
                 {canViewSales && (
-                    <MI icon="cart-arrow-up" label="Ventes *" onPress={nav('Sale')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMC />
+                    <MI icon="cart-arrow-up" label="Ventes" onPress={nav('Sale')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMC />
                 )}
                 {canViewCharges && (
                     <MI icon="cash-minus" label="Charges" onPress={nav('Charge')} s={s} colors={colors} scaleSize={scaleSize} pad={PAD} isMC />
