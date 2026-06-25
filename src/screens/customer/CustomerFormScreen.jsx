@@ -38,7 +38,7 @@ const CustomerFormScreen = () => {
         company: existing?.company || '',
         ice: existing?.ice || '',
         rc: existing?.rc || '',
-        if: existing?.if || '',
+        if_number: existing?.['if'] || existing?.if_number || '',
         address: existing?.address || '',
         city: existing?.city || '',
         country: existing?.country || 'Maroc',
@@ -89,7 +89,7 @@ const CustomerFormScreen = () => {
                         company: customer.company || '',
                         ice: customer.ice || '',
                         rc: customer.rc || '',
-                        if: customer.if || '',
+                        if_number: customer?.['if'] || customer?.if_number || '',
                         address: customer.address || '',
                         city: customer.city || '',
                         country: customer.country || 'Maroc',
@@ -141,7 +141,7 @@ const CustomerFormScreen = () => {
                 company: form.company || null,
                 ice: form.ice || null,
                 rc: form.rc || null,
-                if: form['if'] || null,
+                if: form.if_number || null,
                 address: form.address || null,
                 city: form.city || null,
                 country: form.country || 'Maroc',
@@ -181,7 +181,7 @@ const CustomerFormScreen = () => {
         { label: 'Société', field: 'company', placeholder: 'Nom de la société', icon: 'business-outline', kb: 'default' },
         { label: 'ICE', field: 'ice', placeholder: 'Identifiant Commun de l\'Entreprise', icon: 'document-text-outline', kb: 'default' },
         { label: 'RC', field: 'rc', placeholder: 'Registre de Commerce', icon: 'document-text-outline', kb: 'default' },
-        { label: 'IF', field: 'if', placeholder: 'Identifiant Fiscal', icon: 'document-text-outline', kb: 'default' },
+        { label: 'IF', field: 'if_number', placeholder: 'Identifiant Fiscal', icon: 'document-text-outline', kb: 'default' },
         { label: 'Adresse', field: 'address', placeholder: 'Adresse complète', icon: 'location-outline', kb: 'default' },
         { label: 'Ville', field: 'city', placeholder: 'Ville', icon: 'location-outline', kb: 'default' },
         { label: 'Pays', field: 'country', placeholder: 'Pays', icon: 'globe-outline', kb: 'default' },
@@ -207,7 +207,7 @@ const CustomerFormScreen = () => {
                         {FIELDS.map(({ label, field, icon }) => {
                             const value = form[field];
                             let displayValue = value;
-                            if (field === 'if' && !value) {
+                            if (field === 'if_number' && !value) {
                                 displayValue = 'Non renseigné';
                             }
                             return (
