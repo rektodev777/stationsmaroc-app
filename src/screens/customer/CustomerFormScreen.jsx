@@ -60,6 +60,13 @@ const CustomerFormScreen = () => {
     const [transactionsByMonth, setTransactionsByMonth] = useState([]);
     const [debitsByMonth, setDebitsByMonth] = useState([]);
     const [summary, setSummary] = useState({ total_credits: 0, total_debits: 0, balance: 0 });
+    const [visibleCreditMonths, setVisibleCreditMonths] = useState(3);
+    const [visibleDebitMonths, setVisibleDebitMonths] = useState(3);
+    const [expandedCreditMonths, setExpandedCreditMonths] = useState({});
+    const [expandedDebitMonths, setExpandedDebitMonths] = useState({});
+
+    const MONTH_PAGE_SIZE = 3;
+    const TRANSACTION_PREVIEW_SIZE = 5;
 
     const SUBSCRIPTION_OPTIONS = [
         { label: 'Basic', value: 'Basic' },
@@ -172,6 +179,16 @@ const CustomerFormScreen = () => {
         if (errors[field]) setErrors(p => ({ ...p, [field]: null }));
     };
 
+    const getMonthKey = (monthData, idx) => monthData.month || monthData.month_name || String(idx);
+
+    const toggleCreditMonth = (monthKey) => {
+        setExpandedCreditMonths(prev => ({ ...prev, [monthKey]: !prev[monthKey] }));
+    };
+
+    const toggleDebitMonth = (monthKey) => {
+        setExpandedDebitMonths(prev => ({ ...prev, [monthKey]: !prev[monthKey] }));
+    };
+
     const s = makeStyles(colors, scaleSize, scaleFont, isTablet);
 
     const FIELDS = [
@@ -252,87 +269,139 @@ const CustomerFormScreen = () => {
                         </View>
                     </FormSection>
 
-                    {/* Crédits par mois */}
+                    {/* crédits par mois */}
                     {transactionsByMonth.length > 0 && (
-                        <FormSection title="CRÉDITS" icon="trending-up-outline">
-                            {transactionsByMonth.map((monthData, idx) => (
-                                <View key={idx} style={[s.monthSection, { borderColor: colors.border }]}>
-                                    <Text style={[s.monthTitle, { color: colors.primary }]}>
-                                        {monthData.month_name || 'Mois inconnu'}
-                                    </Text>
-                                    {monthData.transactions?.map((t, tIdx) => (
-                                        <View key={tIdx} style={[s.transactionRow, { borderBottomColor: colors.border }]}>
-                                            <View style={s.transactionLeft}>
-                                                <Text style={[s.transactionDate, { color: colors.textMuted }]}>
-                                                    {t.date || 'N/A'}
+                        <FormSection title="Crédits" icon="trending-up-outline">
+                            {transactionsByMonth.slice(0, visibleCreditMonths).map((monthData, idx) => {
+                                const monthKey = getMonthKey(monthData, idx);
+                                const rows = monthData.transactions || [];
+                                const isExpanded = !!expandedCreditMonths[monthKey];
+                                const visibleRows = isExpanded ? rows : rows.slice(0, TRANSACTION_PREVIEW_SIZE);
+                                const hiddenCount = Math.max(rows.length - visibleRows.length, 0);
+
+                                return (
+                                    <View key={monthKey} style={[s.monthSection, { borderColor: colors.border }]}>
+                                        <View style={s.monthHeader}>
+                                            <View>
+                                                <Text style={[s.monthTitle, { color: colors.primary }]}>
+                                                    {monthData.month_name || 'Mois inconnu'}
                                                 </Text>
-                                                <Text style={[s.transactionUser, { color: colors.text }]}>
-                                                    {t.user?.name || 'N/A'}
+                                                <Text style={[s.monthCount, { color: colors.textMuted }]}>
+                                                    {rows.length} crédit{rows.length > 1 ? 's' : ''}
                                                 </Text>
                                             </View>
-                                            <View style={s.transactionRight}>
-                                                <Text style={[s.transactionAmount, { color: colors.success }]}>
-                                                    +{formatNumber(t.amount)} MAD
-                                                </Text>
-                                                <View style={[s.paymentBadge, { backgroundColor: colors.primarySoft }]}>
-                                                    <Text style={[s.paymentBadgeText, { color: colors.primary }]}>
-                                                        {t.payment_mode === 'espece' ? 'Espèce' :
-                                                            t.payment_mode === 'cheque' ? 'Chèque' :
-                                                                t.payment_mode === 'virement' ? 'Virement' : (t.payment_mode || 'N/A')}
+                                            <Text style={[s.monthHeaderAmount, { color: colors.success }]}>+{formatNumber(monthData.month_total)} MAD</Text>
+                                        </View>
+
+                                        {visibleRows.map((t, tIdx) => (
+                                            <View key={t.id || tIdx} style={[s.transactionRow, { borderBottomColor: colors.border }]}>
+                                                <View style={s.transactionLeft}>
+                                                    <Text style={[s.transactionDate, { color: colors.textMuted }]}>
+                                                        {t.date || 'N/A'}
+                                                    </Text>
+                                                    <Text style={[s.transactionUser, { color: colors.text }]} numberOfLines={1}>
+                                                        {t.user?.name || 'N/A'}
                                                     </Text>
                                                 </View>
+                                                <View style={s.transactionRight}>
+                                                    <Text style={[s.transactionAmount, { color: colors.success }]}>
+                                                        +{formatNumber(t.amount)} MAD
+                                                    </Text>
+                                                    <View style={[s.paymentBadge, { backgroundColor: colors.primarySoft }]}>
+                                                        <Text style={[s.paymentBadgeText, { color: colors.primary }]}>
+                                                            {t.payment_mode === 'espece' ? 'Espèce' :
+                                                                t.payment_mode === 'cheque' ? 'Chèque' :
+                                                                    t.payment_mode === 'virement' ? 'Virement' : (t.payment_mode || 'N/A')}
+                                                        </Text>
+                                                    </View>
+                                                </View>
                                             </View>
-                                        </View>
-                                    ))}
-                                    <View style={[s.monthTotal, { borderTopColor: colors.border }]}>
-                                        <Text style={[s.monthTotalLabel, { color: colors.textMuted }]}>Total du mois</Text>
-                                        <Text style={[s.monthTotalValue, { color: colors.success }]}>
-                                            +{formatNumber(monthData.month_total)} MAD
-                                        </Text>
+                                        ))}
+
+                                        {rows.length > TRANSACTION_PREVIEW_SIZE && (
+                                            <TouchableOpacity style={s.inlineMoreBtn} onPress={() => toggleCreditMonth(monthKey)}>
+                                                <Text style={[s.inlineMoreText, { color: colors.primary }]}>
+                                                    {isExpanded ? 'Réduire' : `Afficher ${hiddenCount} crédit${hiddenCount > 1 ? 's' : ''} de plus`}
+                                                </Text>
+                                                <Ionicons name={isExpanded ? 'chevron-up-outline' : 'chevron-down-outline'} size={scaleSize(15)} color={colors.primary} />
+                                            </TouchableOpacity>
+                                        )}
                                     </View>
-                                </View>
-                            ))}
+                                );
+                            })}
+
+                            {transactionsByMonth.length > visibleCreditMonths && (
+                                <TouchableOpacity style={[s.sectionMoreBtn, { borderColor: colors.primary }]} onPress={() => setVisibleCreditMonths(prev => prev + MONTH_PAGE_SIZE)}>
+                                    <Text style={[s.sectionMoreText, { color: colors.primary }]}>Afficher plus de mois</Text>
+                                    <Ionicons name="chevron-down-outline" size={scaleSize(16)} color={colors.primary} />
+                                </TouchableOpacity>
+                            )}
                         </FormSection>
                     )}
 
                     {/* Débits par mois */}
                     {debitsByMonth.length > 0 && (
-                        <FormSection title="DÉBITS" icon="trending-down-outline">
-                            {debitsByMonth.map((monthData, idx) => (
-                                <View key={idx} style={[s.monthSection, { borderColor: colors.border }]}>
-                                    <Text style={[s.monthTitle, { color: colors.danger }]}>
-                                        {monthData.month_name || 'Mois inconnu'}
-                                    </Text>
-                                    {monthData.debits?.map((d, dIdx) => (
-                                        <View key={dIdx} style={[s.transactionRow, { borderBottomColor: colors.border }]}>
-                                            <View style={s.transactionLeft}>
-                                                <Text style={[s.transactionDate, { color: colors.textMuted }]}>
-                                                    {d.sale_date || 'N/A'}
+                        <FormSection title="Débits" icon="trending-down-outline">
+                            {debitsByMonth.slice(0, visibleDebitMonths).map((monthData, idx) => {
+                                const monthKey = getMonthKey(monthData, idx);
+                                const rows = monthData.debits || [];
+                                const isExpanded = !!expandedDebitMonths[monthKey];
+                                const visibleRows = isExpanded ? rows : rows.slice(0, TRANSACTION_PREVIEW_SIZE);
+                                const hiddenCount = Math.max(rows.length - visibleRows.length, 0);
+
+                                return (
+                                    <View key={monthKey} style={[s.monthSection, { borderColor: colors.border }]}>
+                                        <View style={s.monthHeader}>
+                                            <View>
+                                                <Text style={[s.monthTitle, { color: colors.danger }]}>
+                                                    {monthData.month_name || 'Mois inconnu'}
                                                 </Text>
-                                                <Text style={[s.transactionUser, { color: colors.text }]}>
-                                                    {d.balance_detail?.user?.name || 'N/A'}
+                                                <Text style={[s.monthCount, { color: colors.textMuted }]}>
+                                                    {rows.length} débits{rows.length > 1 ? 's' : ''}
                                                 </Text>
                                             </View>
-                                            <View style={s.transactionRight}>
-                                                <Text style={[s.transactionAmount, { color: colors.danger }]}>
-                                                    -{formatNumber(d.amount)} MAD
-                                                </Text>
-                                                <View style={[s.paymentBadge, { backgroundColor: colors.dangerSoft }]}>
-                                                    <Text style={[s.paymentBadgeText, { color: colors.danger }]}>
-                                                        Bon de carburant
+                                            <Text style={[s.monthHeaderAmount, { color: colors.danger }]}>-{formatNumber(monthData.month_total)} MAD</Text>
+                                        </View>
+
+                                        {visibleRows.map((d, dIdx) => (
+                                            <View key={d.id || dIdx} style={[s.transactionRow, { borderBottomColor: colors.border }]}>
+                                                <View style={s.transactionLeft}>
+                                                    <Text style={[s.transactionDate, { color: colors.textMuted }]}>
+                                                        {d.sale_date || 'N/A'}
+                                                    </Text>
+                                                    <Text style={[s.transactionUser, { color: colors.text }]} numberOfLines={1}>
+                                                        {d.balance_detail?.user?.name || 'N/A'}
                                                     </Text>
                                                 </View>
+                                                <View style={s.transactionRight}>
+                                                    <Text style={[s.transactionAmount, { color: colors.danger }]}>
+                                                        -{formatNumber(d.amount)} MAD
+                                                    </Text>
+                                                    <View style={[s.paymentBadge, { backgroundColor: colors.dangerSoft }]}>
+                                                        <Text style={[s.paymentBadgeText, { color: colors.danger }]}>Bon de carburant</Text>
+                                                    </View>
+                                                </View>
                                             </View>
-                                        </View>
-                                    ))}
-                                    <View style={[s.monthTotal, { borderTopColor: colors.border }]}>
-                                        <Text style={[s.monthTotalLabel, { color: colors.textMuted }]}>Total du mois</Text>
-                                        <Text style={[s.monthTotalValue, { color: colors.danger }]}>
-                                            -{formatNumber(monthData.month_total)} MAD
-                                        </Text>
+                                        ))}
+
+                                        {rows.length > TRANSACTION_PREVIEW_SIZE && (
+                                            <TouchableOpacity style={s.inlineMoreBtn} onPress={() => toggleDebitMonth(monthKey)}>
+                                                <Text style={[s.inlineMoreText, { color: colors.danger }]}>
+                                                    {isExpanded ? 'Réduire' : `Afficher ${hiddenCount} débit${hiddenCount > 1 ? 's' : ''} de plus`}
+                                                </Text>
+                                                <Ionicons name={isExpanded ? 'chevron-up-outline' : 'chevron-down-outline'} size={scaleSize(15)} color={colors.danger} />
+                                            </TouchableOpacity>
+                                        )}
                                     </View>
-                                </View>
-                            ))}
+                                );
+                            })}
+
+                            {debitsByMonth.length > visibleDebitMonths && (
+                                <TouchableOpacity style={[s.sectionMoreBtn, { borderColor: colors.danger }]} onPress={() => setVisibleDebitMonths(prev => prev + MONTH_PAGE_SIZE)}>
+                                    <Text style={[s.sectionMoreText, { color: colors.danger }]}>Afficher plus de mois</Text>
+                                    <Ionicons name="chevron-down-outline" size={scaleSize(16)} color={colors.danger} />
+                                </TouchableOpacity>
+                            )}
                         </FormSection>
                     )}
 
@@ -641,10 +710,26 @@ const makeStyles = (colors, scaleSize, scaleFont, isTablet) => StyleSheet.create
         padding: scaleSize(12),
         marginBottom: scaleSize(10),
     },
+    monthHeader: {
+        flexDirection: 'row',
+        alignItems: 'flex-start',
+        justifyContent: 'space-between',
+        gap: scaleSize(10),
+        marginBottom: scaleSize(8),
+    },
     monthTitle: {
         fontSize: scaleFont(14),
         fontWeight: '700',
-        marginBottom: scaleSize(8),
+    },
+    monthCount: {
+        fontSize: scaleFont(11),
+        marginTop: scaleSize(2),
+    },
+    monthHeaderAmount: {
+        fontSize: scaleFont(13),
+        fontWeight: '800',
+        textAlign: 'right',
+        flexShrink: 0,
     },
     transactionRow: {
         flexDirection: 'row',
@@ -694,6 +779,32 @@ const makeStyles = (colors, scaleSize, scaleFont, isTablet) => StyleSheet.create
     monthTotalValue: {
         fontSize: scaleFont(13),
         fontWeight: '700',
+    },
+    inlineMoreBtn: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: scaleSize(4),
+        paddingTop: scaleSize(10),
+    },
+    inlineMoreText: {
+        fontSize: scaleFont(12),
+        fontWeight: '700',
+    },
+    sectionMoreBtn: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: scaleSize(6),
+        borderWidth: 1,
+        borderRadius: scaleSize(12),
+        paddingVertical: scaleSize(11),
+        marginTop: scaleSize(2),
+        marginBottom: scaleSize(8),
+    },
+    sectionMoreText: {
+        fontSize: scaleFont(13),
+        fontWeight: '800',
     },
     viewActions: {
         flexDirection: 'row',
