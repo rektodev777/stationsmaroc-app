@@ -68,7 +68,27 @@ export const deleteCustomer = async (id) => {
     }
 };
 
-// Dans customerService.js - version avec fallback
+const extractInvoiceError = async (response) => {
+    const contentType = response.headers.get('content-type') || '';
+
+    if (contentType.includes('application/json')) {
+        const errorData = await response.json();
+        if (errorData.message && errorData.message.includes('Aucune transaction')) {
+            return 'Aucune transaction trouvÈe pour la pÈriode sÈlectionnÈe. Veuillez choisir une autre pÈriode.';
+        }
+        return errorData.message || errorData.error || 'Erreur lors de la gÈnÈration de la facture';
+    }
+
+    const text = await response.text();
+    const cleanedText = text.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+
+    if (cleanedText) {
+        return cleanedText.slice(0, 220);
+    }
+
+    return `Erreur lors de la gÈnÈration de la facture (HTTP ${response.status})`;
+};
+
 export const generateInvoice = async (customerId, month, year) => {
     try {
         const token = await AsyncStorage.getItem('userToken');
@@ -77,36 +97,30 @@ export const generateInvoice = async (customerId, month, year) => {
         const response = await fetch(url, {
             method: 'GET',
             headers: {
-                'Authorization': `Bearer ${token}`,
-                'Accept': 'application/pdf',
+                Authorization: `Bearer ${token}`,
+                Accept: 'application/pdf, application/json',
             },
         });
 
-        // V√©rifier le type de contenu
-        const contentType = response.headers.get('content-type');
+        const contentType = response.headers.get('content-type') || '';
 
-        if (contentType && contentType.includes('application/json')) {
-            const errorData = await response.json();
-            // V√©rifier si c'est une erreur "pas de donn√©es"
-            if (errorData.message && errorData.message.includes('Aucune transaction')) {
-                throw new Error('Aucune transaction trouv√©e pour la p√©riode s√©lectionn√©e. Veuillez choisir une autre p√©riode.');
-            }
-            throw new Error(errorData.message || 'Erreur lors de la g√©n√©ration de la facture');
+        if (!response.ok || contentType.includes('application/json')) {
+            throw new Error(await extractInvoiceError(response));
         }
 
-        if (!response.ok) {
-            throw new Error('Erreur lors de la g√©n√©ration de la facture');
+        if (!contentType.includes('application/pdf') && !contentType.includes('application/octet-stream')) {
+            throw new Error(await extractInvoiceError(response));
         }
 
         const blob = await response.blob();
 
         if (!blob || blob.size === 0) {
-            throw new Error('Le PDF g√©n√©r√© est vide');
+            throw new Error('Le PDF gÈnÈrÈ est vide');
         }
 
         return blob;
     } catch (error) {
-        console.error('Erreur g√©n√©ration facture:', error);
+        console.error('Erreur gÈnÈration facture:', error);
         throw error;
     }
 };
