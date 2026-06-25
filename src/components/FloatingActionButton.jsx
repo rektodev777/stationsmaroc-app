@@ -22,9 +22,9 @@ const FloatingActionButton = ({ onPress, icon = 'add', size, visible = true, col
                     height: fabSize,
                     borderRadius: fabSize / 2,
                     backgroundColor: color || colors.primary,
-                    bottom: Math.max(insets.bottom, 16) + 8,
-                    right: 20,
-                    elevation: 8,
+                    bottom: Math.max(insets.bottom, 18) + 10,
+                    right: 22,
+                    elevation: 10,
                     shadowColor: color || colors.primary,
                 },
             ]}

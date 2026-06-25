@@ -49,16 +49,18 @@ const OptionsModal = ({ visible, onClose, onView, onEdit, onDelete }) => {
 };
 
 const makeStyles = (colors, scaleSize, scaleFont, insets) => StyleSheet.create({
-    overlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.45)' },
+    overlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(6,12,24,0.52)' },
     sheet: {
         backgroundColor: colors.card,
         borderTopLeftRadius: scaleSize(20),
         borderTopRightRadius: scaleSize(20),
         paddingBottom: Math.max(insets.bottom, 16) + 8,
-        paddingTop: scaleSize(8),
+        paddingTop: scaleSize(10),
+        borderWidth: 1,
+        borderColor: colors.border,
     },
     handle: {
-        width: scaleSize(40), height: scaleSize(4),
+        width: scaleSize(44), height: scaleSize(4),
         borderRadius: scaleSize(2), backgroundColor: colors.border,
         alignSelf: 'center', marginBottom: scaleSize(12),
     },
@@ -74,11 +76,11 @@ const makeStyles = (colors, scaleSize, scaleFont, insets) => StyleSheet.create({
     },
     cancelOption: {
         marginHorizontal: scaleSize(16), marginTop: scaleSize(8),
-        borderRadius: scaleSize(12), borderWidth: 1,
+        borderRadius: scaleSize(14), borderWidth: 1,
         borderColor: colors.border,
         backgroundColor: colors.background,
     },
-    optionText: { fontSize: scaleFont(15), fontWeight: '500', color: colors.text },
+    optionText: { fontSize: scaleFont(15), fontWeight: '600', color: colors.text },
 });
 
 export default OptionsModal;

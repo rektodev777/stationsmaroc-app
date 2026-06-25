@@ -23,16 +23,16 @@ export const SCREEN_W = W;
 export const SCREEN_H = H;
 
 // ── Brand ─────────────────────────────────────────────────────────────────────
-const BRAND      = '#1A56DB';
-const BRAND_DARK = '#0F2E6E';
+const BRAND      = '#155EEF';
+const BRAND_DARK = '#0B3B82';
 
 // ── Light ─────────────────────────────────────────────────────────────────────
 const lightColors = {
-    background:   '#F4F6FB',
+    background:   '#F6F8FC',
     card:         '#FFFFFF',
-    cardElevated: '#FFFFFF',
+    cardElevated: '#FBFDFF',
     primary:      BRAND,
-    primarySoft:  '#EEF3FD',
+    primarySoft:  '#EAF2FF',
     primaryDark:  BRAND_DARK,
     // Semantic — utilisés uniquement pour les montants débit/crédit
     success:      '#16A34A',
@@ -43,14 +43,14 @@ const lightColors = {
     warningSoft:  '#FFFBEB',
     // Text
     text:         '#111827',
-    textSecondary:'#374151',
-    textMuted:    '#9CA3AF',
+    textSecondary:'#4B5563',
+    textMuted:    '#8A94A6',
     // UI
-    border:       '#E5E7EB',
-    borderStrong: '#D1D5DB',
-    surface2:     '#F9FAFB',
-    inputBg:      '#F9FAFB',
-    divider:      '#F3F4F6',
+    border:       '#E5EAF3',
+    borderStrong: '#CBD5E1',
+    surface2:     '#F3F6FB',
+    inputBg:      '#FFFFFF',
+    divider:      '#E8EEF7',
     shadow:       '#111827',
     whiteColor:   '#FFFFFF',
     statusBar:    'dark-content' as const,
@@ -61,12 +61,12 @@ const lightColors = {
 
 // ── Dark ──────────────────────────────────────────────────────────────────────
 const darkColors = {
-    background:   '#0D1117',
-    card:         '#161B22',
-    cardElevated: '#1C2333',
-    primary:      '#4D8EF7',
-    primarySoft:  '#1A2744',
-    primaryDark:  '#0D1F4A',
+    background:   '#090D14',
+    card:         '#121823',
+    cardElevated: '#192234',
+    primary:      '#6BA6FF',
+    primarySoft:  '#172A46',
+    primaryDark:  '#0B1D40',
     success:      '#34D399',
     successSoft:  '#064E3B',
     danger:       '#F87171',
@@ -74,13 +74,13 @@ const darkColors = {
     warning:      '#FCD34D',
     warningSoft:  '#451A03',
     text:         '#F0F6FC',
-    textSecondary:'#C9D1D9',
-    textMuted:    '#6E7681',
-    border:       '#21262D',
-    borderStrong: '#30363D',
-    surface2:     '#1C2333',
-    inputBg:      '#1C2333',
-    divider:      '#21262D',
+    textSecondary:'#CBD5E1',
+    textMuted:    '#7D8798',
+    border:       '#253044',
+    borderStrong: '#36445C',
+    surface2:     '#182133',
+    inputBg:      '#151E2D',
+    divider:      '#253044',
     shadow:       '#000000',
     whiteColor:   '#FFFFFF',
     statusBar:    'light-content' as const,
@@ -100,8 +100,8 @@ const typography = {
 
 const makeGlobalStyles = (colors: typeof lightColors) => ({
     container:  { flex: 1, backgroundColor: colors.background },
-    card:       { backgroundColor: colors.card, borderRadius: layout.radius.lg, borderWidth: 1, borderColor: colors.border },
-    shadow:     { shadowColor: colors.shadow, shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.06, shadowRadius: 8, elevation: 3 },
+    card:       { backgroundColor: colors.card, borderRadius: layout.radius.md, borderWidth: 1, borderColor: colors.border },
+    shadow:     { shadowColor: colors.shadow, shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.08, shadowRadius: 14, elevation: 4 },
     input:      { backgroundColor: colors.inputBg, borderWidth: 1, borderColor: colors.border, borderRadius: layout.radius.md, paddingHorizontal: scaleSize(14), paddingVertical: scaleSize(13), marginBottom: scaleSize(14), color: colors.text, fontSize: scaleFont(14) },
     button:     { backgroundColor: colors.primary, borderRadius: layout.radius.md, paddingVertical: scaleSize(14), alignItems: 'center' as const, justifyContent: 'center' as const },
     buttonText: { color: '#fff', fontSize: scaleFont(15), fontWeight: '600' as const, letterSpacing: 0.2 },

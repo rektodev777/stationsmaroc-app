@@ -57,14 +57,12 @@ export const createUser = async (data, navigation) => {
     try {
         const cleanData = { ...data };
         if (cleanData.phone === '') delete cleanData.phone;
-        if (!cleanData.role || !Array.isArray(cleanData.role)) {
-            cleanData.role = [];
+        if (!cleanData.roles || !Array.isArray(cleanData.roles)) {
+            cleanData.roles = [];
         }
         if (!cleanData.password) {
             throw new Error('Le mot de passe est requis');
         }
-
-        console.log('Payload création:', JSON.stringify(cleanData, null, 2));
 
         const response = await apiClient.post(API_URL, cleanData);
 
@@ -78,7 +76,7 @@ export const createUser = async (data, navigation) => {
 
         if (error.response?.status === 422) {
             const validationErrors = {};
-            Object.entries(error.response.data.errors).forEach(([key, value]) => {
+            Object.entries(error.response.data.errors || {}).forEach(([key, value]) => {
                 validationErrors[key] = Array.isArray(value) ? value[0] : value;
             });
             throw {
@@ -102,14 +100,12 @@ export const updateUser = async (id, data, navigation) => {
             delete cleanData.password_confirmation;
         }
 
-        if (!cleanData.role || !Array.isArray(cleanData.role)) {
-            cleanData.role = [];
+        if (!cleanData.roles || !Array.isArray(cleanData.roles)) {
+            cleanData.roles = [];
         }
 
         // Filtrer les rôles pour n'envoyer que ceux accessibles
         // (le backend fera la validation, mais on peut pré-filtrer)
-
-        console.log('Payload mise à jour:', JSON.stringify(cleanData, null, 2));
 
         const response = await apiClient.put(`${API_URL}/${id}`, cleanData);
 
@@ -123,7 +119,7 @@ export const updateUser = async (id, data, navigation) => {
 
         if (error.response?.status === 422) {
             const validationErrors = {};
-            Object.entries(error.response.data.errors).forEach(([key, value]) => {
+            Object.entries(error.response.data.errors || {}).forEach(([key, value]) => {
                 validationErrors[key] = Array.isArray(value) ? value[0] : value;
             });
             throw {
