@@ -23,16 +23,21 @@ const createSaleFormData = (data) => {
 
     if (Array.isArray(data.tpeAttachments)) {
         data.tpeAttachments.forEach((file, index) => {
+            if (file.existingImage) {
+                formData.append(`tpe_payments[${index}][existing_image]`, file.existingImage);
+                return;
+            }
             if (file.uri) {
-                formData.append(`piece_jointe[${index}]`, {
+                const upload = {
                     uri: file.uri,
                     name: file.name || `tpe_${index}.jpg`,
                     type: file.type || 'image/jpeg',
-                });
+                };
+                formData.append(`piece_jointe[${index}]`, upload);
+                formData.append(`tpe_payments[${index}][piece_jointe]`, upload);
             }
         });
     }
-
     if (Array.isArray(data.products)) {
         data.products.forEach((product, pIdx) => {
             formData.append(`products[${pIdx}][id]`, product.id);
@@ -57,6 +62,9 @@ const createSaleFormData = (data) => {
 
     if (Array.isArray(data.credits)) {
         data.credits.forEach((credit, cIdx) => {
+            if (credit.id) {
+                formData.append(`credits[${cIdx}][id]`, credit.id);
+            }
             formData.append(`credits[${cIdx}][client]`, credit.client);
             formData.append(`credits[${cIdx}][montant]`, String(credit.montant));
             if (credit.attachment?.uri) {

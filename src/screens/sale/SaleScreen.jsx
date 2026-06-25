@@ -35,7 +35,8 @@ const SaleScreen = () => {
         if (!isRefresh) setLoading(true);
         try {
             const data = await getSales(navigation);
-            const sorted = (data || []).sort((a, b) => new Date(b.start_date || b.created_at) - new Date(a.start_date || a.created_at));
+            const saleDate = sale => sale.start_date || sale.shift?.date_debut || sale.shifts?.[0]?.date_debut || sale.sale_date || sale.created_at;
+            const sorted = (data || []).sort((a, b) => new Date(saleDate(b)) - new Date(saleDate(a)));
             setSales(sorted);
         } catch (e) {
             Alert.alert('Erreur', e.message);
@@ -47,13 +48,36 @@ const SaleScreen = () => {
 
     useFocusEffect(useCallback(() => { fetchData(); }, [fetchData]));
 
-    const filtered = useMemo(() =>
-        sales.filter(s =>
-            (s.start_date || '').toLowerCase().includes(searchText.toLowerCase()) ||
-            (s.end_date || '').toLowerCase().includes(searchText.toLowerCase()) ||
-            (s.total_sales_amount || '').toString().includes(searchText.toLowerCase()) ||
-            (s.total_tpe_amount || '').toString().includes(searchText.toLowerCase())
-        ), [sales, searchText]);
+    function numberValue(value) {
+        if (value === null || value === undefined || value === '') return 0;
+        if (typeof value === 'object') return numberValue(value.total ?? value.amount ?? value.value);
+        const parsed = parseFloat(value);
+        return Number.isFinite(parsed) ? parsed : 0;
+    };
+
+    const getSaleStartDate = sale => sale.start_date || sale.shift?.date_debut || sale.shifts?.[0]?.date_debut || sale.sale_date || sale.created_at;
+    const getSaleEndDate = sale => sale.end_date || sale.shift?.date_fin || sale.shifts?.[0]?.date_fin || sale.sale_date || sale.created_at;
+    const getSaleTotal = sale => numberValue(sale.total_sales_amount ?? sale.total_price);
+    const getSaleTpe = sale => numberValue(sale.total_tpe_amount ?? sale.tpe_total ?? sale.tpe);
+    const getSaleCredit = sale => numberValue(sale.total_credit_amount ?? sale.credit);
+    const getSaleCash = sale => numberValue(sale.cash_amount ?? sale.cash);
+    const getProductCount = sale => (sale.product_sales || sale.productSales || []).length;
+    const getCreditCount = sale => (sale.credits || []).length;
+
+    const fmt = v => numberValue(v).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+
+    const filtered = useMemo(() => {
+        const term = searchText.toLowerCase();
+        return sales.filter(s =>
+            (getSaleStartDate(s) || '').toLowerCase().includes(term) ||
+            (getSaleEndDate(s) || '').toLowerCase().includes(term) ||
+            (s.reference || '').toLowerCase().includes(term) ||
+            getSaleTotal(s).toString().includes(term) ||
+            getSaleTpe(s).toString().includes(term) ||
+            getSaleCredit(s).toString().includes(term) ||
+            getSaleCash(s).toString().includes(term)
+        );
+    }, [sales, searchText]);
 
     const goToForm = (mode, sale) => {
         setOptionsVisible(false);
@@ -85,10 +109,8 @@ const SaleScreen = () => {
         setDeleteItem(item);
     };
 
-    const fmt = v => parseFloat(v || 0).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
-
     const formatDate = (d) => {
-        if (!d) return '—';
+        if (!d) return '-';
         const date = new Date(d);
         return date.getDate().toString().padStart(2, '0') + '/' +
             (date.getMonth() + 1).toString().padStart(2, '0') + '/' +
@@ -98,7 +120,7 @@ const SaleScreen = () => {
     const s = makeStyles(colors, scaleSize, scaleFont, isTablet);
 
     const totalAmount = useMemo(() =>
-        sales.reduce((sum, sale) => sum + parseFloat(sale.total_sales_amount || 0), 0),
+        sales.reduce((sum, sale) => sum + getSaleTotal(sale), 0),
         [sales]
     );
 
@@ -119,7 +141,7 @@ const SaleScreen = () => {
                         </View>
                         <View style={{ flex: 1 }}>
                             <Text style={s.supplierName} numberOfLines={1}>
-                                {formatDate(item.start_date)} → {formatDate(item.end_date)}
+                                {formatDate(getSaleStartDate(item))} - {formatDate(getSaleEndDate(item))}
                             </Text>
                             {item.reference ? (
                                 <Text style={s.reference}>Réf: {item.reference}</Text>
@@ -129,28 +151,25 @@ const SaleScreen = () => {
                         </View>
                         <View style={{ alignItems: 'flex-end' }}>
                             <Text style={[s.amount, { color: colors.primary }]}>
-                                {fmt(item.total_sales_amount)}
+                                {fmt(getSaleTotal(item))}
                             </Text>
                             <Text style={s.currency}>MAD</Text>
                         </View>
                     </View>
 
-                    <View style={[s.cardRow, { marginTop: scaleSize(10) }]}>
+                    <View style={s.metaGrid}>
                         <View style={s.metaChip}>
-                            <Ionicons name="card-outline" size={scaleSize(12)} color={colors.textMuted} />
-                            <Text style={s.metaText}>TPE: {fmt(item.total_tpe_amount)}</Text>
+                            <Ionicons name="cash-outline" size={scaleSize(12)} color={colors.success} />
+                            <Text style={s.metaText}>Espece: {fmt(getSaleCash(item))}</Text>
                         </View>
-                        {item.payment_status && (
-                            <View style={[s.statusBadge, {
-                                backgroundColor: item.payment_status === 'paid' ? '#D1FAE5' : '#FEF3C7',
-                            }]}>
-                                <Text style={[s.statusText, {
-                                    color: item.payment_status === 'paid' ? '#059669' : '#D97706',
-                                }]}>
-                                    {item.payment_status === 'paid' ? 'Payé' : 'En attente'}
-                                </Text>
-                            </View>
-                        )}
+                        <View style={s.metaChip}>
+                            <Ionicons name="card-outline" size={scaleSize(12)} color={colors.primary} />
+                            <Text style={s.metaText}>TPE: {fmt(getSaleTpe(item))}</Text>
+                        </View>
+                        <View style={s.metaChip}>
+                            <Ionicons name="person-outline" size={scaleSize(12)} color={colors.danger} />
+                            <Text style={s.metaText}>Credit: {fmt(getSaleCredit(item))}</Text>
+                        </View>
                     </View>
                 </View>
             </TouchableOpacity>
@@ -244,7 +263,7 @@ const SaleScreen = () => {
                 visible={deleteItem !== null}
                 onCancel={() => setDeleteItem(null)}
                 onConfirm={handleDelete}
-                itemName={deleteItem ? `Vente du ${formatDate(deleteItem.start_date)}` : ''}
+                itemName={deleteItem ? `Vente du ${formatDate(getSaleStartDate(deleteItem))}` : ''}
             />
         </SafeAreaView>
     );
@@ -290,13 +309,15 @@ const makeStyles = (colors, scaleSize, scaleFont, isTablet) => StyleSheet.create
     reference: { fontSize: scaleFont(12), color: colors.textMuted, marginTop: scaleSize(2) },
     amount: { fontSize: scaleFont(17), fontWeight: '800' },
     currency: { fontSize: scaleFont(11), color: colors.textMuted },
+    metaGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: scaleSize(6), marginTop: scaleSize(10) },
     metaChip: {
         flexDirection: 'row', alignItems: 'center',
-        backgroundColor: colors.surface2, borderRadius: scaleSize(6),
-        paddingHorizontal: scaleSize(8), paddingVertical: scaleSize(4),
-        marginRight: scaleSize(6), gap: scaleSize(4),
+        backgroundColor: colors.surface2, borderRadius: scaleSize(7),
+        paddingHorizontal: scaleSize(8), paddingVertical: scaleSize(5),
+        gap: scaleSize(4),
     },
-    metaText: { fontSize: scaleFont(11), color: colors.textMuted },
+    metaText: { fontSize: scaleFont(11), color: colors.textMuted, fontWeight: '600' },
+    infoRow: { flexDirection: 'row', justifyContent: 'space-between', marginTop: scaleSize(8) },
     statusBadge: { borderRadius: scaleSize(20), paddingHorizontal: scaleSize(10), paddingVertical: scaleSize(3), marginLeft: 'auto' },
     statusText: { fontSize: scaleFont(11), fontWeight: '700' },
     empty: {
