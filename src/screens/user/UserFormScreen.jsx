@@ -12,7 +12,6 @@ import { apiClient } from '../../services/authService';
 import { getPartners } from '../../services/partnerService';
 import { useAppTheme, scaleSize, scaleFont } from '../../theme/theme';
 import { useAuth } from '../../context/AuthContext';
-import { ROLES } from '../../constants';
 import FormSkeleton from '../../components/FormSkeleton';
 
 // Format attendu par l'API (cf. UserController : regex:/^0[5-7][0-9]{8}$/), identique à
@@ -101,7 +100,8 @@ const UserFormScreen = () => {
             (async () => {
                 setFetching(true);
                 try {
-                    const u = await getUser(existing.id, navigation);
+                    const result = await getUser(existing.id, navigation);
+                    const u = result?.user || result;
                     if (u) {
                         const userRoles = u.roles
                             ? (Array.isArray(u.roles)
@@ -167,15 +167,40 @@ const UserFormScreen = () => {
         if (errors.role) setErrors(p => ({ ...p, role: null }));
     };
 
+    useEffect(() => {
+        if (canViewAll || availableRoles.length === 0 || form.role.length === 0) return;
+
+        const assignableRoleNames = availableRoles.map(r => r.name);
+        const filteredRoles = form.role.filter(role => assignableRoleNames.includes(role));
+
+        if (filteredRoles.length !== form.role.length) {
+            setForm(p => ({ ...p, role: filteredRoles }));
+        }
+    }, [availableRoles, canViewAll, form.role]);
+
     const handleSubmit = async () => {
         if (!validate()) return;
         setLoading(true);
         try {
             // Nettoyer et préparer le payload
+            const assignableRoles = canViewAll
+                ? availableRoles
+                : availableRoles.filter(r => form.role.includes(r.name));
+            const selectedRoleIds = form.role
+                .map(roleName => assignableRoles.find(r => r.name === roleName)?.id)
+                .filter(Boolean);
+
+            if (selectedRoleIds.length === 0) {
+                setErrors(p => ({ ...p, role: 'Sélectionner au moins un rôle autorisé' }));
+                Alert.alert('Erreur', 'Sélectionner au moins un rôle autorisé');
+                setLoading(false);
+                return;
+            }
+
             const payload = {
                 name: form.name.trim(),
                 email: form.email.trim().toLowerCase(),
-                role: form.role, // Le backend attend 'role'
+                roles: selectedRoleIds, // Aligné avec le formulaire admin: IDs des rôles
                 active: form.active,
             };
 
@@ -207,7 +232,6 @@ const UserFormScreen = () => {
                 }
             }
 
-            console.log('Payload envoyé:', JSON.stringify(payload, null, 2));
 
             if (isEdit) {
                 await updateUser(existing.id, payload, navigation);

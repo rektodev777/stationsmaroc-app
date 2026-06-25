@@ -76,7 +76,7 @@ const ConfirmDeleteModal = ({
 
 const makeStyles = (colors, scaleSize, scaleFont) => StyleSheet.create({
     overlay: {
-        flex: 1, backgroundColor: 'rgba(0,0,0,0.5)',
+        flex: 1, backgroundColor: 'rgba(6,12,24,0.58)',
         justifyContent: 'center', alignItems: 'center',
     },
     card: {
@@ -93,7 +93,7 @@ const makeStyles = (colors, scaleSize, scaleFont) => StyleSheet.create({
     iconWrap: {
         width: scaleSize(64), height: scaleSize(64),
         borderRadius: scaleSize(32),
-        backgroundColor: colors.danger + '15',
+        backgroundColor: colors.dangerSoft,
         justifyContent: 'center', alignItems: 'center',
         marginBottom: scaleSize(16),
     },
@@ -110,7 +110,7 @@ const makeStyles = (colors, scaleSize, scaleFont) => StyleSheet.create({
     btnRow: { flexDirection: 'row', gap: scaleSize(10), width: '100%' },
     btn: {
         flex: 1, paddingVertical: scaleSize(13),
-        borderRadius: scaleSize(12), alignItems: 'center', justifyContent: 'center',
+        borderRadius: scaleSize(14), alignItems: 'center', justifyContent: 'center',
     },
     cancelBtn: { backgroundColor: colors.background, borderWidth: 1, borderColor: colors.border },
     deleteBtn: { backgroundColor: colors.danger },

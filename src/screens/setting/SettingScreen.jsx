@@ -17,7 +17,7 @@ const SettingScreen = () => {
     };
 
     const s = makeStyles(colors, scaleSize, scaleFont, isTablet);
-    const PAD = scaleSize(isTablet ? 24 : 14);
+    const PAD = scaleSize(isTablet ? 26 : 16);
     const nav = screen => () => navigation.navigate(screen);
 
     // Vérifications des permissions par module
@@ -247,11 +247,11 @@ const makeStyles = (colors, scaleSize, scaleFont, isTablet) => StyleSheet.create
         paddingTop: scaleSize(12),
         paddingBottom: scaleSize(12),
         backgroundColor: colors.card,
-        borderBottomWidth: 1, borderBottomColor: colors.border, elevation: 2,
+        borderBottomWidth: 1, borderBottomColor: colors.border, elevation: 4,
     },
     headerTitle: { fontSize: scaleFont(18), fontWeight: '800', color: colors.text },
     closeBtn: {
-        width: scaleSize(34), height: scaleSize(34), borderRadius: scaleSize(9),
+        width: scaleSize(36), height: scaleSize(36), borderRadius: scaleSize(10),
         backgroundColor: colors.surface2, justifyContent: 'center', alignItems: 'center',
         borderWidth: 1, borderColor: colors.border,
     },
@@ -259,7 +259,7 @@ const makeStyles = (colors, scaleSize, scaleFont, isTablet) => StyleSheet.create
     profileCard: {
         flexDirection: 'row', alignItems: 'center',
         backgroundColor: colors.card,
-        paddingHorizontal: scaleSize(20), paddingVertical: scaleSize(16),
+        paddingHorizontal: scaleSize(20), paddingVertical: scaleSize(18),
         borderBottomWidth: 1, borderBottomColor: colors.border, gap: scaleSize(14),
     },
     profileAvatar: {
@@ -300,10 +300,10 @@ const makeStyles = (colors, scaleSize, scaleFont, isTablet) => StyleSheet.create
         }),
     },
     mIcon: {
-        width: scaleSize(34), height: scaleSize(34), borderRadius: scaleSize(9),
+        width: scaleSize(36), height: scaleSize(36), borderRadius: scaleSize(10),
         justifyContent: 'center', alignItems: 'center', marginRight: scaleSize(12),
     },
-    mLabel: { fontSize: scaleFont(14), color: colors.text, fontWeight: '500' },
+    mLabel: { fontSize: scaleFont(14), color: colors.text, fontWeight: '600' },
     mSub: { fontSize: scaleFont(11), color: colors.textMuted, marginTop: scaleSize(1) },
     version: { textAlign: 'center', color: colors.textMuted, fontSize: scaleFont(11), paddingVertical: scaleSize(10) },
 });
