@@ -17,8 +17,8 @@ const FormSkeleton = () => {
         return () => anim.stop();
     }, [opacity]);
 
-    const Box = ({ w, h, radius = 8 }) => (
-        <Animated.View style={{ width: w, height: h, borderRadius: radius, backgroundColor: colors.border, opacity }} />
+    const Box = ({ w, h, radius = 8, style }) => (
+        <Animated.View style={[{ width: w, height: h, borderRadius: radius, backgroundColor: colors.border, opacity }, style]} />
     );
 
     const PAD = scaleSize(16);

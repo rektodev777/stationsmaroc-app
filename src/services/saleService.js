@@ -1,12 +1,88 @@
 import { apiClient } from './authService';
 
+const getFieldLabel = (field) => {
+    if (!field) return 'Champ';
+
+    const productMatch = field.match(/^products\.(\d+)\.id$/);
+    if (productMatch) return `Produit #${Number(productMatch[1]) + 1}`;
+
+    const productQtyMatch = field.match(/^products\.(\d+)\.quantity$/);
+    if (productQtyMatch) return `Quantité du produit #${Number(productQtyMatch[1]) + 1}`;
+
+    const borneMatch = field.match(/^products\.(\d+)\.bornes\.(\d+)\.id$/);
+    if (borneMatch) return `Borne #${Number(borneMatch[2]) + 1} du produit #${Number(borneMatch[1]) + 1}`;
+
+    const borneQtyMatch = field.match(/^products\.(\d+)\.bornes\.(\d+)\.quantity$/);
+    if (borneQtyMatch) return `Quantité de la borne #${Number(borneQtyMatch[2]) + 1} du produit #${Number(borneQtyMatch[1]) + 1}`;
+
+    const creditClientMatch = field.match(/^credits\.(\d+)\.client$/);
+    if (creditClientMatch) return `Client du crédit #${Number(creditClientMatch[1]) + 1}`;
+
+    const creditAmountMatch = field.match(/^credits\.(\d+)\.montant$/);
+    if (creditAmountMatch) return `Montant du crédit #${Number(creditAmountMatch[1]) + 1}`;
+
+    const labels = {
+        dateDebut: 'Date de début',
+        dateFin: 'Date de fin',
+        user: 'Pompiste',
+        nbVentesTPE: 'Nombre de ventes TPE',
+        total: 'Total TPE',
+        nbCredits: 'Nombre de crédits',
+        products: 'Produits',
+        credits: 'Crédits',
+    };
+
+    return labels[field] || field;
+};
+
+const translateValidationMessage = (field, message) => {
+    const label = getFieldLabel(field);
+    const raw = String(message || '').toLowerCase();
+
+    if (raw.includes('selected') && raw.includes('invalid')) {
+        return `${label}: valeur introuvable ou non liée à votre station. Veuillez actualiser la liste puis sélectionner une valeur valide.`;
+    }
+    if (raw.includes('required')) return `${label}: champ obligatoire.`;
+    if (raw.includes('must be a number') || raw.includes('numeric')) return `${label}: valeur numérique invalide.`;
+    if (raw.includes('must be an integer') || raw.includes('integer')) return `${label}: nombre entier invalide.`;
+    if (raw.includes('must be a date') || raw.includes('date')) return `${label}: date invalide.`;
+    if (raw.includes('file') || raw.includes('mimes')) return `${label}: fichier invalide. Formats acceptés: PDF, JPG, JPEG ou PNG.`;
+    if (raw.includes('may not be greater') || raw.includes('max')) return `${label}: fichier trop volumineux.`;
+
+    return `${label}: ${message}`;
+};
+
+const formatValidationErrors = (errors) => {
+    if (!errors || typeof errors !== 'object') return null;
+
+    const messages = Object.entries(errors)
+        .flatMap(([field, value]) => {
+            const list = Array.isArray(value) ? value : [value];
+            return list.map(message => translateValidationMessage(field, message));
+        })
+        .filter(Boolean);
+
+    if (messages.length === 0) return null;
+
+    return ['Veuillez corriger les champs suivants:', ...messages.map(message => `- ${message}`)].join('\n');
+};
+
 const handleApiError = (error, defaultMessage, navigation) => {
-    console.error('API Error:', error.response?.data || error.message);
-    const errorMessage = error.response?.data?.message || error.message || defaultMessage;
+    const responseData = error.response?.data;
+    console.error('API Error:', responseData || error.message);
+
+    const validationMessage = formatValidationErrors(responseData?.errors);
+    const errorMessage = validationMessage || responseData?.message || error.message || defaultMessage;
+
     if (error.response?.status === 401 && navigation) {
         navigation.navigate('Login');
     }
-    throw error;
+
+    const formattedError = new Error(errorMessage);
+    formattedError.validationErrors = responseData?.errors || null;
+    formattedError.status = error.response?.status;
+    formattedError.source = responseData?.message || defaultMessage;
+    throw formattedError;
 };
 
 const createSaleFormData = (data) => {
@@ -114,7 +190,6 @@ export const createSale = async (saleData, navigation) => {
 export const updateSale = async (id, saleData, navigation) => {
     try {
         const formData = createSaleFormData(saleData);
-        formData.append('_method', 'PUT');
         const response = await apiClient.post(`/sales/${id}`, formData);
         if (!response.data?.success) throw new Error(response.data?.message);
         return response.data;
