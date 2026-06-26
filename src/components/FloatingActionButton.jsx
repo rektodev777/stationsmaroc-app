@@ -1,5 +1,5 @@
-import React from 'react';
-import { TouchableOpacity, StyleSheet } from 'react-native';
+import React, { useEffect, useRef } from 'react';
+import { TouchableOpacity, StyleSheet, Animated } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppTheme } from '../theme/theme';
@@ -7,38 +7,94 @@ import { useAppTheme } from '../theme/theme';
 const FloatingActionButton = ({ onPress, icon = 'add', size, visible = true, color }) => {
     const { colors } = useAppTheme();
     const insets = useSafeAreaInsets();
+    const entrance = useRef(new Animated.Value(0)).current;
+    const pressScale = useRef(new Animated.Value(1)).current;
+
+    useEffect(() => {
+        if (visible) {
+            entrance.setValue(0);
+            Animated.spring(entrance, {
+                toValue: 1,
+                friction: 7,
+                tension: 70,
+                useNativeDriver: true,
+            }).start();
+        }
+    }, [visible, entrance]);
 
     if (!visible) return null;
 
     const fabSize = size || 56;
     const iconSize = fabSize * 0.5;
 
+    const animatedStyle = {
+        opacity: entrance,
+        transform: [
+            {
+                scale: Animated.multiply(
+                    pressScale,
+                    entrance.interpolate({ inputRange: [0, 1], outputRange: [0.72, 1] })
+                ),
+            },
+        ],
+    };
+
+    const handlePressIn = () => {
+        Animated.spring(pressScale, {
+            toValue: 0.94,
+            useNativeDriver: true,
+        }).start();
+    };
+
+    const handlePressOut = () => {
+        Animated.spring(pressScale, {
+            toValue: 1,
+            friction: 5,
+            tension: 90,
+            useNativeDriver: true,
+        }).start();
+    };
+
     return (
-        <TouchableOpacity
+        <Animated.View
             style={[
-                styles.fab,
+                styles.animatedWrap,
+                animatedStyle,
                 {
-                    width: fabSize,
-                    height: fabSize,
-                    borderRadius: fabSize / 2,
-                    backgroundColor: color || colors.primary,
                     bottom: Math.max(insets.bottom, 18) + 10,
                     right: 22,
-                    elevation: 10,
-                    shadowColor: color || colors.primary,
                 },
             ]}
-            onPress={onPress}
-            activeOpacity={0.85}
         >
-            <Ionicons name={icon} size={iconSize} color="#fff" />
-        </TouchableOpacity>
+            <TouchableOpacity
+                style={[
+                    styles.fab,
+                    {
+                        width: fabSize,
+                        height: fabSize,
+                        borderRadius: fabSize / 2,
+                        backgroundColor: color || colors.primary,
+                        elevation: 10,
+                        shadowColor: color || colors.primary,
+                    },
+                ]}
+                onPress={onPress}
+                onPressIn={handlePressIn}
+                onPressOut={handlePressOut}
+                activeOpacity={0.9}
+            >
+                <Ionicons name={icon} size={iconSize} color="#fff" />
+            </TouchableOpacity>
+        </Animated.View>
     );
 };
 
 const styles = StyleSheet.create({
-    fab: {
+    animatedWrap: {
         position: 'absolute',
+        zIndex: 100,
+    },
+    fab: {
         justifyContent: 'center',
         alignItems: 'center',
         shadowOffset: { width: 0, height: 4 },

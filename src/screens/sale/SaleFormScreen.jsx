@@ -1,6 +1,6 @@
 import { SafeAreaView } from 'react-native-safe-area-context';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, TextInput, Alert, Platform, Image, KeyboardAvoidingView } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, TextInput, Platform, Image, KeyboardAvoidingView, Linking } from 'react-native';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import * as ImagePicker from 'expo-image-picker';
@@ -14,6 +14,9 @@ import DatePickerField from '../../components/DatePickerField'
 import Header from '../../components/Header';
 import FormLabel from '../../components/FormLabel';
 import ImagePickerModal from '../../components/ImagePickerModal';
+import FormSkeleton from '../../components/FormSkeleton';
+import AppMessageModal from '../../components/AppMessageModal';
+import { BASE_URL } from '../../constants';
 
 const STEPS = [
     { key: 'shift',    label: 'Shift',    icon: 'calendar-text' },
@@ -52,6 +55,12 @@ const SaleFormScreen = () => {
     const [errors, setErrors] = useState({});
     const [imageModal, setImageModal] = useState(null);
     const [activeProductIdx, setActiveProductIdx] = useState(0);
+    const [openClientDropdown, setOpenClientDropdown] = useState(null);
+    const [messageModal, setMessageModal] = useState({ visible: false, title: '', message: '', type: 'error' });
+
+    const showMessage = (title, message, type = 'error') => {
+        setMessageModal({ visible: true, title, message: message || 'Une erreur est survenue.', type });
+    };
 
     useEffect(() => {
         (async () => {
@@ -63,30 +72,33 @@ const SaleFormScreen = () => {
                     getBornes(),
                     saleId ? getSaleById(saleId, navigation) : Promise.resolve(null),
                 ]);
-                setUsers(Array.isArray(u) ? u : []);
+                setUsers(Array.isArray(u) ? u : Array.isArray(u?.users) ? u.users : []);
                 setAllProducts(Array.isArray(p) ? p : []);
                 setCustomers(Array.isArray(c) ? c : []);
                 setBornes(Array.isArray(b) ? b : []);
                 if (sale) hydrateSale(sale);
             } catch (e) {
-                Alert.alert('Erreur', e.message);
+                showMessage('Erreur', e.message || 'Impossible de charger la vente.');
             } finally {
                 setLoading(false);
             }
         })();
-    }, [saleId]);
+    }, [saleId, navigation]);
 
     const toggleUser = (id) => {
+        if (isView) return;
         setSelectedUserIds(prev =>
             prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]
         );
     };
 
     const setProductQty = (productId, quantity) => {
+        if (isView) return;
         setProductData(prev => ({ ...prev, [productId]: { ...prev[productId], quantity } }));
     };
 
     const setBorneQty = (productId, borneId, quantity) => {
+        if (isView) return;
         setProductData(prev => {
             const p = prev[productId] || {};
             return { ...prev, [productId]: { ...p, bornes: { ...p.bornes, [borneId]: { ...(p.bornes?.[borneId] || {}), quantity } } } };
@@ -94,6 +106,7 @@ const SaleFormScreen = () => {
     };
 
     const setBorneImage = (productId, borneId, image) => {
+        if (isView) return;
         setProductData(prev => {
             const p = prev[productId] || {};
             return { ...prev, [productId]: { ...p, bornes: { ...p.bornes, [borneId]: { ...(p.bornes?.[borneId] || {}), image } } } };
@@ -101,7 +114,7 @@ const SaleFormScreen = () => {
     };
 
     const pickImage = useCallback(async (source) => {
-        if (!imageModal) return;
+        if (!imageModal || isView) return;
         const { type, productId, borneId, creditIdx } = imageModal;
         setImageModal(null);
 
@@ -125,23 +138,51 @@ const SaleFormScreen = () => {
             } else if (type === 'credit' && creditIdx !== undefined) {
                 setCredits(prev => prev.map((c, i) => i === creditIdx ? { ...c, attachment: file } : c));
             }
-        } catch (e) { Alert.alert('Erreur', "Impossible d'accéder à la source d'image"); }
+        } catch (e) { showMessage('Erreur', "Impossible d'accéder à la source d'image"); }
     }, [imageModal]);
 
     const removeTpeAttachment = (index) => {
+        if (isView) return;
         setTpeAttachments(prev => prev.filter((_, i) => i !== index));
     };
 
     const updateCredit = (index, field, value) => {
+        if (isView) return;
         setCredits(prev => prev.map((c, i) => i === index ? { ...c, [field]: value } : c));
+        if (field === 'client') setOpenClientDropdown(null);
     };
 
     const addCredit = () => {
+        if (isView) return;
         setCredits(prev => [...prev, { client: '', montant: '', attachment: null }]);
     };
 
     const removeCredit = (index) => {
+        if (isView) return;
+        setOpenClientDropdown(prev => prev === index ? null : prev);
         setCredits(prev => prev.filter((_, i) => i !== index));
+    };
+
+    const getSelectedCustomer = (customerId) => customers.find(cust => String(cust.id) === String(customerId));
+
+    const getAttachmentUrl = (file) => {
+        const raw = typeof file === 'string' ? file : (file?.uri || file?.existingImage || file?.image || null);
+        if (!raw) return null;
+        if (/^https?:\/\//i.test(raw) || raw.startsWith('file://') || raw.startsWith('content://')) return raw;
+        return `${BASE_URL}${raw.startsWith('/') ? '' : '/'}${raw}`;
+    };
+
+    const openAttachment = async (file) => {
+        const url = getAttachmentUrl(file);
+        if (!url) {
+            showMessage('Pièce jointe', 'Aucun fichier à visualiser', 'info');
+            return;
+        }
+        try {
+            await Linking.openURL(url);
+        } catch (e) {
+            showMessage('Erreur', "Impossible d'ouvrir la pièce jointe");
+        }
     };
 
     const hydrateSale = (sale) => {
@@ -190,6 +231,12 @@ const SaleFormScreen = () => {
         })));
     };
 
+    const showValidationAlert = (validationErrors) => {
+        const messages = Object.values(validationErrors).filter(Boolean);
+        if (messages.length > 0) {
+            showMessage('Champs à corriger', messages.map(message => `- ${message}`).join('\n'), 'warning');
+        }
+    };
     const validateStep = () => {
         const e = {};
         switch (step) {
@@ -228,10 +275,15 @@ const SaleFormScreen = () => {
                 break;
         }
         setErrors(e);
-        return Object.keys(e).length === 0;
+        if (Object.keys(e).length > 0) {
+            showValidationAlert(e);
+            return false;
+        }
+        return true;
     };
 
     const nextStep = () => {
+        if (isView) { setStep(s => Math.min(s + 1, STEPS.length - 1)); return; }
         if (!validateStep()) return;
         setErrors({});
         setStep(s => Math.min(s + 1, STEPS.length - 1));
@@ -243,6 +295,7 @@ const SaleFormScreen = () => {
     };
 
     const handleSubmit = async () => {
+        if (isView) return;
         setSubmitting(true);
         try {
             const payload = {
@@ -254,17 +307,17 @@ const SaleFormScreen = () => {
                 nbCredits: credits.length,
                 credits: credits.map(c => ({
                     id: c.id,
-                    client: parseInt(c.client),
+                    client: c.client,
                     montant: parseFloat(c.montant),
                     attachment: c.attachment,
                 })),
                 products: Object.entries(productData).map(([pid, pd]) => ({
-                    id: parseInt(pid),
+                    id: pid,
                     quantity: pd.quantity ? parseFloat(pd.quantity) : undefined,
                     bornes: Object.entries(pd.bornes || {})
                         .filter(([, bd]) => bd?.quantity && parseFloat(bd.quantity) > 0)
                         .map(([bid, bd]) => ({
-                            id: parseInt(bid),
+                            id: bid,
                             quantity: parseFloat(bd.quantity),
                             image: bd.image,
                         })),
@@ -277,7 +330,7 @@ const SaleFormScreen = () => {
             }
             navigation.goBack();
         } catch (e) {
-            Alert.alert('Erreur', e.response?.data?.message || e.message);
+            showMessage(e.validationErrors ? 'Erreur de validation' : 'Erreur', e.message || 'Une erreur est survenue', e.validationErrors ? 'warning' : 'error');
         } finally {
             setSubmitting(false);
         }
@@ -289,7 +342,7 @@ const SaleFormScreen = () => {
         return (
             <SafeAreaView style={s.container}>
                 <Header title={isEdit ? 'Modifier vente' : isView ? 'Détail vente' : 'Nouvelle vente'} showBackButton />
-                <View style={s.loader}><ActivityIndicator size="large" color={colors.primary} /></View>
+                <FormSkeleton />
             </SafeAreaView>
         );
     }
@@ -300,7 +353,7 @@ const SaleFormScreen = () => {
                 const done = i < step;
                 const active = i === step;
                 return (
-                    <TouchableOpacity key={st.key} style={s.stepBtn} onPress={() => { if (i < step) setStep(i); }} activeOpacity={0.7}>
+                    <TouchableOpacity key={st.key} style={s.stepBtn} onPress={() => { if (isView || i < step) setStep(i); }} activeOpacity={0.7}>
                         <View style={[s.stepDot, done && s.stepDotDone, active && s.stepDotActive]}>
                             {done ? <Ionicons name="checkmark" size={scaleSize(12)} color="#fff" /> : <Text style={[s.stepNum, active && { color: '#fff' }]}>{i + 1}</Text>}
                         </View>
@@ -313,14 +366,25 @@ const SaleFormScreen = () => {
 
     const renderNavigation = (stepIdx) => (
         <View style={s.navRow}>
-            {stepIdx > 0 && (
+            {stepIdx > 0 ? (
                 <TouchableOpacity style={s.navBtnBack} onPress={prevStep} activeOpacity={0.7}>
+                    <Ionicons name="arrow-back" size={scaleSize(16)} color={colors.primary} />
+                    <Text style={{ color: colors.primary, fontWeight: '600', fontSize: scaleFont(13) }}>Retour</Text>
+                </TouchableOpacity>
+            ) : (
+                <TouchableOpacity style={s.navBtnBack} onPress={() => navigation.goBack()} activeOpacity={0.7}>
                     <Ionicons name="arrow-back" size={scaleSize(16)} color={colors.primary} />
                     <Text style={{ color: colors.primary, fontWeight: '600', fontSize: scaleFont(13) }}>Retour</Text>
                 </TouchableOpacity>
             )}
             <View style={{ flex: 1 }} />
-            {stepIdx === STEPS.length - 1 ? (
+            {stepIdx < STEPS.length - 1 && (
+                <TouchableOpacity style={s.navBtnNext} onPress={nextStep} activeOpacity={0.8}>
+                    <Text style={s.navBtnNextTxt}>Suivant</Text>
+                    <Ionicons name="arrow-forward" size={scaleSize(16)} color="#fff" />
+                </TouchableOpacity>
+            )}
+            {!isView && stepIdx === STEPS.length - 1 && (
                 <TouchableOpacity style={s.navBtnNext} onPress={handleSubmit} disabled={submitting} activeOpacity={0.8}>
                     {submitting ? <ActivityIndicator color="#fff" size="small" /> : (
                         <>
@@ -328,11 +392,6 @@ const SaleFormScreen = () => {
                             <Ionicons name="checkmark-circle" size={scaleSize(18)} color="#fff" />
                         </>
                     )}
-                </TouchableOpacity>
-            ) : (
-                <TouchableOpacity style={s.navBtnNext} onPress={nextStep} activeOpacity={0.8}>
-                    <Text style={s.navBtnNextTxt}>Suivant</Text>
-                    <Ionicons name="arrow-forward" size={scaleSize(16)} color="#fff" />
                 </TouchableOpacity>
             )}
         </View>
@@ -349,11 +408,11 @@ const SaleFormScreen = () => {
                 <View style={s.formRow}>
                     <View style={s.halfField}>
                         <FormLabel label="Date début *" error={errors.dateDebut} />
-                        <DatePickerField value={dateDebut} onChange={v => { setDateDebut(v); if (errors.dateDebut) setErrors(p => ({ ...p, dateDebut: null })); }} />
+                        <DatePickerField value={dateDebut} onChange={isView ? undefined : v => { setDateDebut(v); if (errors.dateDebut) setErrors(p => ({ ...p, dateDebut: null })); }} readOnly={isView} />
                     </View>
                     <View style={s.halfField}>
                         <FormLabel label="Date fin *" error={errors.dateFin} />
-                        <DatePickerField value={dateFin} onChange={v => { setDateFin(v); if (errors.dateFin) setErrors(p => ({ ...p, dateFin: null })); }} />
+                        <DatePickerField value={dateFin} onChange={isView ? undefined : v => { setDateFin(v); if (errors.dateFin) setErrors(p => ({ ...p, dateFin: null })); }} readOnly={isView} />
                     </View>
                 </View>
             </View>
@@ -367,7 +426,7 @@ const SaleFormScreen = () => {
                 {users.map(u => {
                     const sel = selectedUserIds.includes(u.id);
                     return (
-                        <TouchableOpacity key={u.id} style={[s.checkRow, sel && s.checkRowSel]} onPress={() => toggleUser(u.id)} activeOpacity={0.7}>
+                        <TouchableOpacity key={u.id} style={[s.checkRow, sel && s.checkRowSel]} onPress={() => toggleUser(u.id)} activeOpacity={0.7} disabled={isView}>
                             <View style={[s.checkBox, sel && s.checkBoxSel]}>
                                 {sel && <Ionicons name="checkmark" size={scaleSize(12)} color="#fff" />}
                             </View>
@@ -384,33 +443,44 @@ const SaleFormScreen = () => {
 
     /* ── Step 1: Products ────────────────────────────────── */
     const renderProducts = () => {
-        const prodProgress = allProducts.length > 0 ? ((activeProductIdx + 1) / allProducts.length) * 100 : 0;
-        const activeProduct = allProducts[activeProductIdx];
+        const visibleProducts = isView
+            ? allProducts.filter(p => productData[p.id])
+            : allProducts.filter(p => p.active !== false && p.active !== 0);
+        const safeProductIdx = Math.min(activeProductIdx, Math.max(visibleProducts.length - 1, 0));
+        const prodProgress = visibleProducts.length > 0 ? ((safeProductIdx + 1) / visibleProducts.length) * 100 : 0;
+        const activeProduct = visibleProducts[safeProductIdx];
         const pd = activeProduct ? (productData[activeProduct.id] || {}) : {};
+        const relatedBornes = Array.isArray(activeProduct?.bornes) ? activeProduct.bornes : [];
+        const relatedBorneIds = new Set(relatedBornes.map(b => String(b.id)));
+        const soldBorneIds = new Set(Object.keys(pd.bornes || {}));
+        const productBornes = relatedBorneIds.size > 0
+            ? relatedBornes.map(rb => bornes.find(b => String(b.id) === String(rb.id)) || rb)
+            : (isView ? bornes.filter(b => soldBorneIds.has(String(b.id))) : []);
+        const isBorneProduct = !!activeProduct?.borne_active;
         return (
             <View style={s.card}>
                 <View style={s.cardHeader}>
                     <MaterialCommunityIcons name="package-variant" size={scaleSize(18)} color={colors.primary} />
                     <Text style={s.cardTitle}>Produits</Text>
                 </View>
-                {errors.products && <Text style={s.errTxt}>{errors.products}</Text>}
+                {errors.products ? <Text style={s.errTxt}>{errors.products}</Text> : null}
 
-                {allProducts.length > 0 && (
+                {visibleProducts.length > 0 ? (
                     <>
                         <View style={s.progressBarBg}>
                             <View style={[s.progressBarFill, { width: `${prodProgress}%` }]} />
                         </View>
 
                         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={s.productTabs}>
-                            {allProducts.map((p, i) => {
+                            {visibleProducts.map((p, i) => {
                                 const d = productData[p.id] || {};
                                 const hasData = !!((d.quantity && parseFloat(d.quantity) > 0) || (d.bornes && Object.values(d.bornes).some(b => parseFloat(b?.quantity) > 0)));
                                 return (
                                     <TouchableOpacity key={p.id}
-                                        style={[s.productTab, activeProductIdx === i && s.productTabActive, hasData && !(activeProductIdx === i) && s.productTabDone]}
-                                        onPress={() => setActiveProductIdx(i)}>
-                                        <MaterialCommunityIcons name={hasData ? 'check-circle' : (p.borne_active ? 'gas-station' : 'package-variant')} size={scaleSize(14)} color={activeProductIdx === i ? '#fff' : (hasData ? colors.success : colors.textMuted)} />
-                                        <Text style={[s.productTabTxt, activeProductIdx === i && { color: '#fff' }, hasData && !(activeProductIdx === i) && { color: colors.success }]}>{p.name}</Text>
+                                        style={[s.productTab, safeProductIdx === i && s.productTabActive, hasData && !(safeProductIdx === i) && s.productTabDone]}
+                                        onPress={() => setActiveProductIdx(i)} disabled={false}>
+                                        <MaterialCommunityIcons name={hasData ? 'check-circle' : (p.borne_active ? 'gas-station' : 'package-variant')} size={scaleSize(14)} color={safeProductIdx === i ? '#fff' : (hasData ? colors.success : colors.textMuted)} />
+                                        <Text style={[s.productTabTxt, safeProductIdx === i && { color: '#fff' }, hasData && !(safeProductIdx === i) && { color: colors.success }]}>{p.name}</Text>
                                     </TouchableOpacity>
                                 );
                             })}
@@ -424,12 +494,12 @@ const SaleFormScreen = () => {
                                         <Text style={{ fontSize: scaleFont(11), color: colors.textMuted }}>{activeProduct.sale_price} MAD / unité</Text>
                                     </View>
                                     <View style={s.productNavArrows}>
-                                        {activeProductIdx > 0 && (
+                                        {safeProductIdx > 0 && (
                                             <TouchableOpacity onPress={() => setActiveProductIdx(i => i - 1)} style={s.navArrow}>
                                                 <Ionicons name="chevron-back" size={scaleSize(18)} color={colors.primary} />
                                             </TouchableOpacity>
                                         )}
-                                        {activeProductIdx < allProducts.length - 1 && (
+                                        {safeProductIdx < visibleProducts.length - 1 && (
                                             <TouchableOpacity onPress={() => setActiveProductIdx(i => i + 1)} style={s.navArrow}>
                                                 <Ionicons name="chevron-forward" size={scaleSize(18)} color={colors.primary} />
                                             </TouchableOpacity>
@@ -437,52 +507,60 @@ const SaleFormScreen = () => {
                                     </View>
                                 </View>
 
-                                {!activeProduct.borne_active && (
+                                {!isBorneProduct ? (
                                     <View style={{ marginTop: scaleSize(10) }}>
                                         <FormLabel label="Quantité vendue" />
-                                        <TextInput style={s.input} value={pd.quantity || ''} onChangeText={v => setProductQty(activeProduct.id, v)} placeholder="0" keyboardType="decimal-pad" placeholderTextColor={colors.textMuted} />
+                                        <TextInput style={s.input} value={pd.quantity || ''} editable={!isView} onChangeText={v => setProductQty(activeProduct.id, v)} placeholder="0" keyboardType="decimal-pad" placeholderTextColor={colors.textMuted} />
                                     </View>
-                                )}
+                                ) : null}
 
-                                {activeProduct.borne_active && (
+                                {isBorneProduct ? (
                                     <>
                                         <View style={{ marginTop: scaleSize(10) }}>
                                             <FormLabel label="Quantité (hors borne)" />
-                                            <TextInput style={s.input} value={pd.quantity || ''} onChangeText={v => setProductQty(activeProduct.id, v)} placeholder="0" keyboardType="decimal-pad" placeholderTextColor={colors.textMuted} />
+                                            <TextInput style={s.input} value={pd.quantity || ''} editable={!isView} onChangeText={v => setProductQty(activeProduct.id, v)} placeholder="0" keyboardType="decimal-pad" placeholderTextColor={colors.textMuted} />
                                         </View>
-                                        <Text style={{ fontSize: scaleFont(12), fontWeight: '700', color: colors.text, marginTop: scaleSize(14), marginBottom: scaleSize(6) }}>
-                                            <MaterialCommunityIcons name="gas-station" size={scaleSize(13)} color={colors.primary} /> Bornes associées
-                                        </Text>
-                                        {bornes.map(b => {
+                                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: scaleSize(4), marginTop: scaleSize(14), marginBottom: scaleSize(6) }}>
+                                            <MaterialCommunityIcons name="gas-station" size={scaleSize(13)} color={colors.primary} />
+                                            <Text style={{ fontSize: scaleFont(12), fontWeight: '700', color: colors.text }}>Bornes associées</Text>
+                                        </View>
+                                        {productBornes.length > 0 ? productBornes.map(b => {
                                             const bd = pd.bornes?.[b.id] || {};
                                             const qty = bd.quantity || '';
                                             return (
-                                                <View key={b.id} style={[s.borneRow, qty && parseFloat(qty) > 0 && s.borneRowActive]}>
+                                                <View key={b.id} style={[s.borneRow, !!qty && parseFloat(qty) > 0 && s.borneRowActive]}>
                                                     <View style={s.borneInfo}>
-                                                        <Text style={{ fontSize: scaleFont(13), color: colors.text, fontWeight: qty && parseFloat(qty) > 0 ? '700' : '500' }}>{b.name}</Text>
+                                                        <Text style={{ fontSize: scaleFont(13), color: colors.text, fontWeight: !!qty && parseFloat(qty) > 0 ? '700' : '500' }}>{b.name}</Text>
                                                         <Text style={{ fontSize: scaleFont(11), color: colors.textMuted }}>Avant: {b.litre}L</Text>
                                                     </View>
                                                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: scaleSize(4) }}>
-                                                        <TextInput style={s.borneQtyInput} value={qty} onChangeText={v => setBorneQty(activeProduct.id, b.id, v)} placeholder="Après (L)" keyboardType="decimal-pad" placeholderTextColor={colors.textMuted} />
-                                                        <TouchableOpacity onPress={() => setImageModal({ type: 'borne', productId: activeProduct.id, borneId: b.id })}>
-                                                            <Ionicons name={bd.image ? 'image' : 'camera-outline'} size={scaleSize(20)} color={bd.image ? colors.success : colors.textMuted} />
-                                                        </TouchableOpacity>
+                                                        <TextInput style={s.borneQtyInput} value={qty} editable={!isView} onChangeText={v => setBorneQty(activeProduct.id, b.id, v)} placeholder="Après (L)" keyboardType="decimal-pad" placeholderTextColor={colors.textMuted} />
+                                                        {isView && !!bd.existingImage ? (
+                                                            <TouchableOpacity style={s.viewIconBtn} onPress={() => openAttachment(bd.existingImage)} activeOpacity={0.75}>
+                                                                <Ionicons name="eye-outline" size={scaleSize(18)} color={colors.primary} />
+                                                            </TouchableOpacity>
+                                                        ) : null}
+                                                        {!isView && <TouchableOpacity onPress={() => setImageModal({ type: 'borne', productId: activeProduct.id, borneId: b.id })}>
+                                                            <Ionicons name={(bd.image || bd.existingImage) ? 'image' : 'camera-outline'} size={scaleSize(20)} color={(bd.image || bd.existingImage) ? colors.success : colors.textMuted} />
+                                                        </TouchableOpacity>}
                                                     </View>
                                                 </View>
                                             );
-                                        })}
+                                        }) : (
+                                            <Text style={{ fontSize: scaleFont(12), color: colors.textMuted, marginTop: scaleSize(6) }}>Aucune borne liée à ce produit</Text>
+                                        )}
                                     </>
-                                )}
+                                ) : null}
                             </View>
                         )}
 
                         <View style={s.productCounter}>
-                            {allProducts.map((_, i) => (
-                                <View key={i} style={[s.dot, activeProductIdx === i && s.dotActive, (productData[allProducts[i]?.id] && ((productData[allProducts[i].id]?.quantity && parseFloat(productData[allProducts[i].id].quantity) > 0) || (productData[allProducts[i].id]?.bornes && Object.values(productData[allProducts[i].id].bornes).some(b => parseFloat(b?.quantity) > 0)))) && s.dotDone]} />
+                            {visibleProducts.map((_, i) => (
+                                <View key={i} style={[s.dot, safeProductIdx === i && s.dotActive, (productData[visibleProducts[i]?.id] && ((productData[visibleProducts[i].id]?.quantity && parseFloat(productData[visibleProducts[i].id].quantity) > 0) || (productData[visibleProducts[i].id]?.bornes && Object.values(productData[visibleProducts[i].id].bornes).some(b => parseFloat(b?.quantity) > 0)))) && s.dotDone]} />
                             ))}
                         </View>
                     </>
-                )}
+                ) : null}
             </View>
         );
     };
@@ -497,11 +575,11 @@ const SaleFormScreen = () => {
             <View style={s.formRow}>
                 <View style={s.halfField}>
                     <FormLabel label="Nb ventes TPE" error={errors.nbVentesTPE} />
-                    <TextInput style={s.input} value={nbVentesTPE} onChangeText={setNbVentesTPE} placeholder="0" keyboardType="number-pad" placeholderTextColor={colors.textMuted} />
+                    <TextInput style={s.input} value={nbVentesTPE} editable={!isView} onChangeText={isView ? undefined : setNbVentesTPE} placeholder="0" keyboardType="number-pad" placeholderTextColor={colors.textMuted} />
                 </View>
                 <View style={s.halfField}>
                     <FormLabel label="Total TPE *" error={errors.totalTPE} />
-                    <TextInput style={s.input} value={totalTPE} onChangeText={setTotalTPE} placeholder="0.00" keyboardType="decimal-pad" placeholderTextColor={colors.textMuted} />
+                    <TextInput style={s.input} value={totalTPE} editable={!isView} onChangeText={isView ? undefined : setTotalTPE} placeholder="0.00" keyboardType="decimal-pad" placeholderTextColor={colors.textMuted} />
                 </View>
             </View>
 
@@ -511,15 +589,21 @@ const SaleFormScreen = () => {
                     <View key={i} style={s.fileRow}>
                         <Ionicons name="document-attach" size={scaleSize(16)} color={colors.primary} />
                         <Text style={{ flex: 1, fontSize: scaleFont(12), color: colors.text }}>{f.name}</Text>
-                        <TouchableOpacity onPress={() => removeTpeAttachment(i)}>
+                        {!!(f.existingImage || f.uri) ? (
+                            <TouchableOpacity style={s.viewFileBtn} onPress={() => openAttachment(f)} activeOpacity={0.75}>
+                                <Ionicons name="eye-outline" size={scaleSize(14)} color={colors.primary} />
+                                <Text style={s.viewFileText}>Voir</Text>
+                            </TouchableOpacity>
+                        ) : null}
+                        {!isView && <TouchableOpacity onPress={() => removeTpeAttachment(i)}>
                             <Ionicons name="close-circle" size={scaleSize(16)} color={colors.danger} />
-                        </TouchableOpacity>
+                        </TouchableOpacity>}
                     </View>
                 ))}
-                <TouchableOpacity style={s.addSmallBtn} onPress={() => setImageModal({ type: 'tpe' })}>
+                {!isView && <TouchableOpacity style={s.addSmallBtn} onPress={() => setImageModal({ type: 'tpe' })}>
                     <Ionicons name="attach-outline" size={scaleSize(16)} color={colors.primary} />
                     <Text style={{ color: colors.primary, fontSize: scaleFont(13) }}>Ajouter une pièce jointe</Text>
-                </TouchableOpacity>
+                </TouchableOpacity>}
             </View>
         </View>
     );
@@ -534,62 +618,116 @@ const SaleFormScreen = () => {
             </View>
 
             {credits.length === 0 ? (
-                <TouchableOpacity style={s.emptyState} onPress={addCredit} activeOpacity={0.7}>
+                <TouchableOpacity style={s.emptyState} onPress={addCredit} activeOpacity={0.7} disabled={isView}>
                     <MaterialCommunityIcons name="bank" size={scaleSize(36)} color={colors.textMuted} />
                     <Text style={{ color: colors.textMuted, fontSize: scaleFont(14), marginTop: scaleSize(6) }}>Aucun crédit</Text>
-                    <Text style={{ color: colors.primary, fontSize: scaleFont(13), fontWeight: '600', marginTop: scaleSize(4) }}>Ajouter un crédit</Text>
+                    {!isView && <Text style={{ color: colors.primary, fontSize: scaleFont(13), fontWeight: '600', marginTop: scaleSize(4) }}>Ajouter un crédit</Text>}
                 </TouchableOpacity>
             ) : (
                 credits.map((c, i) => (
                     <View key={i} style={s.creditCard}>
                         <View style={s.creditHeader}>
                             <Text style={{ fontWeight: '700', fontSize: scaleFont(14), color: colors.text }}>Crédit #{i + 1}</Text>
-                            <TouchableOpacity onPress={() => removeCredit(i)}>
-                                <Ionicons name="close-circle" size={scaleSize(20)} color={colors.danger} />
-                            </TouchableOpacity>
+                            {!isView && (
+                                <TouchableOpacity onPress={() => removeCredit(i)}>
+                                    <Ionicons name="close-circle" size={scaleSize(20)} color={colors.danger} />
+                                </TouchableOpacity>
+                            )}
                         </View>
                         <FormLabel label="Client *" error={errors[`credit_${i}_client`]} />
-                        <View style={s.chipWrap}>
-                            {customers.map(cust => {
-                                const sel = c.client === cust.id;
-                                return (
-                                    <TouchableOpacity key={cust.id}
-                                        style={[s.chip, sel && s.chipSel]}
-                                        onPress={() => updateCredit(i, 'client', cust.id)}>
-                                        <Text style={[s.chipTxt, sel && { color: '#fff' }]}>{cust.name}</Text>
-                                    </TouchableOpacity>
-                                );
-                            })}
+                        <View style={s.dropdownWrap}>
+                            <TouchableOpacity
+                                style={[s.dropdownField, errors[`credit_${i}_client`] && s.inputError]}
+                                onPress={() => !isView && setOpenClientDropdown(prev => prev === i ? null : i)}
+                                activeOpacity={0.75}
+                                disabled={isView}
+                            >
+                                <View style={{ flex: 1 }}>
+                                    <Text style={[s.dropdownValue, !c.client && { color: colors.textMuted }]} numberOfLines={1}>
+                                        {getSelectedCustomer(c.client)?.name || 'Sélectionner un client'}
+                                    </Text>
+                                    {getSelectedCustomer(c.client)?.phone ? (
+                                        <Text style={s.dropdownSub} numberOfLines={1}>{getSelectedCustomer(c.client).phone}</Text>
+                                    ) : null}
+                                </View>
+                                {!isView ? (
+                                    <Ionicons name={openClientDropdown === i ? 'chevron-up' : 'chevron-down'} size={scaleSize(18)} color={colors.textMuted} />
+                                ) : null}
+                            </TouchableOpacity>
+
+                            {openClientDropdown === i && !isView ? (
+                                <View style={s.dropdownMenu}>
+                                    <ScrollView nestedScrollEnabled showsVerticalScrollIndicator={false} style={s.dropdownScroll}>
+                                        {customers.length > 0 ? customers.map(cust => {
+                                            const selected = String(c.client) === String(cust.id);
+                                            return (
+                                                <TouchableOpacity
+                                                    key={cust.id}
+                                                    style={[s.dropdownOption, selected && s.dropdownOptionActive]}
+                                                    onPress={() => updateCredit(i, 'client', cust.id)}
+                                                    activeOpacity={0.75}
+                                                >
+                                                    <View style={[s.clientAvatar, selected && { backgroundColor: colors.primary }]}>
+                                                        <Text style={[s.clientAvatarText, selected && { color: '#fff' }]}>
+                                                            {(cust.name || 'C').charAt(0).toUpperCase()}
+                                                        </Text>
+                                                    </View>
+                                                    <View style={{ flex: 1 }}>
+                                                        <Text style={[s.dropdownOptionText, selected && { color: colors.primary }]} numberOfLines={1}>{cust.name}</Text>
+                                                        {cust.phone ? <Text style={s.dropdownSub} numberOfLines={1}>{cust.phone}</Text> : null}
+                                                    </View>
+                                                    {selected ? <Ionicons name="checkmark-circle" size={scaleSize(18)} color={colors.primary} /> : null}
+                                                </TouchableOpacity>
+                                            );
+                                        }) : (
+                                            <View style={s.dropdownEmpty}>
+                                                <Text style={s.dropdownSub}>Aucun client disponible</Text>
+                                            </View>
+                                        )}
+                                    </ScrollView>
+                                </View>
+                            ) : null}
                         </View>
                         <FormLabel label="Montant *" error={errors[`credit_${i}_montant`]} />
-                        <TextInput style={s.input} value={c.montant} onChangeText={v => updateCredit(i, 'montant', v)} placeholder="0.00" keyboardType="decimal-pad" placeholderTextColor={colors.textMuted} />
+                        <TextInput style={s.input} value={c.montant} editable={!isView} onChangeText={v => updateCredit(i, 'montant', v)} placeholder="0.00" keyboardType="decimal-pad" placeholderTextColor={colors.textMuted} />
                         <FormLabel label="Pièce jointe (facultatif)" />
-                        {c.attachment ? (
+                        {c.attachment || c.existingImage ? (
                             <View style={s.fileRow}>
                                 <Ionicons name="document-attach" size={scaleSize(16)} color={colors.primary} />
-                                <Text style={{ flex: 1, fontSize: scaleFont(12), color: colors.text }}>{c.attachment.name}</Text>
-                                <TouchableOpacity onPress={() => updateCredit(i, 'attachment', null)}>
-                                    <Ionicons name="close-circle" size={scaleSize(16)} color={colors.danger} />
-                                </TouchableOpacity>
+                                <Text style={{ flex: 1, fontSize: scaleFont(12), color: colors.text }}>{c.attachment?.name || 'Pièce existante'}</Text>
+                                {!!(c.existingImage || c.attachment?.uri) ? (
+                                    <TouchableOpacity style={s.viewFileBtn} onPress={() => openAttachment(c.attachment || c.existingImage)} activeOpacity={0.75}>
+                                        <Ionicons name="eye-outline" size={scaleSize(14)} color={colors.primary} />
+                                        <Text style={s.viewFileText}>Voir</Text>
+                                    </TouchableOpacity>
+                                ) : null}
+                                {!isView && (
+                                    <TouchableOpacity onPress={() => updateCredit(i, 'attachment', null)}>
+                                        <Ionicons name="close-circle" size={scaleSize(16)} color={colors.danger} />
+                                    </TouchableOpacity>
+                                )}
                             </View>
-                        ) : (
+                        ) : !isView ? (
                             <TouchableOpacity style={s.addSmallBtn} onPress={() => setImageModal({ type: 'credit', creditIdx: i })}>
                                 <Ionicons name="attach-outline" size={scaleSize(16)} color={colors.primary} />
                                 <Text style={{ color: colors.primary, fontSize: scaleFont(13) }}>Ajouter</Text>
                             </TouchableOpacity>
+                        ) : (
+                            <Text style={{ color: colors.textMuted, fontSize: scaleFont(12) }}>Aucune pièce jointe</Text>
                         )}
                         {i < credits.length - 1 && <View style={s.divider} />}
                     </View>
                 ))
             )}
 
-            <TouchableOpacity style={s.addBtn} onPress={addCredit} activeOpacity={0.7}>
-                <Ionicons name="add-circle" size={scaleSize(18)} color={colors.primary} />
-                <Text style={{ color: colors.primary, fontSize: scaleFont(14), fontWeight: '600' }}>Ajouter un crédit</Text>
-            </TouchableOpacity>
+            {!isView && (
+                <TouchableOpacity style={s.addBtn} onPress={addCredit} activeOpacity={0.7}>
+                    <Ionicons name="add-circle" size={scaleSize(18)} color={colors.primary} />
+                    <Text style={{ color: colors.primary, fontSize: scaleFont(14), fontWeight: '600' }}>Ajouter un crédit</Text>
+                </TouchableOpacity>
+            )}
         </View>
     );
-
     /* ── Step 4: Confirm ─────────────────────────────────── */
     const renderConfirm = () => {
         const enteredProducts = allProducts.filter(p => {
@@ -641,7 +779,7 @@ const SaleFormScreen = () => {
                                     <Text style={s.summaryLabel}>{p.name}</Text>
                                     {qty > 0 && <Text style={{ fontSize: scaleFont(11), color: colors.textMuted }}>x{qty} (hors borne)</Text>}
                                     {borneEntries.map(([bid, bd]) => {
-                                        const b = bornes.find(x => x.id === parseInt(bid));
+                                        const b = bornes.find(x => String(x.id) === String(bid));
                                         return <Text key={bid} style={{ fontSize: scaleFont(11), color: colors.textMuted }}>{b?.name || 'Borne'}: {bd.quantity}L</Text>;
                                     })}
                                 </View>
@@ -662,7 +800,7 @@ const SaleFormScreen = () => {
                     <View style={s.summarySection}>
                         <Text style={s.summarySectionTitle}>Crédits ({credits.length})</Text>
                         {credits.map((c, i) => {
-                            const client = customers.find(x => x.id === c.client);
+                            const client = getSelectedCustomer(c.client);
                             return <View key={i} style={s.summaryRow}><Text style={s.summaryLabel}>{client?.name || 'Client #' + (i + 1)}</Text><Text style={s.summaryValue}>{parseFloat(c.montant).toFixed(2)} MAD</Text></View>;
                         })}
                     </View>
@@ -692,6 +830,13 @@ const SaleFormScreen = () => {
             </KeyboardAvoidingView>
             {renderNavigation(step)}
             <ImagePickerModal visible={!!imageModal} onClose={() => setImageModal(null)} onSelect={pickImage} />
+            <AppMessageModal
+                visible={messageModal.visible}
+                title={messageModal.title}
+                message={messageModal.message}
+                type={messageModal.type}
+                onClose={() => setMessageModal(prev => ({ ...prev, visible: false }))}
+            />
         </SafeAreaView>
     );
 };
@@ -802,14 +947,57 @@ const makeStyles = (colors, scaleSize, scaleFont, isTablet) => StyleSheet.create
     },
 
     /* Chips (for credit client selection) */
-    chipWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: scaleSize(5), marginBottom: scaleSize(8) },
-    chip: {
-        borderRadius: scaleSize(8), borderWidth: 1, borderColor: colors.border,
-        paddingHorizontal: scaleSize(10), paddingVertical: scaleSize(7),
+    dropdownWrap: { marginBottom: scaleSize(10), position: 'relative', zIndex: 20 },
+    dropdownField: {
+        minHeight: scaleSize(48),
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: scaleSize(10),
+        backgroundColor: colors.inputBg,
+        borderRadius: scaleSize(10),
+        borderWidth: 1,
+        borderColor: colors.border,
+        paddingHorizontal: scaleSize(12),
+        paddingVertical: scaleSize(9),
+    },
+    inputError: { borderColor: colors.danger },
+    dropdownValue: { fontSize: scaleFont(14), fontWeight: '700', color: colors.text },
+    dropdownSub: { fontSize: scaleFont(11), color: colors.textMuted, marginTop: scaleSize(2) },
+    dropdownMenu: {
+        marginTop: scaleSize(6),
+        borderRadius: scaleSize(12),
+        borderWidth: 1,
+        borderColor: colors.border,
+        backgroundColor: colors.card,
+        overflow: 'hidden',
+        elevation: 4,
+        shadowColor: colors.shadow,
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.12,
+        shadowRadius: 10,
+    },
+    dropdownScroll: { maxHeight: scaleSize(230) },
+    dropdownOption: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: scaleSize(10),
+        paddingHorizontal: scaleSize(12),
+        paddingVertical: scaleSize(10),
+        borderBottomWidth: 1,
+        borderBottomColor: colors.border,
+    },
+    dropdownOptionActive: { backgroundColor: colors.primarySoft },
+    dropdownOptionText: { fontSize: scaleFont(13), fontWeight: '700', color: colors.text },
+    dropdownEmpty: { padding: scaleSize(14), alignItems: 'center' },
+    clientAvatar: {
+        width: scaleSize(30),
+        height: scaleSize(30),
+        borderRadius: scaleSize(15),
+        alignItems: 'center',
+        justifyContent: 'center',
         backgroundColor: colors.surface2,
     },
-    chipSel: { backgroundColor: colors.primary, borderColor: colors.primary },
-    chipTxt: { fontSize: scaleFont(12), fontWeight: '600', color: colors.text },
+    clientAvatarText: { fontSize: scaleFont(12), fontWeight: '800', color: colors.primary },
 
     /* Credits */
     creditCard: {
@@ -824,6 +1012,9 @@ const makeStyles = (colors, scaleSize, scaleFont, isTablet) => StyleSheet.create
 
     /* File row */
     fileRow: { flexDirection: 'row', alignItems: 'center', gap: scaleSize(6), paddingVertical: scaleSize(6), paddingHorizontal: scaleSize(8), backgroundColor: colors.card, borderRadius: scaleSize(8), marginBottom: scaleSize(4), borderWidth: 1, borderColor: colors.border },
+    viewFileBtn: { flexDirection: 'row', alignItems: 'center', gap: scaleSize(4), paddingHorizontal: scaleSize(8), paddingVertical: scaleSize(5), borderRadius: scaleSize(8), backgroundColor: colors.primarySoft, borderWidth: 1, borderColor: colors.primary + '33' },
+    viewFileText: { fontSize: scaleFont(11), fontWeight: '700', color: colors.primary },
+    viewIconBtn: { width: scaleSize(30), height: scaleSize(30), borderRadius: scaleSize(8), alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primarySoft, borderWidth: 1, borderColor: colors.primary + '33' },
 
     /* Buttons */
     addBtn: {

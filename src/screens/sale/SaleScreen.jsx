@@ -1,6 +1,6 @@
 import { SafeAreaView } from 'react-native-safe-area-context';
-import React, { useState, useCallback, useMemo } from 'react';
-import { View, Text, FlatList, TouchableOpacity, ActivityIndicator, TextInput, RefreshControl, Alert, StyleSheet } from 'react-native';
+import React, { useState, useCallback, useMemo, useEffect, useRef } from 'react';
+import { View, Text, TouchableOpacity, TextInput, RefreshControl, StyleSheet, Animated } from 'react-native';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { getSales, deleteSale } from '../../services/saleService';
@@ -11,13 +11,14 @@ import OptionsModal from '../../components/OptionsModal';
 import ConfirmDeleteModal from '../../components/ConfirmDeleteModal';
 import FloatingActionButton from '../../components/FloatingActionButton';
 import ListSkeleton from '../../components/ListSkeleton';
+import AppMessageModal from '../../components/AppMessageModal';
 
 const SaleScreen = () => {
     const navigation = useNavigation();
     const { colors, isTablet } = useAppTheme();
     const { user, hasPermission } = useAuth();
 
-    // 🔥 Permissions spécifiques
+    // Permissions specifiques
     const canCreate = hasPermission('sales.create') || hasPermission('all');
     const canView = hasPermission('sales.show') || hasPermission('all');
     const canEdit = hasPermission('sales.edit') || hasPermission('all');
@@ -30,6 +31,9 @@ const SaleScreen = () => {
     const [selectedItem, setSelectedItem] = useState(null);
     const [optionsVisible, setOptionsVisible] = useState(false);
     const [deleteItem, setDeleteItem] = useState(null);
+    const [messageModal, setMessageModal] = useState({ visible: false, title: '', message: '', type: 'error' });
+    const searchAnim = useRef(new Animated.Value(0)).current;
+    const listAnim = useRef(new Animated.Value(0)).current;
 
     const fetchData = useCallback(async (isRefresh = false) => {
         if (!isRefresh) setLoading(true);
@@ -39,12 +43,20 @@ const SaleScreen = () => {
             const sorted = (data || []).sort((a, b) => new Date(saleDate(b)) - new Date(saleDate(a)));
             setSales(sorted);
         } catch (e) {
-            Alert.alert('Erreur', e.message);
+            setMessageModal({ visible: true, title: 'Erreur', message: e.message || 'Impossible de charger les ventes.', type: 'error' });
         } finally {
             setLoading(false);
             setRefreshing(false);
         }
     }, [navigation]);
+
+    useEffect(() => {
+        Animated.timing(searchAnim, {
+            toValue: 1,
+            duration: 320,
+            useNativeDriver: true,
+        }).start();
+    }, [searchAnim]);
 
     useFocusEffect(useCallback(() => { fetchData(); }, [fetchData]));
 
@@ -86,7 +98,7 @@ const SaleScreen = () => {
     };
 
     const openOptions = (item) => {
-        // 🔥 Ne permettre l'ouverture que si l'utilisateur a la permission de voir
+        // Ne permettre l'ouverture que si l'utilisateur a la permission de voir
         if (canView) {
             setSelectedItem(item);
             setOptionsVisible(true);
@@ -100,7 +112,7 @@ const SaleScreen = () => {
             setSelectedItem(null);
             fetchData();
         } catch (e) {
-            Alert.alert('Erreur', e.message);
+            setMessageModal({ visible: true, title: 'Erreur', message: e.message || 'Impossible de supprimer la vente.', type: 'error' });
         }
     };
 
@@ -109,26 +121,127 @@ const SaleScreen = () => {
         setDeleteItem(item);
     };
 
+    const MONTHS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+
+    const parseSaleDate = value => {
+        if (!value) return null;
+        const date = new Date(value);
+        return Number.isNaN(date.getTime()) ? null : date;
+    };
+
+    const dateKey = date => date ? date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0') + '-' + String(date.getDate()).padStart(2, '0') : 'unknown';
+    const isSameDay = (a, b) => a && b && dateKey(a) === dateKey(b);
+
     const formatDate = (d) => {
-        if (!d) return '-';
-        const date = new Date(d);
-        return date.getDate().toString().padStart(2, '0') + '/' +
-            (date.getMonth() + 1).toString().padStart(2, '0') + '/' +
-            date.getFullYear();
+        const date = parseSaleDate(d);
+        if (!date) return '-';
+        return date.getDate().toString().padStart(2, '0') + ' ' + MONTHS[date.getMonth()] + ' ' + date.getFullYear();
+    };
+
+    const formatDayLabel = (d) => {
+        const date = parseSaleDate(d);
+        if (!date) return 'Date inconnue';
+        const today = new Date();
+        const yesterday = new Date();
+        yesterday.setDate(today.getDate() - 1);
+        if (isSameDay(date, today)) return "Aujourd'hui";
+        if (isSameDay(date, yesterday)) return 'Hier';
+        return formatDate(date);
+    };
+
+    const formatMonthLabel = (d) => {
+        const date = parseSaleDate(d);
+        if (!date) return 'Sans date';
+        const label = MONTHS[date.getMonth()];
+        return label.charAt(0).toUpperCase() + label.slice(1) + ' ' + date.getFullYear();
     };
 
     const s = makeStyles(colors, scaleSize, scaleFont, isTablet);
 
-    const totalAmount = useMemo(() =>
-        sales.reduce((sum, sale) => sum + getSaleTotal(sale), 0),
-        [sales]
-    );
 
-    const renderItem = ({ item }) => {
+    const groupedRows = useMemo(() => {
+        const rows = [];
+        let currentMonth = null;
+        let currentDay = null;
+
+        const sortedSales = [...filtered].sort((a, b) => {
+            const dateA = parseSaleDate(getSaleStartDate(a));
+            const dateB = parseSaleDate(getSaleStartDate(b));
+            return (dateB?.getTime() || 0) - (dateA?.getTime() || 0);
+        });
+
+        sortedSales.forEach(sale => {
+            const date = parseSaleDate(getSaleStartDate(sale));
+            const monthKey = date ? date.getFullYear() + '-' + date.getMonth() : 'unknown';
+            const dayKey = dateKey(date);
+
+            if (monthKey !== currentMonth) {
+                currentMonth = monthKey;
+                rows.push({ type: 'month', id: 'month-' + monthKey, label: formatMonthLabel(date) });
+                currentDay = null;
+            }
+
+            if (dayKey !== currentDay) {
+                currentDay = dayKey;
+                rows.push({ type: 'day', id: 'day-' + dayKey, label: formatDayLabel(date) });
+            }
+
+            rows.push({ type: 'sale', id: sale.id, sale });
+        });
+
+        return rows;
+    }, [filtered]);
+
+    useEffect(() => {
+        if (!loading) {
+            listAnim.setValue(0);
+            Animated.timing(listAnim, {
+                toValue: 1,
+                duration: 420,
+                useNativeDriver: true,
+            }).start();
+        }
+    }, [loading, groupedRows.length, listAnim]);
+
+    const renderItem = ({ item, index }) => {
+        const itemEntrance = {
+            opacity: listAnim,
+            transform: [{
+                translateY: listAnim.interpolate({
+                    inputRange: [0, 1],
+                    outputRange: [Math.min(18, 8 + index * 2), 0],
+                }),
+            }],
+        };
+
+        if (item.type === 'month') {
+            return (
+                <Animated.View style={[s.monthHeader, itemEntrance]}>
+                    <Text style={s.monthTitle}>{item.label}</Text>
+                </Animated.View>
+            );
+        }
+
+        if (item.type === 'day') {
+            return (
+                <Animated.View style={[s.dayHeader, itemEntrance]}>
+                    <View style={s.dayLine} />
+                    <Text style={s.dayTitle}>{item.label}</Text>
+                    <View style={s.dayLine} />
+                </Animated.View>
+            );
+        }
+
+        const sale = item.sale;
+        const startDate = getSaleStartDate(sale);
+        const endDate = getSaleEndDate(sale);
+        const samePeriodDay = dateKey(parseSaleDate(startDate)) === dateKey(parseSaleDate(endDate));
+
         return (
+            <Animated.View style={itemEntrance}>
             <TouchableOpacity
                 style={s.card}
-                onPress={() => openOptions(item)}
+                onPress={() => openOptions(sale)}
                 activeOpacity={0.75}
                 disabled={!canView}
             >
@@ -141,17 +254,17 @@ const SaleScreen = () => {
                         </View>
                         <View style={{ flex: 1 }}>
                             <Text style={s.supplierName} numberOfLines={1}>
-                                {formatDate(getSaleStartDate(item))} - {formatDate(getSaleEndDate(item))}
+                                {samePeriodDay ? formatDayLabel(startDate) : formatDate(startDate) + ' - ' + formatDate(endDate)}
                             </Text>
-                            {item.reference ? (
-                                <Text style={s.reference}>Réf: {item.reference}</Text>
+                            {sale.reference ? (
+                                <Text style={s.reference}>Réf: {sale.reference}</Text>
                             ) : (
-                                <Text style={s.reference}>Période de vente</Text>
+                                <Text style={s.reference}>{getProductCount(sale)} produit(s) - {getCreditCount(sale)} crédit(s)</Text>
                             )}
                         </View>
                         <View style={{ alignItems: 'flex-end' }}>
                             <Text style={[s.amount, { color: colors.primary }]}>
-                                {fmt(getSaleTotal(item))}
+                                {fmt(getSaleTotal(sale))}
                             </Text>
                             <Text style={s.currency}>MAD</Text>
                         </View>
@@ -160,19 +273,20 @@ const SaleScreen = () => {
                     <View style={s.metaGrid}>
                         <View style={s.metaChip}>
                             <Ionicons name="cash-outline" size={scaleSize(12)} color={colors.success} />
-                            <Text style={s.metaText}>Espece: {fmt(getSaleCash(item))}</Text>
+                            <Text style={s.metaText}>Espèce: {fmt(getSaleCash(sale))}</Text>
                         </View>
                         <View style={s.metaChip}>
                             <Ionicons name="card-outline" size={scaleSize(12)} color={colors.primary} />
-                            <Text style={s.metaText}>TPE: {fmt(getSaleTpe(item))}</Text>
+                            <Text style={s.metaText}>TPE: {fmt(getSaleTpe(sale))}</Text>
                         </View>
                         <View style={s.metaChip}>
                             <Ionicons name="person-outline" size={scaleSize(12)} color={colors.danger} />
-                            <Text style={s.metaText}>Credit: {fmt(getSaleCredit(item))}</Text>
+                            <Text style={s.metaText}>Crédit: {fmt(getSaleCredit(sale))}</Text>
                         </View>
                     </View>
                 </View>
             </TouchableOpacity>
+            </Animated.View>
         );
     };
 
@@ -180,21 +294,21 @@ const SaleScreen = () => {
         <SafeAreaView style={s.container}>
             <Header title="Ventes" showBackButton />
 
-            {/* Stats bar */}
-            <View style={s.statsBar}>
-                {[
-                    { label: 'Total', val: sales.length, color: colors.primary },
-                    { label: 'Montant', val: fmt(totalAmount) + ' MAD', color: colors.primary },
-                ].map(st => (
-                    <View key={st.label} style={s.statItem}>
-                        <Text style={[s.statNum, { color: st.color }]}>{st.val}</Text>
-                        <Text style={s.statLabel}>{st.label}</Text>
-                    </View>
-                ))}
-            </View>
-
             {/* Search */}
-            <View style={s.searchWrap}>
+            <Animated.View
+                style={[
+                    s.searchWrap,
+                    {
+                        opacity: searchAnim,
+                        transform: [{
+                            translateY: searchAnim.interpolate({
+                                inputRange: [0, 1],
+                                outputRange: [-10, 0],
+                            }),
+                        }],
+                    },
+                ]}
+            >
                 <Ionicons name="search-outline" size={scaleSize(18)} color={colors.textMuted} style={{ marginRight: scaleSize(8) }} />
                 <TextInput
                     style={s.searchInput}
@@ -208,13 +322,13 @@ const SaleScreen = () => {
                         <Ionicons name="close-circle" size={scaleSize(18)} color={colors.textMuted} />
                     </TouchableOpacity>
                 )}
-            </View>
+            </Animated.View>
 
             {loading ? (
                 <ListSkeleton />
             ) : (
-                <FlatList
-                    data={filtered}
+                <Animated.FlatList
+                    data={groupedRows}
                     keyExtractor={item => item.id.toString()}
                     renderItem={renderItem}
                     refreshControl={
@@ -244,13 +358,13 @@ const SaleScreen = () => {
                 />
             )}
 
-            {/* 🔥 FAB visible uniquement si l'utilisateur a la permission create */}
+            {/* FAB visible uniquement si l'utilisateur a la permission create */}
             <FloatingActionButton
                 visible={canCreate}
                 onPress={() => goToForm('create', null)}
             />
 
-            {/* 🔥 OptionsModal avec permissions */}
+            {/* OptionsModal avec permissions */}
             <OptionsModal
                 visible={optionsVisible}
                 onClose={() => { setOptionsVisible(false); setSelectedItem(null); }}
@@ -264,6 +378,14 @@ const SaleScreen = () => {
                 onCancel={() => setDeleteItem(null)}
                 onConfirm={handleDelete}
                 itemName={deleteItem ? `Vente du ${formatDate(getSaleStartDate(deleteItem))}` : ''}
+            />
+
+            <AppMessageModal
+                visible={messageModal.visible}
+                title={messageModal.title}
+                message={messageModal.message}
+                type={messageModal.type}
+                onClose={() => setMessageModal(prev => ({ ...prev, visible: false }))}
             />
         </SafeAreaView>
     );
@@ -288,26 +410,31 @@ const makeStyles = (colors, scaleSize, scaleFont, isTablet) => StyleSheet.create
     },
     searchInput: { flex: 1, fontSize: scaleFont(14), color: colors.text },
     loader: { flex: 1, justifyContent: 'center', alignItems: 'center' },
+    monthHeader: { paddingTop: scaleSize(14), paddingBottom: scaleSize(8) },
+    monthTitle: { fontSize: scaleFont(18), fontWeight: '800', color: colors.text },
+    dayHeader: { flexDirection: 'row', alignItems: 'center', gap: scaleSize(10), marginBottom: scaleSize(8), marginTop: scaleSize(2) },
+    dayLine: { flex: 1, height: 1, backgroundColor: colors.border },
+    dayTitle: { fontSize: scaleFont(12), fontWeight: '800', color: colors.textMuted, textTransform: 'uppercase' },
     card: {
         flexDirection: 'row', backgroundColor: colors.card,
-        borderRadius: scaleSize(16), marginBottom: scaleSize(10),
+        borderRadius: scaleSize(12), marginBottom: scaleSize(10),
         borderWidth: 1, borderColor: colors.border,
-        overflow: 'hidden', elevation: 2,
-        shadowColor: '#000', shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.06, shadowRadius: 6,
+        overflow: 'hidden', elevation: 1,
+        shadowColor: '#000', shadowOffset: { width: 0, height: 1 },
+        shadowOpacity: 0.05, shadowRadius: 4,
     },
     cardAccent: { width: scaleSize(4) },
-    cardBody: { flex: 1, padding: scaleSize(14) },
+    cardBody: { flex: 1, padding: scaleSize(12) },
     cardRow: { flexDirection: 'row', alignItems: 'center' },
     supplierAvatar: {
         width: scaleSize(40), height: scaleSize(40),
-        borderRadius: scaleSize(12), justifyContent: 'center',
+        borderRadius: scaleSize(10), justifyContent: 'center',
         alignItems: 'center', marginRight: scaleSize(10),
     },
     supplierLetter: { fontSize: scaleFont(18), fontWeight: '800' },
-    supplierName: { fontSize: scaleFont(15), fontWeight: '700', color: colors.text },
+    supplierName: { fontSize: scaleFont(14), fontWeight: '800', color: colors.text },
     reference: { fontSize: scaleFont(12), color: colors.textMuted, marginTop: scaleSize(2) },
-    amount: { fontSize: scaleFont(17), fontWeight: '800' },
+    amount: { fontSize: scaleFont(16), fontWeight: '900' },
     currency: { fontSize: scaleFont(11), color: colors.textMuted },
     metaGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: scaleSize(6), marginTop: scaleSize(10) },
     metaChip: {
