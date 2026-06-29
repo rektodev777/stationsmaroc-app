@@ -85,6 +85,36 @@ const handleApiError = (error, defaultMessage, navigation) => {
     throw formattedError;
 };
 
+const getFileExtension = (file) => {
+    const source = file?.name || file?.fileName || file?.uri || '';
+    const clean = String(source).split('?')[0].split('#')[0];
+    const match = clean.match(/\.([a-zA-Z0-9]+)$/);
+    return match ? match[1].toLowerCase() : 'jpg';
+};
+
+const getMimeType = (extension, providedType) => {
+    const normalizedType = String(providedType || '').toLowerCase();
+    if (normalizedType === 'image/jpg') return 'image/jpeg';
+    if (['image/jpeg', 'image/png', 'application/pdf'].includes(normalizedType)) return normalizedType;
+    if (extension === 'png') return 'image/png';
+    if (extension === 'pdf') return 'application/pdf';
+    return 'image/jpeg';
+};
+
+const normalizeUploadFile = (file, fallbackBaseName) => {
+    if (!file?.uri) return null;
+    const extension = getFileExtension(file);
+    const safeExtension = extension === 'jpeg' ? 'jpg' : ['jpg', 'png', 'pdf'].includes(extension) ? extension : 'jpg';
+    const currentName = file.name || file.fileName || '';
+    const name = /\.(jpg|jpeg|png|pdf)$/i.test(currentName) ? currentName : fallbackBaseName + '.' + safeExtension;
+
+    return {
+        uri: file.uri,
+        name,
+        type: getMimeType(safeExtension, file.type || file.mimeType),
+    };
+};
+
 const createSaleFormData = (data) => {
     const formData = new FormData();
 
@@ -104,11 +134,8 @@ const createSaleFormData = (data) => {
                 return;
             }
             if (file.uri) {
-                const upload = {
-                    uri: file.uri,
-                    name: file.name || `tpe_${index}.jpg`,
-                    type: file.type || 'image/jpeg',
-                };
+                const upload = normalizeUploadFile(file, `tpe_${index}`);
+                if (!upload) return;
                 formData.append(`piece_jointe[${index}]`, upload);
                 formData.append(`tpe_payments[${index}][piece_jointe]`, upload);
             }
@@ -125,11 +152,8 @@ const createSaleFormData = (data) => {
                     formData.append(`products[${pIdx}][bornes][${bIdx}][id]`, borne.id);
                     formData.append(`products[${pIdx}][bornes][${bIdx}][quantity]`, String(borne.quantity));
                     if (borne.image?.uri) {
-                        formData.append(`products[${pIdx}][bornes][${bIdx}][images]`, {
-                            uri: borne.image.uri,
-                            name: borne.image.name || `borne_${bIdx}.jpg`,
-                            type: borne.image.type || 'image/jpeg',
-                        });
+                        const upload = normalizeUploadFile(borne.image, `borne_${pIdx}_${bIdx}`);
+                        if (upload) formData.append(`products[${pIdx}][bornes][${bIdx}][images]`, upload);
                     }
                 });
             }
@@ -144,11 +168,8 @@ const createSaleFormData = (data) => {
             formData.append(`credits[${cIdx}][client]`, credit.client);
             formData.append(`credits[${cIdx}][montant]`, String(credit.montant));
             if (credit.attachment?.uri) {
-                formData.append(`credits[${cIdx}][piece_jointe]`, {
-                    uri: credit.attachment.uri,
-                    name: credit.attachment.name || `credit_${cIdx}.jpg`,
-                    type: credit.attachment.type || 'image/jpeg',
-                });
+                const upload = normalizeUploadFile(credit.attachment, `credit_${cIdx}`);
+                if (upload) formData.append(`credits[${cIdx}][piece_jointe]`, upload);
             }
         });
     }
@@ -179,7 +200,9 @@ export const getSaleById = async (id, navigation) => {
 export const createSale = async (saleData, navigation) => {
     try {
         const formData = createSaleFormData(saleData);
-        const response = await apiClient.post('/sales', formData);
+        const response = await apiClient.post('/sales', formData, {
+            headers: { 'Content-Type': 'multipart/form-data' },
+        });
         if (!response.data?.success) throw new Error(response.data?.message);
         return response.data;
     } catch (error) {
@@ -190,7 +213,9 @@ export const createSale = async (saleData, navigation) => {
 export const updateSale = async (id, saleData, navigation) => {
     try {
         const formData = createSaleFormData(saleData);
-        const response = await apiClient.post(`/sales/${id}`, formData);
+        const response = await apiClient.post(`/sales/${id}`, formData, {
+            headers: { 'Content-Type': 'multipart/form-data' },
+        });
         if (!response.data?.success) throw new Error(response.data?.message);
         return response.data;
     } catch (error) {

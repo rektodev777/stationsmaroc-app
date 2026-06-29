@@ -1,6 +1,6 @@
 import { SafeAreaView } from 'react-native-safe-area-context';
-import React, { useState, useCallback, useMemo, useEffect, useRef } from 'react';
-import { View, Text, TouchableOpacity, TextInput, RefreshControl, StyleSheet, Animated } from 'react-native';
+import React, { useState, useCallback, useMemo } from 'react';
+import { View, Text, FlatList, TouchableOpacity, TextInput, RefreshControl, StyleSheet } from 'react-native';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { getSales, deleteSale } from '../../services/saleService';
@@ -32,8 +32,6 @@ const SaleScreen = () => {
     const [optionsVisible, setOptionsVisible] = useState(false);
     const [deleteItem, setDeleteItem] = useState(null);
     const [messageModal, setMessageModal] = useState({ visible: false, title: '', message: '', type: 'error' });
-    const searchAnim = useRef(new Animated.Value(0)).current;
-    const listAnim = useRef(new Animated.Value(0)).current;
 
     const fetchData = useCallback(async (isRefresh = false) => {
         if (!isRefresh) setLoading(true);
@@ -50,13 +48,6 @@ const SaleScreen = () => {
         }
     }, [navigation]);
 
-    useEffect(() => {
-        Animated.timing(searchAnim, {
-            toValue: 1,
-            duration: 320,
-            useNativeDriver: true,
-        }).start();
-    }, [searchAnim]);
 
     useFocusEffect(useCallback(() => { fetchData(); }, [fetchData]));
 
@@ -73,8 +64,6 @@ const SaleScreen = () => {
     const getSaleTpe = sale => numberValue(sale.total_tpe_amount ?? sale.tpe_total ?? sale.tpe);
     const getSaleCredit = sale => numberValue(sale.total_credit_amount ?? sale.credit);
     const getSaleCash = sale => numberValue(sale.cash_amount ?? sale.cash);
-    const getProductCount = sale => (sale.product_sales || sale.productSales || []).length;
-    const getCreditCount = sale => (sale.credits || []).length;
 
     const fmt = v => numberValue(v).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
 
@@ -192,43 +181,23 @@ const SaleScreen = () => {
         return rows;
     }, [filtered]);
 
-    useEffect(() => {
-        if (!loading) {
-            listAnim.setValue(0);
-            Animated.timing(listAnim, {
-                toValue: 1,
-                duration: 420,
-                useNativeDriver: true,
-            }).start();
-        }
-    }, [loading, groupedRows.length, listAnim]);
 
-    const renderItem = ({ item, index }) => {
-        const itemEntrance = {
-            opacity: listAnim,
-            transform: [{
-                translateY: listAnim.interpolate({
-                    inputRange: [0, 1],
-                    outputRange: [Math.min(18, 8 + index * 2), 0],
-                }),
-            }],
-        };
-
+    const renderItem = ({ item }) => {
         if (item.type === 'month') {
             return (
-                <Animated.View style={[s.monthHeader, itemEntrance]}>
+                <View style={s.monthHeader}>
                     <Text style={s.monthTitle}>{item.label}</Text>
-                </Animated.View>
+                </View>
             );
         }
 
         if (item.type === 'day') {
             return (
-                <Animated.View style={[s.dayHeader, itemEntrance]}>
+                <View style={s.dayHeader}>
                     <View style={s.dayLine} />
                     <Text style={s.dayTitle}>{item.label}</Text>
                     <View style={s.dayLine} />
-                </Animated.View>
+                </View>
             );
         }
 
@@ -236,57 +205,40 @@ const SaleScreen = () => {
         const startDate = getSaleStartDate(sale);
         const endDate = getSaleEndDate(sale);
         const samePeriodDay = dateKey(parseSaleDate(startDate)) === dateKey(parseSaleDate(endDate));
+        const periodLabel = samePeriodDay ? formatDayLabel(startDate) : formatDate(startDate) + ' - ' + formatDate(endDate);
 
         return (
-            <Animated.View style={itemEntrance}>
             <TouchableOpacity
-                style={s.card}
+                style={s.item}
                 onPress={() => openOptions(sale)}
                 activeOpacity={0.75}
                 disabled={!canView}
             >
-                <View style={[s.cardAccent, { backgroundColor: colors.primary }]} />
 
-                <View style={s.cardBody}>
-                    <View style={s.cardRow}>
-                        <View style={[s.supplierAvatar, { backgroundColor: colors.primary + '18' }]}>
-                            <Text style={[s.supplierLetter, { color: colors.primary }]}>V</Text>
-                        </View>
-                        <View style={{ flex: 1 }}>
-                            <Text style={s.supplierName} numberOfLines={1}>
-                                {samePeriodDay ? formatDayLabel(startDate) : formatDate(startDate) + ' - ' + formatDate(endDate)}
-                            </Text>
-                            {sale.reference ? (
-                                <Text style={s.reference}>Réf: {sale.reference}</Text>
-                            ) : (
-                                <Text style={s.reference}>{getProductCount(sale)} produit(s) - {getCreditCount(sale)} crédit(s)</Text>
-                            )}
-                        </View>
-                        <View style={{ alignItems: 'flex-end' }}>
-                            <Text style={[s.amount, { color: colors.primary }]}>
-                                {fmt(getSaleTotal(sale))}
-                            </Text>
+                <View style={s.info}>
+                    <View style={s.titleRow}>
+                        <Text style={s.name} numberOfLines={1}>{periodLabel}</Text>
+                        <View style={s.amountInline}>
+                            <Text style={[s.amount, { color: colors.primary }]}>{fmt(getSaleTotal(sale))}</Text>
                             <Text style={s.currency}>MAD</Text>
                         </View>
                     </View>
-
-                    <View style={s.metaGrid}>
-                        <View style={s.metaChip}>
-                            <Ionicons name="cash-outline" size={scaleSize(12)} color={colors.success} />
-                            <Text style={s.metaText}>Espèce: {fmt(getSaleCash(sale))}</Text>
+                    <View style={s.tagRow}>
+                        <View style={s.tag}>
+                            <Ionicons name="cash-outline" size={scaleSize(11)} color={colors.success} />
+                            <Text style={[s.tagTxt, { color: colors.success }]}>Cash: {fmt(getSaleCash(sale))}</Text>
                         </View>
-                        <View style={s.metaChip}>
-                            <Ionicons name="card-outline" size={scaleSize(12)} color={colors.primary} />
-                            <Text style={s.metaText}>TPE: {fmt(getSaleTpe(sale))}</Text>
+                        <View style={[s.tag, getSaleCredit(sale) > 0 && { backgroundColor: colors.dangerSoft }]}>
+                            <Ionicons name="person-outline" size={scaleSize(11)} color={getSaleCredit(sale) > 0 ? colors.danger : colors.textMuted} />
+                            <Text style={[s.tagTxt, getSaleCredit(sale) > 0 && { color: colors.danger }]}>Crédit: {fmt(getSaleCredit(sale))}</Text>
                         </View>
-                        <View style={s.metaChip}>
-                            <Ionicons name="person-outline" size={scaleSize(12)} color={colors.danger} />
-                            <Text style={s.metaText}>Crédit: {fmt(getSaleCredit(sale))}</Text>
+                        <View style={[s.tag, getSaleTpe(sale) > 0 && { backgroundColor: colors.primarySoft }]}>
+                            <Ionicons name="card-outline" size={scaleSize(11)} color={getSaleTpe(sale) > 0 ? colors.primary : colors.textMuted} />
+                            <Text style={[s.tagTxt, getSaleTpe(sale) > 0 && { color: colors.primary }]}>TPE: {fmt(getSaleTpe(sale))}</Text>
                         </View>
                     </View>
                 </View>
             </TouchableOpacity>
-            </Animated.View>
         );
     };
 
@@ -295,21 +247,8 @@ const SaleScreen = () => {
             <Header title="Ventes" showBackButton />
 
             {/* Search */}
-            <Animated.View
-                style={[
-                    s.searchWrap,
-                    {
-                        opacity: searchAnim,
-                        transform: [{
-                            translateY: searchAnim.interpolate({
-                                inputRange: [0, 1],
-                                outputRange: [-10, 0],
-                            }),
-                        }],
-                    },
-                ]}
-            >
-                <Ionicons name="search-outline" size={scaleSize(18)} color={colors.textMuted} style={{ marginRight: scaleSize(8) }} />
+            <View style={s.searchWrap}>
+                <Ionicons name="search-outline" size={scaleSize(16)} color={colors.textMuted} style={{ marginRight: scaleSize(8) }} />
                 <TextInput
                     style={s.searchInput}
                     placeholder="Rechercher par date ou montant..."
@@ -319,15 +258,15 @@ const SaleScreen = () => {
                 />
                 {searchText.length > 0 && (
                     <TouchableOpacity onPress={() => setSearchText('')}>
-                        <Ionicons name="close-circle" size={scaleSize(18)} color={colors.textMuted} />
+                        <Ionicons name="close-circle" size={scaleSize(17)} color={colors.textMuted} />
                     </TouchableOpacity>
                 )}
-            </Animated.View>
+            </View>
 
             {loading ? (
                 <ListSkeleton />
             ) : (
-                <Animated.FlatList
+                <FlatList
                     data={groupedRows}
                     keyExtractor={item => item.id.toString()}
                     renderItem={renderItem}
@@ -393,67 +332,85 @@ const SaleScreen = () => {
 
 const makeStyles = (colors, scaleSize, scaleFont, isTablet) => StyleSheet.create({
     container: { flex: 1, backgroundColor: colors.background },
-    statsBar: {
-        flexDirection: 'row', backgroundColor: colors.card,
-        borderBottomWidth: 1, borderBottomColor: colors.border,
-        paddingVertical: scaleSize(12),
-    },
-    statItem: { flex: 1, alignItems: 'center' },
-    statNum: { fontSize: scaleFont(20), fontWeight: '800' },
-    statLabel: { fontSize: scaleFont(11), color: colors.textMuted, marginTop: scaleSize(2) },
+
     searchWrap: {
-        flexDirection: 'row', alignItems: 'center',
-        backgroundColor: colors.card, borderRadius: scaleSize(12),
-        marginHorizontal: scaleSize(16), marginVertical: scaleSize(12),
-        paddingHorizontal: scaleSize(14), paddingVertical: scaleSize(11),
-        borderWidth: 1, borderColor: colors.border, elevation: 1,
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: colors.card,
+        borderRadius: scaleSize(12),
+        marginHorizontal: scaleSize(16),
+        marginTop: scaleSize(10),
+        marginBottom: scaleSize(10),
+        paddingHorizontal: scaleSize(12),
+        paddingVertical: scaleSize(9),
+        borderWidth: 1,
+        borderColor: colors.border,
+        elevation: 1,
     },
-    searchInput: { flex: 1, fontSize: scaleFont(14), color: colors.text },
-    loader: { flex: 1, justifyContent: 'center', alignItems: 'center' },
-    monthHeader: { paddingTop: scaleSize(14), paddingBottom: scaleSize(8) },
-    monthTitle: { fontSize: scaleFont(18), fontWeight: '800', color: colors.text },
+    searchInput: { flex: 1, fontSize: scaleFont(13), color: colors.text, fontWeight: '500' },
+
+    monthHeader: {
+        alignItems: 'center',
+        paddingTop: scaleSize(10),
+        paddingBottom: scaleSize(8),
+    },
+    monthTitle: {
+        fontSize: scaleFont(12),
+        fontWeight: '800',
+        color: colors.textMuted,
+        textTransform: 'uppercase',
+        backgroundColor: colors.surface2,
+        borderRadius: scaleSize(999),
+        paddingHorizontal: scaleSize(12),
+        paddingVertical: scaleSize(5),
+        overflow: 'hidden',
+    },
     dayHeader: { flexDirection: 'row', alignItems: 'center', gap: scaleSize(10), marginBottom: scaleSize(8), marginTop: scaleSize(2) },
     dayLine: { flex: 1, height: 1, backgroundColor: colors.border },
     dayTitle: { fontSize: scaleFont(12), fontWeight: '800', color: colors.textMuted, textTransform: 'uppercase' },
-    card: {
-        flexDirection: 'row', backgroundColor: colors.card,
-        borderRadius: scaleSize(12), marginBottom: scaleSize(10),
-        borderWidth: 1, borderColor: colors.border,
-        overflow: 'hidden', elevation: 1,
-        shadowColor: '#000', shadowOffset: { width: 0, height: 1 },
-        shadowOpacity: 0.05, shadowRadius: 4,
+
+    item: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: colors.card,
+        borderRadius: scaleSize(14),
+        padding: scaleSize(14),
+        marginBottom: scaleSize(8),
+        borderWidth: 1,
+        borderColor: colors.border,
+        elevation: 1,
     },
-    cardAccent: { width: scaleSize(4) },
-    cardBody: { flex: 1, padding: scaleSize(12) },
-    cardRow: { flexDirection: 'row', alignItems: 'center' },
-    supplierAvatar: {
-        width: scaleSize(40), height: scaleSize(40),
-        borderRadius: scaleSize(10), justifyContent: 'center',
-        alignItems: 'center', marginRight: scaleSize(10),
-    },
-    supplierLetter: { fontSize: scaleFont(18), fontWeight: '800' },
-    supplierName: { fontSize: scaleFont(14), fontWeight: '800', color: colors.text },
-    reference: { fontSize: scaleFont(12), color: colors.textMuted, marginTop: scaleSize(2) },
-    amount: { fontSize: scaleFont(16), fontWeight: '900' },
-    currency: { fontSize: scaleFont(11), color: colors.textMuted },
-    metaGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: scaleSize(6), marginTop: scaleSize(10) },
-    metaChip: {
-        flexDirection: 'row', alignItems: 'center',
-        backgroundColor: colors.surface2, borderRadius: scaleSize(7),
-        paddingHorizontal: scaleSize(8), paddingVertical: scaleSize(5),
+    info: { flex: 1, minWidth: 0 },
+    titleRow: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: scaleSize(8), marginBottom: scaleSize(3) },
+    name: { flex: 1, fontSize: scaleFont(15), fontWeight: '600', color: colors.text, marginBottom: scaleSize(4) },
+    tagRow: { flexDirection: 'row', flexWrap: 'wrap', gap: scaleSize(5) },
+    tag: {
+        flexDirection: 'row',
+        alignItems: 'center',
         gap: scaleSize(4),
+        backgroundColor: colors.surface2,
+        borderRadius: scaleSize(7),
+        paddingHorizontal: scaleSize(7),
+        paddingVertical: scaleSize(4),
     },
-    metaText: { fontSize: scaleFont(11), color: colors.textMuted, fontWeight: '600' },
-    infoRow: { flexDirection: 'row', justifyContent: 'space-between', marginTop: scaleSize(8) },
-    statusBadge: { borderRadius: scaleSize(20), paddingHorizontal: scaleSize(10), paddingVertical: scaleSize(3), marginLeft: 'auto' },
-    statusText: { fontSize: scaleFont(11), fontWeight: '700' },
+    tagTxt: { fontSize: scaleFont(11), color: colors.textMuted, fontWeight: '600' },
+    amountInline: { alignItems: 'flex-end', flexShrink: 0 },
+    amount: { fontSize: scaleFont(15), fontWeight: '900' },
+    currency: { fontSize: scaleFont(10), color: colors.textMuted, fontWeight: '700' },
+
     empty: {
-        flex: 1, justifyContent: 'center', alignItems: 'center',
+        flex: 1,
+        justifyContent: 'center',
+        alignItems: 'center',
         paddingTop: scaleSize(60),
     },
     emptyIcon: {
-        width: scaleSize(80), height: scaleSize(80), borderRadius: scaleSize(40),
-        justifyContent: 'center', alignItems: 'center', marginBottom: scaleSize(16),
+        width: scaleSize(80),
+        height: scaleSize(80),
+        borderRadius: scaleSize(40),
+        justifyContent: 'center',
+        alignItems: 'center',
+        marginBottom: scaleSize(16),
     },
     emptyTitle: { fontSize: scaleFont(18), fontWeight: '700', color: colors.text },
     emptySub: { fontSize: scaleFont(13), color: colors.textMuted, marginTop: scaleSize(6) },
