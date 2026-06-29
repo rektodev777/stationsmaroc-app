@@ -1,6 +1,6 @@
 import { SafeAreaView } from 'react-native-safe-area-context';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, TextInput, Platform, Image, KeyboardAvoidingView, Linking } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, TextInput, Platform, Image, KeyboardAvoidingView, Linking, Modal } from 'react-native';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import * as ImagePicker from 'expo-image-picker';
@@ -56,6 +56,7 @@ const SaleFormScreen = () => {
     const [imageModal, setImageModal] = useState(null);
     const [activeProductIdx, setActiveProductIdx] = useState(0);
     const [openClientDropdown, setOpenClientDropdown] = useState(null);
+    const [attachmentPreview, setAttachmentPreview] = useState(null);
     const [messageModal, setMessageModal] = useState({ visible: false, title: '', message: '', type: 'error' });
 
     const showMessage = (title, message, type = 'error') => {
@@ -85,6 +86,33 @@ const SaleFormScreen = () => {
         })();
     }, [saleId, navigation]);
 
+    useEffect(() => {
+        if (loading || isEdit || isView || allProducts.length === 0 || bornes.length === 0) return;
+        setProductData(prev => {
+            let changed = false;
+            const next = { ...prev };
+
+            allProducts
+                .filter(product => product?.borne_active && product.active !== false && product.active !== 0)
+                .forEach(product => {
+                    const currentProduct = next[product.id] || {};
+                    const nextBornes = { ...(currentProduct.bornes || {}) };
+
+                    getProductBornes(product).forEach(borne => {
+                        const currentBorne = nextBornes[borne.id] || {};
+                        if (currentBorne.quantity === undefined || currentBorne.quantity === null || String(currentBorne.quantity) === '') {
+                            nextBornes[borne.id] = { ...currentBorne, quantity: String(getBorneBefore(borne)) };
+                            changed = true;
+                        }
+                    });
+
+                    next[product.id] = { ...currentProduct, bornes: nextBornes };
+                });
+
+            return changed ? next : prev;
+        });
+    }, [loading, isEdit, isView, allProducts, bornes]);
+
     const toggleUser = (id) => {
         if (isView) return;
         setSelectedUserIds(prev =>
@@ -103,6 +131,39 @@ const SaleFormScreen = () => {
             const p = prev[productId] || {};
             return { ...prev, [productId]: { ...p, bornes: { ...p.bornes, [borneId]: { ...(p.bornes?.[borneId] || {}), quantity } } } };
         });
+    };
+
+    const parseNumber = (value) => {
+        const n = parseFloat(String(value ?? '').replace(',', '.'));
+        return Number.isFinite(n) ? n : null;
+    };
+
+    const getBorneBefore = (borne) => parseNumber(borne?.litre) ?? 0;
+
+    const getBorneQtyValue = (borneData, borne) => {
+        if (borneData?.quantity !== undefined && borneData?.quantity !== null && String(borneData.quantity) !== '') {
+            return String(borneData.quantity);
+        }
+        return String(getBorneBefore(borne));
+    };
+
+    const getProductBornes = (product) => {
+        const relatedBornes = Array.isArray(product?.bornes) ? product.bornes : [];
+        if (relatedBornes.length === 0) return [];
+        return relatedBornes.map(rb => bornes.find(b => String(b.id) === String(rb.id)) || rb);
+    };
+
+    const normalizeBorneQty = (productId, borneId, borne) => {
+        if (isView) return;
+        const current = productData?.[productId]?.bornes?.[borneId]?.quantity;
+        const before = getBorneBefore(borne);
+        const value = parseNumber(current);
+        if (value === null || value < before) {
+            setBorneQty(productId, borneId, String(before));
+            if (value !== null && value < before) {
+                showMessage('Valeur invalide', `La valeur Apres de ${borne?.name || 'cette borne'} doit etre egale ou superieure a ${before}.`, 'info');
+            }
+        }
     };
 
     const setBorneImage = (productId, borneId, image) => {
@@ -166,22 +227,54 @@ const SaleFormScreen = () => {
     const getSelectedCustomer = (customerId) => customers.find(cust => String(cust.id) === String(customerId));
 
     const getAttachmentUrl = (file) => {
-        const raw = typeof file === 'string' ? file : (file?.uri || file?.existingImage || file?.image || null);
+        const raw = typeof file === 'string' ? file : (file?.uri || file?.url || file?.path || file?.existingImage || file?.image || null);
         if (!raw) return null;
         if (/^https?:\/\//i.test(raw) || raw.startsWith('file://') || raw.startsWith('content://')) return raw;
         return `${BASE_URL}${raw.startsWith('/') ? '' : '/'}${raw}`;
     };
 
-    const openAttachment = async (file) => {
+    const getSaleProductAttachment = (saleProduct) => {
+        if (!saleProduct) return null;
+        return saleProduct.image
+            || saleProduct.piece_jointe
+            || saleProduct.pieceJointe
+            || saleProduct.attachment
+            || saleProduct.file
+            || saleProduct.photo
+            || saleProduct.media?.image
+            || null;
+    };
+
+    const getAttachmentName = (file) => {
+        const raw = typeof file === 'string' ? file : (file?.name || file?.fileName || file?.url || file?.path || file?.existingImage || file?.image || file?.uri || '');
+        const cleaned = String(raw).split('?')[0].split('#')[0];
+        return cleaned.split('/').filter(Boolean).pop() || 'Piece jointe';
+    };
+
+    const isPdfAttachment = (file, url) => {
+        const type = String(file?.type || file?.mimeType || '').toLowerCase();
+        return type.includes('pdf') || /\.pdf($|\?)/i.test(String(url)) || /\.pdf$/i.test(getAttachmentName(file));
+    };
+
+    const openAttachment = (file) => {
         const url = getAttachmentUrl(file);
         if (!url) {
-            showMessage('Pièce jointe', 'Aucun fichier à visualiser', 'info');
+            showMessage('Piece jointe', 'Aucun fichier a visualiser', 'info');
             return;
         }
+        setAttachmentPreview({
+            url,
+            name: getAttachmentName(file),
+            isPdf: isPdfAttachment(file, url),
+        });
+    };
+
+    const openAttachmentExternal = async () => {
+        if (!attachmentPreview?.url) return;
         try {
-            await Linking.openURL(url);
+            await Linking.openURL(attachmentPreview.url);
         } catch (e) {
-            showMessage('Erreur', "Impossible d'ouvrir la pièce jointe");
+            showMessage('Erreur', "Impossible d'ouvrir la piece jointe");
         }
     };
 
@@ -205,7 +298,7 @@ const SaleFormScreen = () => {
                     ...(current.bornes || {}),
                     [ps.borne_id]: {
                         quantity: String(ps.litre_after ?? ps.quantity ?? ''),
-                        existingImage: ps.image || null,
+                        existingImage: getSaleProductAttachment(ps),
                     },
                 };
             } else {
@@ -250,11 +343,17 @@ const SaleFormScreen = () => {
                 let hasAny = false;
                 allProducts.forEach(p => {
                     const pd = productData[p.id] || {};
-                    const qty = parseFloat(pd.quantity) || 0;
+                    const qty = parseNumber(pd.quantity) || 0;
                     let hasEntry = qty > 0;
-                    if (p.borne_active && pd.bornes) {
-                        Object.entries(pd.bornes).forEach(([bid, bd]) => {
-                            if (parseFloat(bd?.quantity) > 0) hasEntry = true;
+                    if (p.borne_active) {
+                        getProductBornes(p).forEach(borne => {
+                            const bd = pd.bornes?.[borne.id] || {};
+                            const after = parseNumber(getBorneQtyValue(bd, borne));
+                            const before = getBorneBefore(borne);
+                            if (after !== null && after > 0) hasEntry = true;
+                            if (after !== null && after < before) {
+                                e[`borne_${p.id}_${borne.id}`] = `La valeur Apres doit etre >= ${before}`;
+                            }
                         });
                     }
                     if (hasEntry) hasAny = true;
@@ -282,6 +381,33 @@ const SaleFormScreen = () => {
         return true;
     };
 
+    const buildSaleProductsPayload = () => {
+        return allProducts
+            .filter(product => product.active !== false && product.active !== 0 || productData[product.id])
+            .map(product => {
+                const pd = productData[product.id] || {};
+                const bornesPayload = product?.borne_active
+                    ? getProductBornes(product)
+                        .map(borne => {
+                            const bd = pd.bornes?.[borne.id] || {};
+                            return {
+                                id: borne.id,
+                                quantity: parseFloat(getBorneQtyValue(bd, borne)),
+                                image: bd.image,
+                            };
+                        })
+                        .filter(borne => Number.isFinite(borne.quantity) && borne.quantity >= 0)
+                    : [];
+
+                return {
+                    id: product.id,
+                    quantity: pd.quantity ? parseFloat(pd.quantity) : undefined,
+                    bornes: bornesPayload,
+                };
+            })
+            .filter(product => product.quantity || product.bornes.length > 0);
+    };
+
     const nextStep = () => {
         if (isView) { setStep(s => Math.min(s + 1, STEPS.length - 1)); return; }
         if (!validateStep()) return;
@@ -296,6 +422,25 @@ const SaleFormScreen = () => {
 
     const handleSubmit = async () => {
         if (isView) return;
+        const productErrors = {};
+        allProducts.forEach(product => {
+            if (!product?.borne_active) return;
+            const pd = productData[product.id] || {};
+            getProductBornes(product).forEach(borne => {
+                const bd = pd.bornes?.[borne.id] || {};
+                const after = parseNumber(getBorneQtyValue(bd, borne));
+                const before = getBorneBefore(borne);
+                if (after !== null && after < before) {
+                    productErrors[`borne_${product.id}_${borne.id}`] = `La valeur Apres doit etre >= ${before}`;
+                }
+            });
+        });
+        if (Object.keys(productErrors).length > 0) {
+            setErrors(productErrors);
+            setStep(1);
+            showValidationAlert(productErrors);
+            return;
+        }
         setSubmitting(true);
         try {
             const payload = {
@@ -311,17 +456,7 @@ const SaleFormScreen = () => {
                     montant: parseFloat(c.montant),
                     attachment: c.attachment,
                 })),
-                products: Object.entries(productData).map(([pid, pd]) => ({
-                    id: pid,
-                    quantity: pd.quantity ? parseFloat(pd.quantity) : undefined,
-                    bornes: Object.entries(pd.bornes || {})
-                        .filter(([, bd]) => bd?.quantity && parseFloat(bd.quantity) > 0)
-                        .map(([bid, bd]) => ({
-                            id: bid,
-                            quantity: parseFloat(bd.quantity),
-                            image: bd.image,
-                        })),
-                })).filter(p => p.quantity || p.bornes.length > 0),
+                products: buildSaleProductsPayload(),
             };
             if (isEdit) {
                 await updateSale(saleId, payload, navigation);
@@ -422,21 +557,45 @@ const SaleFormScreen = () => {
                     <Ionicons name="people-outline" size={scaleSize(18)} color={colors.primary} />
                     <Text style={s.cardTitle}>Pompiste(s)</Text>
                 </View>
-                <FormLabel label="Sélectionner les pompistes *" error={errors.users} />
-                {users.map(u => {
-                    const sel = selectedUserIds.includes(u.id);
-                    return (
-                        <TouchableOpacity key={u.id} style={[s.checkRow, sel && s.checkRowSel]} onPress={() => toggleUser(u.id)} activeOpacity={0.7} disabled={isView}>
-                            <View style={[s.checkBox, sel && s.checkBoxSel]}>
-                                {sel && <Ionicons name="checkmark" size={scaleSize(12)} color="#fff" />}
+                {isView ? (
+                    <View style={s.readOnlyUsersWrap}>
+                        <View style={s.readOnlyHint}>
+                            <Ionicons name="lock-closed-outline" size={scaleSize(13)} color={colors.primary} />
+                            <Text style={s.readOnlyHintText}>Lecture seule</Text>
+                        </View>
+
+                        {users.filter(u => selectedUserIds.includes(u.id)).map(u => (
+                            <View key={u.id} style={s.readOnlyUserRow}>
+                                <View style={s.readOnlyAvatar}>
+                                    <Text style={s.readOnlyAvatarText}>{(u.name || 'P').charAt(0).toUpperCase()}</Text>
+                                </View>
+                                <View style={{ flex: 1, minWidth: 0 }}>
+                                    <Text style={s.readOnlyUserName} numberOfLines={1}>{u.name}</Text>
+                                    {u.email ? <Text style={s.readOnlyUserSub} numberOfLines={1}>{u.email}</Text> : null}
+                                </View>
+                                <Ionicons name="checkmark-circle" size={scaleSize(18)} color={colors.success} />
                             </View>
-                            <View style={s.checkInfo}>
-                                <Text style={[s.checkLabel, sel && { fontWeight: '700' }]}>{u.name}</Text>
-                                <Text style={s.checkSub}>{u.email}</Text>
-                            </View>
-                        </TouchableOpacity>
-                    );
-                })}
+                        ))}
+                    </View>
+                ) : (
+                    <>
+                        <FormLabel label="Sélectionner les pompistes *" error={errors.users} />
+                        {users.map(u => {
+                            const sel = selectedUserIds.includes(u.id);
+                            return (
+                                <TouchableOpacity key={u.id} style={[s.checkRow, sel && s.checkRowSel]} onPress={() => toggleUser(u.id)} activeOpacity={0.7}>
+                                    <View style={[s.checkBox, sel && s.checkBoxSel]}>
+                                        {sel && <Ionicons name="checkmark" size={scaleSize(12)} color="#fff" />}
+                                    </View>
+                                    <View style={s.checkInfo}>
+                                        <Text style={[s.checkLabel, sel && { fontWeight: '700' }]}>{u.name}</Text>
+                                        <Text style={s.checkSub}>{u.email}</Text>
+                                    </View>
+                                </TouchableOpacity>
+                            );
+                        })}
+                    </>
+                )}
             </View>
         </>
     );
@@ -449,13 +608,18 @@ const SaleFormScreen = () => {
         const safeProductIdx = Math.min(activeProductIdx, Math.max(visibleProducts.length - 1, 0));
         const prodProgress = visibleProducts.length > 0 ? ((safeProductIdx + 1) / visibleProducts.length) * 100 : 0;
         const activeProduct = visibleProducts[safeProductIdx];
+        const activeProductImageUrl = getAttachmentUrl(activeProduct?.image);
         const pd = activeProduct ? (productData[activeProduct.id] || {}) : {};
-        const relatedBornes = Array.isArray(activeProduct?.bornes) ? activeProduct.bornes : [];
+        const relatedBornes = getProductBornes(activeProduct);
         const relatedBorneIds = new Set(relatedBornes.map(b => String(b.id)));
         const soldBorneIds = new Set(Object.keys(pd.bornes || {}));
-        const productBornes = relatedBorneIds.size > 0
-            ? relatedBornes.map(rb => bornes.find(b => String(b.id) === String(rb.id)) || rb)
-            : (isView ? bornes.filter(b => soldBorneIds.has(String(b.id))) : []);
+        const soldBornes = isView ? bornes.filter(b => soldBorneIds.has(String(b.id))) : [];
+        const productBornes = isView
+            ? [
+                ...relatedBornes.filter(b => soldBorneIds.has(String(b.id))),
+                ...soldBornes.filter(b => !relatedBorneIds.has(String(b.id))),
+            ]
+            : relatedBornes;
         const isBorneProduct = !!activeProduct?.borne_active;
         return (
             <View style={s.card}>
@@ -479,7 +643,11 @@ const SaleFormScreen = () => {
                                     <TouchableOpacity key={p.id}
                                         style={[s.productTab, safeProductIdx === i && s.productTabActive, hasData && !(safeProductIdx === i) && s.productTabDone]}
                                         onPress={() => setActiveProductIdx(i)} disabled={false}>
-                                        <MaterialCommunityIcons name={hasData ? 'check-circle' : (p.borne_active ? 'gas-station' : 'package-variant')} size={scaleSize(14)} color={safeProductIdx === i ? '#fff' : (hasData ? colors.success : colors.textMuted)} />
+                                        {getAttachmentUrl(p.image) ? (
+                                            <Image source={{ uri: getAttachmentUrl(p.image) }} style={s.productTabImage} resizeMode="cover" />
+                                        ) : (
+                                            <MaterialCommunityIcons name={hasData ? 'check-circle' : (p.borne_active ? 'gas-station' : 'package-variant')} size={scaleSize(14)} color={safeProductIdx === i ? '#fff' : (hasData ? colors.success : colors.textMuted)} />
+                                        )}
                                         <Text style={[s.productTabTxt, safeProductIdx === i && { color: '#fff' }, hasData && !(safeProductIdx === i) && { color: colors.success }]}>{p.name}</Text>
                                     </TouchableOpacity>
                                 );
@@ -488,9 +656,19 @@ const SaleFormScreen = () => {
 
                         {activeProduct && (
                             <View style={s.productDetail}>
+                                {activeProductImageUrl ? (
+                                    <TouchableOpacity style={s.productImageWrap} onPress={() => openAttachment(activeProduct.image)} activeOpacity={0.82}>
+                                        <Image source={{ uri: activeProductImageUrl }} style={s.productImage} resizeMode="cover" />
+                                        <View style={s.productImageShade}>
+                                            <Ionicons name="expand-outline" size={scaleSize(16)} color="#fff" />
+                                            <Text style={s.productImageText}>Consulter l'image</Text>
+                                        </View>
+                                    </TouchableOpacity>
+                                ) : null}
+
                                 <View style={s.productDetailHeader}>
-                                    <View>
-                                        <Text style={s.productDetailName}>{activeProduct.name}</Text>
+                                    <View style={{ flex: 1, minWidth: 0 }}>
+                                        <Text style={s.productDetailName} numberOfLines={1}>{activeProduct.name}</Text>
                                         <Text style={{ fontSize: scaleFont(11), color: colors.textMuted }}>{activeProduct.sale_price} MAD / unité</Text>
                                     </View>
                                     <View style={s.productNavArrows}>
@@ -526,24 +704,53 @@ const SaleFormScreen = () => {
                                         </View>
                                         {productBornes.length > 0 ? productBornes.map(b => {
                                             const bd = pd.bornes?.[b.id] || {};
-                                            const qty = bd.quantity || '';
+                                            const qty = getBorneQtyValue(bd, b);
+                                            const borneError = errors[`borne_${activeProduct.id}_${b.id}`];
+                                            const borneImage = bd.image || bd.existingImage;
+                                            const borneImageUrl = getAttachmentUrl(borneImage);
                                             return (
                                                 <View key={b.id} style={[s.borneRow, !!qty && parseFloat(qty) > 0 && s.borneRowActive]}>
-                                                    <View style={s.borneInfo}>
-                                                        <Text style={{ fontSize: scaleFont(13), color: colors.text, fontWeight: !!qty && parseFloat(qty) > 0 ? '700' : '500' }}>{b.name}</Text>
-                                                        <Text style={{ fontSize: scaleFont(11), color: colors.textMuted }}>Avant: {b.litre}L</Text>
+                                                    <View style={s.borneMainRow}>
+                                                        <View style={s.borneInfo}>
+                                                            <Text style={{ fontSize: scaleFont(13), color: colors.text, fontWeight: !!qty && parseFloat(qty) > 0 ? '700' : '500' }}>{b.name}</Text>
+                                                            <Text style={{ fontSize: scaleFont(11), color: colors.textMuted }}>Avant: {b.litre}L</Text>
+                                                        </View>
+                                                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: scaleSize(4) }}>
+                                                            <TextInput
+                                                                style={[s.borneQtyInput, borneError && s.inputError]}
+                                                                value={qty}
+                                                                editable={!isView}
+                                                                onChangeText={v => setBorneQty(activeProduct.id, b.id, v)}
+                                                                onEndEditing={() => normalizeBorneQty(activeProduct.id, b.id, b)}
+                                                                placeholder="Apres (L)"
+                                                                keyboardType="decimal-pad"
+                                                                placeholderTextColor={colors.textMuted}
+                                                            />
+                                                            {!isView ? (
+                                                                <TouchableOpacity
+                                                                    style={s.borneCameraBtn}
+                                                                    onPress={() => setImageModal({ type: 'borne', productId: activeProduct.id, borneId: b.id })}
+                                                                    activeOpacity={0.75}
+                                                                >
+                                                                    <Ionicons name={borneImageUrl ? 'image' : 'camera-outline'} size={scaleSize(18)} color={borneImageUrl ? colors.success : colors.textMuted} />
+                                                                </TouchableOpacity>
+                                                            ) : null}
+                                                        </View>
                                                     </View>
-                                                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: scaleSize(4) }}>
-                                                        <TextInput style={s.borneQtyInput} value={qty} editable={!isView} onChangeText={v => setBorneQty(activeProduct.id, b.id, v)} placeholder="Après (L)" keyboardType="decimal-pad" placeholderTextColor={colors.textMuted} />
-                                                        {isView && !!bd.existingImage ? (
-                                                            <TouchableOpacity style={s.viewIconBtn} onPress={() => openAttachment(bd.existingImage)} activeOpacity={0.75}>
-                                                                <Ionicons name="eye-outline" size={scaleSize(18)} color={colors.primary} />
-                                                            </TouchableOpacity>
-                                                        ) : null}
-                                                        {!isView && <TouchableOpacity onPress={() => setImageModal({ type: 'borne', productId: activeProduct.id, borneId: b.id })}>
-                                                            <Ionicons name={(bd.image || bd.existingImage) ? 'image' : 'camera-outline'} size={scaleSize(20)} color={(bd.image || bd.existingImage) ? colors.success : colors.textMuted} />
-                                                        </TouchableOpacity>}
-                                                    </View>
+                                                    {borneError ? <Text style={s.errTxt}>{borneError}</Text> : null}
+                                                    {borneImageUrl ? (
+                                                        <TouchableOpacity style={s.borneAttachmentRow} onPress={() => openAttachment(borneImage)} activeOpacity={0.78}>
+                                                            <Image source={{ uri: borneImageUrl }} style={s.borneImageThumb} resizeMode="cover" />
+                                                            <View style={{ flex: 1, minWidth: 0 }}>
+                                                                <Text style={s.borneAttachmentTitle}>Pièce jointe</Text>
+                                                                <Text style={s.borneAttachmentSub} numberOfLines={1}>Photo liée à cette borne</Text>
+                                                            </View>
+                                                            <View style={s.borneAttachmentAction}>
+                                                                <Ionicons name="eye-outline" size={scaleSize(13)} color={colors.primary} />
+                                                                <Text style={s.borneAttachmentActionText}>Consulter</Text>
+                                                            </View>
+                                                        </TouchableOpacity>
+                                                    ) : null}
                                                 </View>
                                             );
                                         }) : (
@@ -592,7 +799,7 @@ const SaleFormScreen = () => {
                         {!!(f.existingImage || f.uri) ? (
                             <TouchableOpacity style={s.viewFileBtn} onPress={() => openAttachment(f)} activeOpacity={0.75}>
                                 <Ionicons name="eye-outline" size={scaleSize(14)} color={colors.primary} />
-                                <Text style={s.viewFileText}>Voir</Text>
+                                <Text style={s.viewFileText}>Consulter</Text>
                             </TouchableOpacity>
                         ) : null}
                         {!isView && <TouchableOpacity onPress={() => removeTpeAttachment(i)}>
@@ -698,7 +905,7 @@ const SaleFormScreen = () => {
                                 {!!(c.existingImage || c.attachment?.uri) ? (
                                     <TouchableOpacity style={s.viewFileBtn} onPress={() => openAttachment(c.attachment || c.existingImage)} activeOpacity={0.75}>
                                         <Ionicons name="eye-outline" size={scaleSize(14)} color={colors.primary} />
-                                        <Text style={s.viewFileText}>Voir</Text>
+                                        <Text style={s.viewFileText}>Consulter</Text>
                                     </TouchableOpacity>
                                 ) : null}
                                 {!isView && (
@@ -815,6 +1022,52 @@ const SaleFormScreen = () => {
         );
     };
 
+    const renderAttachmentPreviewModal = () => {
+        if (!attachmentPreview) return null;
+        return (
+            <Modal
+                visible
+                transparent
+                animationType="fade"
+                statusBarTranslucent
+                onRequestClose={() => setAttachmentPreview(null)}
+            >
+                <View style={s.previewOverlay}>
+                    <TouchableOpacity style={StyleSheet.absoluteFill} activeOpacity={1} onPress={() => setAttachmentPreview(null)} />
+                    <View style={s.previewCard}>
+                        <View style={s.previewHeader}>
+                            <View style={s.previewTitleWrap}>
+                                <Text style={s.previewTitle}>Piece jointe</Text>
+                                <Text style={s.previewName} numberOfLines={1}>{attachmentPreview.name}</Text>
+                            </View>
+                            <TouchableOpacity style={s.previewCloseBtn} onPress={() => setAttachmentPreview(null)} activeOpacity={0.75}>
+                                <Ionicons name="close" size={scaleSize(20)} color={colors.text} />
+                            </TouchableOpacity>
+                        </View>
+
+                        <View style={s.previewBody}>
+                            {attachmentPreview.isPdf ? (
+                                <View style={s.previewPdfBox}>
+                                    <View style={s.previewPdfIcon}>
+                                        <Ionicons name="document-text-outline" size={scaleSize(34)} color={colors.primary} />
+                                    </View>
+                                    <Text style={s.previewPdfTitle}>Document PDF</Text>
+                                    <Text style={s.previewPdfText}>Le document est pret a etre consulte avec le lecteur de votre appareil.</Text>
+                                    <TouchableOpacity style={s.previewPrimaryBtn} onPress={openAttachmentExternal} activeOpacity={0.82}>
+                                        <Ionicons name="open-outline" size={scaleSize(16)} color="#fff" />
+                                        <Text style={s.previewPrimaryText}>Ouvrir le PDF</Text>
+                                    </TouchableOpacity>
+                                </View>
+                            ) : (
+                                <Image source={{ uri: attachmentPreview.url }} style={s.previewImage} resizeMode="contain" />
+                            )}
+                        </View>
+                    </View>
+                </View>
+            </Modal>
+        );
+    };
+
     return (
         <SafeAreaView style={s.container}>
             <Header title={isEdit ? 'Modifier vente' : isView ? 'Détail vente' : 'Nouvelle vente'} showBackButton />
@@ -829,6 +1082,7 @@ const SaleFormScreen = () => {
                 </ScrollView>
             </KeyboardAvoidingView>
             {renderNavigation(step)}
+            {renderAttachmentPreviewModal()}
             <ImagePickerModal visible={!!imageModal} onClose={() => setImageModal(null)} onSelect={pickImage} />
             <AppMessageModal
                 visible={messageModal.visible}
@@ -905,6 +1159,42 @@ const makeStyles = (colors, scaleSize, scaleFont, isTablet) => StyleSheet.create
     checkLabel: { fontSize: scaleFont(14), color: colors.text, fontWeight: '500' },
     checkSub: { fontSize: scaleFont(11), color: colors.textMuted },
 
+    readOnlyUsersWrap: { gap: scaleSize(8) },
+    readOnlyHint: {
+        alignSelf: 'flex-start',
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: scaleSize(5),
+        backgroundColor: colors.primarySoft,
+        borderRadius: scaleSize(999),
+        paddingHorizontal: scaleSize(10),
+        paddingVertical: scaleSize(5),
+        marginBottom: scaleSize(2),
+    },
+    readOnlyHintText: { fontSize: scaleFont(11), fontWeight: '800', color: colors.primary },
+    readOnlyUserRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: scaleSize(10),
+        paddingVertical: scaleSize(11),
+        paddingHorizontal: scaleSize(12),
+        borderRadius: scaleSize(12),
+        backgroundColor: colors.surface2,
+        borderWidth: 1,
+        borderColor: colors.border,
+    },
+    readOnlyAvatar: {
+        width: scaleSize(36),
+        height: scaleSize(36),
+        borderRadius: scaleSize(18),
+        alignItems: 'center',
+        justifyContent: 'center',
+        backgroundColor: colors.primarySoft,
+    },
+    readOnlyAvatarText: { fontSize: scaleFont(14), fontWeight: '900', color: colors.primary },
+    readOnlyUserName: { fontSize: scaleFont(14), fontWeight: '800', color: colors.text },
+    readOnlyUserSub: { fontSize: scaleFont(11), color: colors.textMuted, marginTop: scaleSize(2) },
+
     /* Products */
     progressBarBg: { height: scaleSize(4), backgroundColor: colors.border, borderRadius: scaleSize(2), marginBottom: scaleSize(8) },
     progressBarFill: { height: '100%', backgroundColor: colors.primary, borderRadius: scaleSize(2) },
@@ -918,7 +1208,38 @@ const makeStyles = (colors, scaleSize, scaleFont, isTablet) => StyleSheet.create
     productTabActive: { backgroundColor: colors.primary, borderColor: colors.primary },
     productTabDone: { backgroundColor: colors.primarySoft, borderColor: colors.primary + '44' },
     productTabTxt: { fontSize: scaleFont(12), color: colors.textMuted, fontWeight: '600' },
+    productTabImage: {
+        width: scaleSize(20),
+        height: scaleSize(20),
+        borderRadius: scaleSize(6),
+        borderWidth: 1,
+        borderColor: 'rgba(255,255,255,0.35)',
+        backgroundColor: colors.surface2,
+    },
     productDetail: { marginTop: scaleSize(4) },
+    productImageWrap: {
+        height: isTablet ? scaleSize(190) : scaleSize(138),
+        borderRadius: scaleSize(14),
+        overflow: 'hidden',
+        marginBottom: scaleSize(12),
+        backgroundColor: colors.surface2,
+        borderWidth: 1,
+        borderColor: colors.border,
+    },
+    productImage: { width: '100%', height: '100%' },
+    productImageShade: {
+        position: 'absolute',
+        left: 0,
+        right: 0,
+        bottom: 0,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: scaleSize(6),
+        paddingHorizontal: scaleSize(12),
+        paddingVertical: scaleSize(9),
+        backgroundColor: 'rgba(15, 23, 42, 0.48)',
+    },
+    productImageText: { color: '#fff', fontSize: scaleFont(12), fontWeight: '800' },
     productDetailHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
     productDetailName: { fontSize: scaleFont(16), fontWeight: '700', color: colors.text },
     productNavArrows: { flexDirection: 'row', gap: scaleSize(4) },
@@ -933,17 +1254,50 @@ const makeStyles = (colors, scaleSize, scaleFont, isTablet) => StyleSheet.create
 
     /* Bornes */
     borneRow: {
-        flexDirection: 'row', alignItems: 'center',
         paddingVertical: scaleSize(8), paddingHorizontal: scaleSize(10),
         borderRadius: scaleSize(8), marginBottom: scaleSize(4),
         backgroundColor: colors.surface2,
     },
     borneRowActive: { backgroundColor: colors.primarySoft, borderWidth: 1, borderColor: colors.primary + '33' },
+    borneMainRow: { flexDirection: 'row', alignItems: 'center' },
     borneInfo: { flex: 1 },
     borneQtyInput: {
-        width: scaleSize(70), backgroundColor: colors.inputBg, borderRadius: scaleSize(6), borderWidth: 1, borderColor: colors.border,
-        paddingHorizontal: scaleSize(8), paddingVertical: scaleSize(4),
-        fontSize: scaleFont(12), color: colors.text, textAlign: 'center',
+        width: scaleSize(98), minHeight: scaleSize(42), backgroundColor: colors.inputBg, borderRadius: scaleSize(9), borderWidth: 1, borderColor: colors.border,
+        paddingHorizontal: scaleSize(10), paddingVertical: scaleSize(6),
+         color: colors.text, textAlign: 'center',
+    },
+    borneAttachmentRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: scaleSize(9),
+        marginTop: scaleSize(8),
+        padding: scaleSize(8),
+        borderRadius: scaleSize(10),
+        backgroundColor: colors.card,
+        borderWidth: 1,
+        borderColor: colors.border,
+    },
+    borneImageThumb: {
+        width: scaleSize(42),
+        height: scaleSize(42),
+        borderRadius: scaleSize(10),
+        backgroundColor: colors.surface2,
+        borderWidth: 1,
+        borderColor: colors.border,
+    },
+    borneAttachmentTitle: { fontSize: scaleFont(12), fontWeight: '800', color: colors.text },
+    borneAttachmentSub: { marginTop: scaleSize(1), fontSize: scaleFont(10), color: colors.textMuted },
+    borneAttachmentAction: { flexDirection: 'row', alignItems: 'center', gap: scaleSize(4), paddingHorizontal: scaleSize(8), paddingVertical: scaleSize(5), borderRadius: scaleSize(8), backgroundColor: colors.primarySoft },
+    borneAttachmentActionText: { fontSize: scaleFont(11), fontWeight: '800', color: colors.primary },
+    borneCameraBtn: {
+        width: scaleSize(34),
+        height: scaleSize(34),
+        borderRadius: scaleSize(9),
+        alignItems: 'center',
+        justifyContent: 'center',
+        backgroundColor: colors.card,
+        borderWidth: 1,
+        borderColor: colors.border,
     },
 
     /* Chips (for credit client selection) */
@@ -1014,6 +1368,94 @@ const makeStyles = (colors, scaleSize, scaleFont, isTablet) => StyleSheet.create
     fileRow: { flexDirection: 'row', alignItems: 'center', gap: scaleSize(6), paddingVertical: scaleSize(6), paddingHorizontal: scaleSize(8), backgroundColor: colors.card, borderRadius: scaleSize(8), marginBottom: scaleSize(4), borderWidth: 1, borderColor: colors.border },
     viewFileBtn: { flexDirection: 'row', alignItems: 'center', gap: scaleSize(4), paddingHorizontal: scaleSize(8), paddingVertical: scaleSize(5), borderRadius: scaleSize(8), backgroundColor: colors.primarySoft, borderWidth: 1, borderColor: colors.primary + '33' },
     viewFileText: { fontSize: scaleFont(11), fontWeight: '700', color: colors.primary },
+    previewOverlay: {
+        flex: 1,
+        backgroundColor: 'rgba(15, 23, 42, 0.58)',
+        justifyContent: 'center',
+        padding: scaleSize(16),
+    },
+    previewCard: {
+        maxHeight: '82%',
+        borderRadius: scaleSize(16),
+        backgroundColor: colors.card,
+        overflow: 'hidden',
+        borderWidth: 1,
+        borderColor: colors.border,
+        shadowColor: '#000',
+        shadowOpacity: 0.18,
+        shadowRadius: scaleSize(18),
+        shadowOffset: { width: 0, height: scaleSize(8) },
+        elevation: 8,
+    },
+    previewHeader: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: scaleSize(10),
+        paddingHorizontal: scaleSize(14),
+        paddingVertical: scaleSize(12),
+        borderBottomWidth: 1,
+        borderBottomColor: colors.border,
+    },
+    previewTitleWrap: { flex: 1, minWidth: 0 },
+    previewTitle: { fontSize: scaleFont(15), fontWeight: '900', color: colors.text },
+    previewName: { marginTop: scaleSize(2), fontSize: scaleFont(11), color: colors.textMuted },
+    previewCloseBtn: {
+        width: scaleSize(34),
+        height: scaleSize(34),
+        borderRadius: scaleSize(17),
+        alignItems: 'center',
+        justifyContent: 'center',
+        backgroundColor: colors.surface2,
+    },
+    previewBody: {
+        minHeight: scaleSize(220),
+        backgroundColor: colors.surface2,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    previewImage: {
+        width: '100%',
+        height: isTablet ? scaleSize(440) : scaleSize(340),
+        backgroundColor: colors.surface2,
+    },
+    previewPdfBox: {
+        width: '100%',
+        paddingHorizontal: scaleSize(20),
+        paddingVertical: scaleSize(28),
+        alignItems: 'center',
+    },
+    previewPdfIcon: {
+        width: scaleSize(68),
+        height: scaleSize(68),
+        borderRadius: scaleSize(22),
+        alignItems: 'center',
+        justifyContent: 'center',
+        backgroundColor: colors.primarySoft,
+        marginBottom: scaleSize(12),
+    },
+    previewPdfTitle: { fontSize: scaleFont(16), fontWeight: '900', color: colors.text, marginBottom: scaleSize(6) },
+    previewPdfText: { fontSize: scaleFont(12), color: colors.textSecondary, textAlign: 'center', lineHeight: scaleFont(18), marginBottom: scaleSize(16) },
+    previewPrimaryBtn: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: scaleSize(6),
+        paddingHorizontal: scaleSize(16),
+        paddingVertical: scaleSize(11),
+        borderRadius: scaleSize(10),
+        backgroundColor: colors.primary,
+    },
+    previewPrimaryText: { color: '#fff', fontSize: scaleFont(13), fontWeight: '800' },
+    previewSecondaryBtn: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: scaleSize(6),
+        paddingVertical: scaleSize(12),
+        borderTopWidth: 1,
+        borderTopColor: colors.border,
+    },
+    previewSecondaryText: { fontSize: scaleFont(13), fontWeight: '800', color: colors.primary },
     viewIconBtn: { width: scaleSize(30), height: scaleSize(30), borderRadius: scaleSize(8), alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primarySoft, borderWidth: 1, borderColor: colors.primary + '33' },
 
     /* Buttons */

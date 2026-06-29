@@ -130,9 +130,6 @@ const HomeScreen = () => {
                         <View style={s.section}>
                             <View style={s.sectionHead}>
                                 <Text style={s.sectionTitle}>SOLDES</Text>
-                                <TouchableOpacity onPress={() => navigation.navigate('Balance')}>
-                                    <Text style={[s.seeAll, { color: colors.primary }]}>Voir tout →</Text>
-                                </TouchableOpacity>
                             </View>
                             <ScrollView
                                 horizontal
