@@ -3,7 +3,7 @@ import React, { useState, useCallback, useMemo } from 'react';
 import { View, Text, FlatList, TouchableOpacity, ActivityIndicator, TextInput, RefreshControl, Alert, StyleSheet } from 'react-native';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
-import { getPayments } from '../../services/paymentService';
+import { getPayments, deletePayment } from '../../services/paymentService';
 import { useAuth } from '../../context/AuthContext';
 import { PAYMENT_MODES } from '../../constants';
 import { useAppTheme, scaleSize, scaleFont } from '../../theme/theme';
@@ -11,6 +11,9 @@ import Header from '../../components/Header';
 import OptionsModal from '../../components/OptionsModal';
 import FloatingActionButton from '../../components/FloatingActionButton';
 import ListSkeleton from '../../components/ListSkeleton';
+import ConfirmDeleteModal from '../../components/ConfirmDeleteModal';
+
+const supplierNameFromPayment = (payment) => payment?.supplier?.name || 'ce paiement';
 
 const PAYMENT_MODE_ICONS = {
     espece: { icon: 'cash-outline', color: '#059669' },
@@ -29,10 +32,14 @@ const PaymentScreen = () => {
     const [searchText, setSearchText] = useState('');
     const [selectedItem, setSelectedItem] = useState(null);
     const [optionsVisible, setOptionsVisible] = useState(false);
+    const [deleteVisible, setDeleteVisible] = useState(false);
+    const [deleteTarget, setDeleteTarget] = useState(null);
 
     // 🔥 Permissions spécifiques
     const canCreate = hasPermission('purchase-payments.store') || hasPermission('all');
     const canView = hasPermission('purchase-payments.show') || hasPermission('all');
+    const canEdit = hasPermission('purchase-payments.edit') || hasPermission('purchase-payments.update') || hasPermission('all');
+    const canDelete = hasPermission('purchase-payments.destroy') || hasPermission('all');
 
     const fetchData = useCallback(async (isRefresh = false) => {
         if (!isRefresh) setLoading(true);
@@ -89,6 +96,7 @@ const PaymentScreen = () => {
         const supplierName = (item.supplier && item.supplier.name) || 'Fournisseur inconnu';
         const modeConfig = PAYMENT_MODE_ICONS[item.payment_mode] || { icon: 'cash-outline', color: colors.textMuted };
         const modeLabel = getPaymentMode(item.payment_mode);
+        const isPaid = item.purchase?.status === 'paid';
 
         return (
             <TouchableOpacity
