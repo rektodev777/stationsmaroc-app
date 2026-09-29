@@ -116,6 +116,7 @@ const PaymentFormScreen = () => {
 
     // Calcul du reste à payer avec gestion des valeurs undefined
     const totalPaid = selectedPurchase?.payments?.reduce((sum, p) => {
+        if (isEdit && paymentId && p.id === paymentId) return sum;
         const amount = parseFloat(p.amount) || 0;
         return sum + amount;
     }, 0) || 0;
