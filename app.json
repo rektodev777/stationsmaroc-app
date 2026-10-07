@@ -30,6 +30,15 @@
       "expo-font",
       "@react-native-community/datetimepicker"
     ],
-    "owner": "tahraouiachraf1"
+    "owner": "tahraouiachraf1",
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.stationsmaroc.app",
+      "buildNumber": "1",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      },
+      "appleTeamId": "PUK32TWT2W"
+    }
   }
 }
