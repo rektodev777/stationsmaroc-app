@@ -1,6 +1,7 @@
 import axios from 'axios';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { API_ENDPOINT } from '../constants';
+import { cacheAuthToken, clearAuthTokenCache, getAuthToken } from './tokenStorage';
 
 const AUTH_TIMEOUT = 15000;
 const SESSION_DURATION = 30 * 60 * 1000; // 30 min en ms
@@ -18,7 +19,7 @@ const apiClient = axios.create({
 // Intercepteur pour ajouter le token
 apiClient.interceptors.request.use(
   async (config) => {
-    const token = await AsyncStorage.getItem('userToken');
+    const token = await getAuthToken();
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
     }
@@ -67,6 +68,7 @@ export const loginUser = async (email, password) => {
       [LOGIN_TIMESTAMP_KEY, now]
     ]);
 
+    cacheAuthToken(token);
     return { token, user };
 
   } catch (error) {
@@ -91,7 +93,7 @@ export const loginUser = async (email, password) => {
 };
 
 export const isLoggedIn = async () => {
-  const token = await AsyncStorage.getItem('userToken');
+  const token = await getAuthToken();
   if (!token) return false;
 
   const loginTimestamp = await AsyncStorage.getItem(LOGIN_TIMESTAMP_KEY);
@@ -118,6 +120,7 @@ export const getCurrentUser = async () => {
 
 export const logoutUser = async () => {
   try {
+    clearAuthTokenCache();
     await AsyncStorage.multiRemove(['userToken', 'userData', 'userId', LOGIN_TIMESTAMP_KEY]);
   } catch (error) {
     console.error('Logout error:', error);

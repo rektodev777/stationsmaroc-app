@@ -9,6 +9,7 @@ import FormSection from '../../components/FormSection';
 import FormLabel from '../../components/FormLabel';
 import ReadOnlyField from '../../components/ReadOnlyField';
 import ImagePickerModal from '../../components/ImagePickerModal';
+import AuthenticatedImage from '../../components/AuthenticatedImage';
 import { createCategory, updateCategory, getCategoryById } from '../../services/categorieService';
 import { useAppTheme, scaleSize, scaleFont } from '../../theme/theme';
 import { useAuth } from '../../context/AuthContext';
@@ -292,7 +293,7 @@ const CategoryFormScreen = () => {
                     <FormSection title="IMAGE" icon="image-outline">
                         {form.image ? (
                             <View style={s.attachPreview}>
-                                <Image source={{ uri: form.image.uri }} style={s.attachImage} resizeMode="cover" />
+                                <AuthenticatedImage source={{ uri: form.image.uri }} style={s.attachImage} resizeMode="cover" />
                                 {!isViewMode && (
                                     <TouchableOpacity style={s.removeAttachBtn} onPress={removeImage}>
                                         <Ionicons name="close-circle" size={scaleSize(22)} color={colors.danger} />
@@ -360,7 +361,7 @@ const CategoryFormScreen = () => {
                                                         <View key={prod.id} style={s.productRow}>
                                                             <View style={s.productLeft}>
                                                                 {prod.image ? (
-                                                                    <Image source={{ uri: `${BASE_URL}${prod.image.startsWith('/') ? '' : '/'}${prod.image}` }} style={s.productImg} resizeMode="cover" />
+                                                                    <AuthenticatedImage source={{ uri: `${BASE_URL}${prod.image.startsWith('/') ? '' : '/'}${prod.image}` }} style={s.productImg} resizeMode="cover" />
                                                                 ) : (
                                                                     <View style={[s.productImgPlaceholder, { backgroundColor: colors.primarySoft }]}>
                                                                         <Ionicons name="cube-outline" size={scaleSize(14)} color={colors.primary} />

@@ -1,3 +1,4 @@
+import AuthenticatedImage from '../../components/AuthenticatedImage';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import React, { useState, useCallback, useRef } from 'react';
 import { View, Text, FlatList, StyleSheet, ActivityIndicator, TextInput, RefreshControl, TouchableOpacity, Alert, Animated, Image } from 'react-native';
@@ -119,7 +120,7 @@ const SubCategoryScreen = () => {
             >
                 {/* Avatar / Image */}
                 {imageUri ? (
-                    <Image source={{ uri: imageUri }} style={s.avatarImage} resizeMode="cover" />
+                    <AuthenticatedImage source={{ uri: imageUri }} style={s.avatarImage} resizeMode="cover" />
                 ) : (
                     <View style={[s.avatar, { backgroundColor: colors.primarySoft }]}>
                         <Text style={[s.avatarTxt, { color: colors.primary }]}>{initials}</Text>

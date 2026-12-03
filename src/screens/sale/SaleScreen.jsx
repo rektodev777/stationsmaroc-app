@@ -1,6 +1,6 @@
 import { SafeAreaView } from 'react-native-safe-area-context';
-import React, { useState, useCallback, useMemo } from 'react';
-import { View, Text, FlatList, TouchableOpacity, TextInput, RefreshControl, StyleSheet } from 'react-native';
+import React, { useState, useCallback, useDeferredValue, useMemo, useRef } from 'react';
+import { View, Text, FlatList, TouchableOpacity, TextInput, RefreshControl, StyleSheet, Platform } from 'react-native';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { getSales, deleteSale } from '../../services/saleService';
@@ -32,14 +32,20 @@ const SaleScreen = () => {
     const [optionsVisible, setOptionsVisible] = useState(false);
     const [deleteItem, setDeleteItem] = useState(null);
     const [messageModal, setMessageModal] = useState({ visible: false, title: '', message: '', type: 'error' });
+    const hasLoadedRef = useRef(false);
+    const listRef = useRef(null);
+    const scrollOffset = useRef(0);
+    const restoreScroll = useRef(false);
+    const deferredSearchText = useDeferredValue(searchText);
 
-    const fetchData = useCallback(async (isRefresh = false) => {
-        if (!isRefresh) setLoading(true);
+    const fetchData = useCallback(async () => {
+        if (!hasLoadedRef.current) setLoading(true);
         try {
             const data = await getSales(navigation);
             const saleDate = sale => sale.start_date || sale.shift?.date_debut || sale.shifts?.[0]?.date_debut || sale.sale_date || sale.created_at;
             const sorted = (data || []).sort((a, b) => new Date(saleDate(b)) - new Date(saleDate(a)));
             setSales(sorted);
+            hasLoadedRef.current = true;
         } catch (e) {
             setMessageModal({ visible: true, title: 'Erreur', message: e.message || 'Impossible de charger les ventes.', type: 'error' });
         } finally {
@@ -68,7 +74,8 @@ const SaleScreen = () => {
     const fmt = v => numberValue(v).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
 
     const filtered = useMemo(() => {
-        const term = searchText.toLowerCase();
+        const term = deferredSearchText.trim().toLocaleLowerCase('fr');
+        if (!term) return sales;
         return sales.filter(s =>
             (getSaleStartDate(s) || '').toLowerCase().includes(term) ||
             (getSaleEndDate(s) || '').toLowerCase().includes(term) ||
@@ -78,9 +85,10 @@ const SaleScreen = () => {
             getSaleCredit(s).toString().includes(term) ||
             getSaleCash(s).toString().includes(term)
         );
-    }, [sales, searchText]);
+    }, [sales, deferredSearchText]);
 
     const goToForm = (mode, sale) => {
+        restoreScroll.current = true;
         setOptionsVisible(false);
         setSelectedItem(null);
         navigation.navigate('SaleForm', { mode, saleId: sale ? sale.id : null });
@@ -153,13 +161,7 @@ const SaleScreen = () => {
         let currentMonth = null;
         let currentDay = null;
 
-        const sortedSales = [...filtered].sort((a, b) => {
-            const dateA = parseSaleDate(getSaleStartDate(a));
-            const dateB = parseSaleDate(getSaleStartDate(b));
-            return (dateB?.getTime() || 0) - (dateA?.getTime() || 0);
-        });
-
-        sortedSales.forEach(sale => {
+        filtered.forEach(sale => {
             const date = parseSaleDate(getSaleStartDate(sale));
             const monthKey = date ? date.getFullYear() + '-' + date.getMonth() : 'unknown';
             const dayKey = dateKey(date);
@@ -255,9 +257,11 @@ const SaleScreen = () => {
                     placeholderTextColor={colors.textMuted}
                     value={searchText}
                     onChangeText={setSearchText}
+                    autoCorrect={false}
+                    returnKeyType="search"
                 />
                 {searchText.length > 0 && (
-                    <TouchableOpacity onPress={() => setSearchText('')}>
+                    <TouchableOpacity onPress={() => setSearchText('')} accessibilityLabel="Effacer la recherche">
                         <Ionicons name="close-circle" size={scaleSize(17)} color={colors.textMuted} />
                     </TouchableOpacity>
                 )}
@@ -267,16 +271,32 @@ const SaleScreen = () => {
                 <ListSkeleton />
             ) : (
                 <FlatList
+                    ref={listRef}
+                    onScroll={event => { scrollOffset.current = event.nativeEvent.contentOffset.y; }}
+                    scrollEventThrottle={100}
+                    onContentSizeChange={() => {
+                        if (restoreScroll.current) {
+                            listRef.current?.scrollToOffset({ offset: scrollOffset.current, animated: false });
+                            restoreScroll.current = false;
+                        }
+                    }}
                     data={groupedRows}
                     keyExtractor={item => item.id.toString()}
                     renderItem={renderItem}
                     refreshControl={
                         <RefreshControl
                             refreshing={refreshing}
-                            onRefresh={() => { setRefreshing(true); fetchData(true); }}
+                            onRefresh={() => { setRefreshing(true); fetchData(); }}
                             colors={[colors.primary]} tintColor={colors.primary}
                         />
                     }
+                    initialNumToRender={14}
+                    maxToRenderPerBatch={12}
+                    updateCellsBatchingPeriod={40}
+                    windowSize={7}
+                    removeClippedSubviews={Platform.OS === 'android'}
+                    keyboardDismissMode="on-drag"
+                    keyboardShouldPersistTaps="handled"
                     ListEmptyComponent={() => (
                         <View style={s.empty}>
                             <View style={[s.emptyIcon, { backgroundColor: colors.primary + '12' }]}>

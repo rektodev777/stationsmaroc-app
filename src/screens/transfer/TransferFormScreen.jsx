@@ -1,3 +1,4 @@
+import AuthenticatedImage from '../../components/AuthenticatedImage';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, TextInput, KeyboardAvoidingView, Platform, Alert, Image, } from 'react-native';
@@ -248,7 +249,7 @@ const TransferFormScreen = () => {
                     <FormSection title="PIÈCE JOINTE" icon="attach-outline">
                         {existingAttachment ? (
                             <View style={s.attachPreview}>
-                                <Image source={{ uri: existingAttachment }} style={s.attachImage} />
+                                <AuthenticatedImage source={{ uri: existingAttachment }} style={s.attachImage} />
                                 {!isView && (
                                     <TouchableOpacity style={s.removeAttachBtn} onPress={removeAttachment}>
                                         <Ionicons name="close-circle" size={scaleSize(22)} color={colors.danger} />
@@ -257,7 +258,7 @@ const TransferFormScreen = () => {
                             </View>
                         ) : attachment ? (
                             <View style={s.attachPreview}>
-                                <Image source={{ uri: attachment.uri }} style={s.attachImage} />
+                                <AuthenticatedImage source={{ uri: attachment.uri }} style={s.attachImage} />
                                 {!isView && (
                                     <TouchableOpacity style={s.removeAttachBtn} onPress={removeAttachment}>
                                         <Ionicons name="close-circle" size={scaleSize(22)} color={colors.danger} />

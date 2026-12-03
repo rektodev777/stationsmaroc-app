@@ -14,6 +14,8 @@ import DatePickerField from '../../components/DatePickerField'
 import Header from '../../components/Header';
 import FormLabel from '../../components/FormLabel';
 import ImagePickerModal from '../../components/ImagePickerModal';
+import AuthenticatedImage from '../../components/AuthenticatedImage';
+import { openProtectedAttachment } from '../../services/protectedMedia';
 import FormSkeleton from '../../components/FormSkeleton';
 import AppMessageModal from '../../components/AppMessageModal';
 import { BASE_URL } from '../../constants';
@@ -34,6 +36,9 @@ const SaleFormScreen = () => {
     const isEdit = mode === 'edit' && !!saleId;
     const isView = mode === 'view' && !!saleId;
     const scrollRef = useRef(null);
+    const submittingRef = useRef(false);
+    const historicalCounters = useRef({});
+    const [uploadProgress, setUploadProgress] = useState(null);
 
     const [step, setStep] = useState(0);
     const [loading, setLoading] = useState(true);
@@ -62,6 +67,10 @@ const SaleFormScreen = () => {
     const showMessage = (title, message, type = 'error') => {
         setMessageModal({ visible: true, title, message: message || 'Une erreur est survenue.', type });
     };
+
+    useEffect(() => navigation.addListener('beforeRemove', event => {
+        if (submittingRef.current) event.preventDefault();
+    }), [navigation]);
 
     useEffect(() => {
         (async () => {
@@ -127,6 +136,11 @@ const SaleFormScreen = () => {
 
     const setBorneQty = (productId, borneId, quantity) => {
         if (isView) return;
+        const borne = getProductBornes(allProducts.find(p => p.id === productId)).find(b => b.id === borneId);
+        const before = getBorneBefore(borne);
+        const after = parseNumber(quantity);
+        setErrors(prev => ({ ...prev, [`borne_${productId}_${borneId}`]:
+            after === null ? 'Compteur requis et numérique' : after < before ? `La valeur Après doit être >= ${before}` : null }));
         setProductData(prev => {
             const p = prev[productId] || {};
             return { ...prev, [productId]: { ...p, bornes: { ...p.bornes, [borneId]: { ...(p.bornes?.[borneId] || {}), quantity } } } };
@@ -134,14 +148,16 @@ const SaleFormScreen = () => {
     };
 
     const parseNumber = (value) => {
-        const n = parseFloat(String(value ?? '').replace(',', '.'));
+        const normalized = String(value ?? '').trim().replace(',', '.');
+        if (!/^\d+(?:\.\d*)?$/.test(normalized)) return null;
+        const n = Number(normalized);
         return Number.isFinite(n) ? n : null;
     };
 
-    const getBorneBefore = (borne) => parseNumber(borne?.litre) ?? 0;
+    const getBorneBefore = (borne) => historicalCounters.current[borne?.id] ?? parseNumber(borne?.litre) ?? 0;
 
     const getBorneQtyValue = (borneData, borne) => {
-        if (borneData?.quantity !== undefined && borneData?.quantity !== null && String(borneData.quantity) !== '') {
+        if (borneData?.quantity !== undefined && borneData?.quantity !== null) {
             return String(borneData.quantity);
         }
         return String(getBorneBefore(borne));
@@ -155,15 +171,8 @@ const SaleFormScreen = () => {
 
     const normalizeBorneQty = (productId, borneId, borne) => {
         if (isView) return;
-        const current = productData?.[productId]?.bornes?.[borneId]?.quantity;
-        const before = getBorneBefore(borne);
-        const value = parseNumber(current);
-        if (value === null || value < before) {
-            setBorneQty(productId, borneId, String(before));
-            if (value !== null && value < before) {
-                showMessage('Valeur invalide', `La valeur Apres de ${borne?.name || 'cette borne'} doit etre egale ou superieure a ${before}.`, 'info');
-            }
-        }
+        // Preserve the entered value so the user can correct it explicitly.
+        setBorneQty(productId, borneId, productData?.[productId]?.bornes?.[borneId]?.quantity ?? String(getBorneBefore(borne)));
     };
 
     const setBorneImage = (productId, borneId, image) => {
@@ -272,7 +281,7 @@ const SaleFormScreen = () => {
     const openAttachmentExternal = async () => {
         if (!attachmentPreview?.url) return;
         try {
-            await Linking.openURL(attachmentPreview.url);
+            await openProtectedAttachment(attachmentPreview.url);
         } catch (e) {
             showMessage('Erreur', "Impossible d'ouvrir la piece jointe");
         }
@@ -293,11 +302,15 @@ const SaleFormScreen = () => {
             const productId = ps.product_id || ps.product?.id;
             if (!productId) return;
             const current = nextProductData[productId] || {};
+            current.price = ps.price_per_unit ?? ps.product?.sale_price;
             if (ps.borne_id) {
+                historicalCounters.current[ps.borne_id] = parseNumber(ps.litre_before) ??
+                    ((parseNumber(ps.litre_after) ?? 0) - (parseNumber(ps.quantity) ?? 0));
                 current.bornes = {
                     ...(current.bornes || {}),
                     [ps.borne_id]: {
                         quantity: String(ps.litre_after ?? ps.quantity ?? ''),
+                        price: ps.price_per_unit,
                         existingImage: getSaleProductAttachment(ps),
                     },
                 };
@@ -351,7 +364,7 @@ const SaleFormScreen = () => {
                             const after = parseNumber(getBorneQtyValue(bd, borne));
                             const before = getBorneBefore(borne);
                             if (after !== null && after > 0) hasEntry = true;
-                            if (after !== null && after < before) {
+                            if (after === null || after < before) {
                                 e[`borne_${p.id}_${borne.id}`] = `La valeur Apres doit etre >= ${before}`;
                             }
                         });
@@ -392,7 +405,7 @@ const SaleFormScreen = () => {
                             const bd = pd.bornes?.[borne.id] || {};
                             return {
                                 id: borne.id,
-                                quantity: parseFloat(getBorneQtyValue(bd, borne)),
+                                quantity: parseNumber(getBorneQtyValue(bd, borne)),
                                 image: bd.image,
                             };
                         })
@@ -401,7 +414,7 @@ const SaleFormScreen = () => {
 
                 return {
                     id: product.id,
-                    quantity: pd.quantity ? parseFloat(pd.quantity) : undefined,
+                    quantity: pd.quantity ? parseNumber(pd.quantity) : undefined,
                     bornes: bornesPayload,
                 };
             })
@@ -421,7 +434,7 @@ const SaleFormScreen = () => {
     };
 
     const handleSubmit = async () => {
-        if (isView) return;
+        if (isView || submittingRef.current) return;
         const productErrors = {};
         allProducts.forEach(product => {
             if (!product?.borne_active) return;
@@ -430,7 +443,7 @@ const SaleFormScreen = () => {
                 const bd = pd.bornes?.[borne.id] || {};
                 const after = parseNumber(getBorneQtyValue(bd, borne));
                 const before = getBorneBefore(borne);
-                if (after !== null && after < before) {
+                if (after === null || after < before) {
                     productErrors[`borne_${product.id}_${borne.id}`] = `La valeur Apres doit etre >= ${before}`;
                 }
             });
@@ -441,32 +454,42 @@ const SaleFormScreen = () => {
             showValidationAlert(productErrors);
             return;
         }
+        submittingRef.current = true;
         setSubmitting(true);
+        setUploadProgress(null);
+        const onUploadProgress = event => {
+            setUploadProgress(event.total > 0 ? Math.min(100, Math.round(event.loaded * 100 / event.total)) : null);
+        };
         try {
             const payload = {
                 dateDebut, dateFin,
                 userIds: selectedUserIds,
                 nbVentesTPE: parseInt(nbVentesTPE) || 0,
-                total: parseFloat(totalTPE) || 0,
+                total: parseNumber(totalTPE) || 0,
                 tpeAttachments,
                 nbCredits: credits.length,
                 credits: credits.map(c => ({
                     id: c.id,
                     client: c.client,
-                    montant: parseFloat(c.montant),
+                    montant: parseNumber(c.montant),
                     attachment: c.attachment,
                 })),
                 products: buildSaleProductsPayload(),
             };
             if (isEdit) {
-                await updateSale(saleId, payload, navigation);
+                await updateSale(saleId, payload, navigation, onUploadProgress);
             } else {
-                await createSale(payload, navigation);
+                await createSale(payload, navigation, onUploadProgress);
             }
+            submittingRef.current = false;
             navigation.goBack();
         } catch (e) {
-            showMessage(e.validationErrors ? 'Erreur de validation' : 'Erreur', e.message || 'Une erreur est survenue', e.validationErrors ? 'warning' : 'error');
+            showMessage(e.validationErrors ? 'Erreur de validation' : 'Enregistrement non confirmé',
+                (e.message || 'Une erreur est survenue') + '\n\nVotre saisie et vos pièces jointes sont conservées sur cet écran.' +
+                (!e.status ? '\nVérifiez la liste des ventes avant de réessayer : le serveur peut avoir reçu la demande.' : ''),
+                e.validationErrors ? 'warning' : 'error');
         } finally {
+            submittingRef.current = false;
             setSubmitting(false);
         }
     };
@@ -644,7 +667,7 @@ const SaleFormScreen = () => {
                                         style={[s.productTab, safeProductIdx === i && s.productTabActive, hasData && !(safeProductIdx === i) && s.productTabDone]}
                                         onPress={() => setActiveProductIdx(i)} disabled={false}>
                                         {getAttachmentUrl(p.image) ? (
-                                            <Image source={{ uri: getAttachmentUrl(p.image) }} style={s.productTabImage} resizeMode="cover" />
+                                            <AuthenticatedImage source={{ uri: getAttachmentUrl(p.image) }} style={s.productTabImage} resizeMode="cover" />
                                         ) : (
                                             <MaterialCommunityIcons name={hasData ? 'check-circle' : (p.borne_active ? 'gas-station' : 'package-variant')} size={scaleSize(14)} color={safeProductIdx === i ? '#fff' : (hasData ? colors.success : colors.textMuted)} />
                                         )}
@@ -658,7 +681,7 @@ const SaleFormScreen = () => {
                             <View style={s.productDetail}>
                                 {activeProductImageUrl ? (
                                     <TouchableOpacity style={s.productImageWrap} onPress={() => openAttachment(activeProduct.image)} activeOpacity={0.82}>
-                                        <Image source={{ uri: activeProductImageUrl }} style={s.productImage} resizeMode="cover" />
+                                        <AuthenticatedImage source={{ uri: activeProductImageUrl }} style={s.productImage} resizeMode="cover" />
                                         <View style={s.productImageShade}>
                                             <Ionicons name="expand-outline" size={scaleSize(16)} color="#fff" />
                                             <Text style={s.productImageText}>Consulter l'image</Text>
@@ -740,7 +763,7 @@ const SaleFormScreen = () => {
                                                     {borneError ? <Text style={s.errTxt}>{borneError}</Text> : null}
                                                     {borneImageUrl ? (
                                                         <TouchableOpacity style={s.borneAttachmentRow} onPress={() => openAttachment(borneImage)} activeOpacity={0.78}>
-                                                            <Image source={{ uri: borneImageUrl }} style={s.borneImageThumb} resizeMode="cover" />
+                                                            <AuthenticatedImage source={{ uri: borneImageUrl }} style={s.borneImageThumb} resizeMode="cover" />
                                                             <View style={{ flex: 1, minWidth: 0 }}>
                                                                 <Text style={s.borneAttachmentTitle}>Pièce jointe</Text>
                                                                 <Text style={s.borneAttachmentSub} numberOfLines={1}>Photo liée à cette borne</Text>
@@ -936,6 +959,10 @@ const SaleFormScreen = () => {
         </View>
     );
     /* ── Step 4: Confirm ─────────────────────────────────── */
+    const soldLitres = (id, data) => {
+        const borne = bornes.find(b => String(b.id) === String(id));
+        return Math.max(0, (parseNumber(data.quantity) ?? getBorneBefore(borne)) - getBorneBefore(borne));
+    };
     const renderConfirm = () => {
         const enteredProducts = allProducts.filter(p => {
             const pd = productData[p.id] || {};
@@ -945,17 +972,17 @@ const SaleFormScreen = () => {
         });
         const totalProd = enteredProducts.reduce((sum, p) => {
             const pd = productData[p.id] || {};
-            const qty = parseFloat(pd.quantity) || 0;
-            let s = sum + qty * p.sale_price;
+            const qty = parseNumber(pd.quantity) || 0;
+            let s = sum + qty * (pd.price ?? p.sale_price);
             if (pd.bornes) {
-                Object.entries(pd.bornes).forEach(([, bd]) => {
-                    if (bd?.quantity) s += parseFloat(bd.quantity) * p.sale_price;
+                Object.entries(pd.bornes).forEach(([id, bd]) => {
+                    s += soldLitres(id, bd) * (bd.price ?? p.sale_price);
                 });
             }
             return s;
         }, 0);
-        const totalCreditsVal = credits.reduce((s, c) => s + (parseFloat(c.montant) || 0), 0);
-        const totalTPEVal = parseFloat(totalTPE) || 0;
+        const totalCreditsVal = credits.reduce((s, c) => s + (parseNumber(c.montant) || 0), 0);
+        const totalTPEVal = parseNumber(totalTPE) || 0;
         const cash = totalProd - totalCreditsVal - totalTPEVal;
 
         return (
@@ -964,6 +991,21 @@ const SaleFormScreen = () => {
                     <Ionicons name="checkmark-circle" size={scaleSize(18)} color={colors.primary} />
                     <Text style={s.cardTitle}>Récapitulatif</Text>
                 </View>
+
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: scaleSize(8), marginBottom: scaleSize(16) }}>
+                    {[
+                        ['Total ventes', totalProd, colors.text],
+                        ['Cash', cash, cash < 0 ? colors.danger : colors.success],
+                        ['Crédit', totalCreditsVal, colors.danger],
+                        ['TPE', totalTPEVal, colors.primary],
+                    ].map(([label, amount, color]) => (
+                        <View key={label} style={{ flexBasis: '46%', flexGrow: 1, paddingVertical: scaleSize(8), borderBottomWidth: 1, borderBottomColor: colors.border }}>
+                            <Text style={s.summarySectionTitle}>{label}</Text>
+                            <Text style={[s.totalValue, { color }]}>{amount.toFixed(2)} MAD</Text>
+                        </View>
+                    ))}
+                </View>
+                {cash < 0 ? <Text style={s.errTxt}>Le crédit et le TPE dépassent le total des ventes. Vérifiez les montants.</Text> : null}
 
                 <View style={s.summarySection}>
                     <Text style={s.summarySectionTitle}>Shift</Text>
@@ -975,11 +1017,9 @@ const SaleFormScreen = () => {
                     <Text style={s.summarySectionTitle}>Produits ({enteredProducts.length})</Text>
                     {enteredProducts.map(p => {
                         const pd = productData[p.id] || {};
-                        const qty = parseFloat(pd.quantity) || 0;
-                        let borneQty = 0;
+                        const qty = parseNumber(pd.quantity) || 0;
                         const borneEntries = pd.bornes ? Object.entries(pd.bornes) : [];
-                        borneEntries.forEach(([, bd]) => { if (bd?.quantity) borneQty += parseFloat(bd.quantity); });
-                        const total = (qty + borneQty) * p.sale_price;
+                        const total = qty * (pd.price ?? p.sale_price) + borneEntries.reduce((sum, [id, bd]) => sum + soldLitres(id, bd) * (bd.price ?? p.sale_price), 0);
                         return (
                             <View key={p.id} style={s.summaryRow}>
                                 <View style={{ flex: 1 }}>
@@ -987,7 +1027,7 @@ const SaleFormScreen = () => {
                                     {qty > 0 && <Text style={{ fontSize: scaleFont(11), color: colors.textMuted }}>x{qty} (hors borne)</Text>}
                                     {borneEntries.map(([bid, bd]) => {
                                         const b = bornes.find(x => String(x.id) === String(bid));
-                                        return <Text key={bid} style={{ fontSize: scaleFont(11), color: colors.textMuted }}>{b?.name || 'Borne'}: {bd.quantity}L</Text>;
+                                        return <Text key={bid} style={{ fontSize: scaleFont(11), color: colors.textMuted }}>{b?.name || 'Borne'}: {soldLitres(bid, bd).toFixed(3)} L vendus ({getBorneBefore(b)} → {bd.quantity})</Text>;
                                     })}
                                 </View>
                                 <Text style={s.summaryValue}>{total.toFixed(2)} MAD</Text>
@@ -1059,7 +1099,7 @@ const SaleFormScreen = () => {
                                     </TouchableOpacity>
                                 </View>
                             ) : (
-                                <Image source={{ uri: attachmentPreview.url }} style={s.previewImage} resizeMode="contain" />
+                                <AuthenticatedImage source={{ uri: attachmentPreview.url }} style={s.previewImage} resizeMode="contain" />
                             )}
                         </View>
                     </View>
@@ -1083,6 +1123,20 @@ const SaleFormScreen = () => {
             </KeyboardAvoidingView>
             {renderNavigation(step)}
             {renderAttachmentPreviewModal()}
+            <Modal visible={submitting} transparent animationType="fade" onRequestClose={() => {}}>
+                <View style={s.previewOverlay}>
+                    <View style={[s.card, { padding: scaleSize(24) }]} accessibilityLiveRegion="polite">
+                        <ActivityIndicator color={colors.primary} />
+                        <Text style={[s.cardTitle, { flex: 0, textAlign: 'center', marginVertical: scaleSize(12) }]}>
+                            {uploadProgress === 100 ? 'Confirmation du serveur…' : 'Envoi de la vente et des pièces jointes…'}
+                        </Text>
+                        {uploadProgress !== null ? <>
+                            <View style={s.progressBarBg}><View style={[s.progressBarFill, { width: `${uploadProgress}%` }]} /></View>
+                            <Text style={[s.summaryValue, { textAlign: 'center' }]}>{uploadProgress} % transféré</Text>
+                        </> : null}
+                    </View>
+                </View>
+            </Modal>
             <ImagePickerModal visible={!!imageModal} onClose={() => setImageModal(null)} onSelect={pickImage} />
             <AppMessageModal
                 visible={messageModal.visible}

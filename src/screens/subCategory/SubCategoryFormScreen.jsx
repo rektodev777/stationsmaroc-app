@@ -15,6 +15,7 @@ import FormSection from '../../components/FormSection';
 import FormLabel from '../../components/FormLabel';
 import ReadOnlyField from '../../components/ReadOnlyField';
 import ImagePickerModal from '../../components/ImagePickerModal';
+import AuthenticatedImage from '../../components/AuthenticatedImage';
 import { BASE_URL } from '../../constants';
 
 const SubCategoryFormScreen = () => {
@@ -363,7 +364,7 @@ const SubCategoryFormScreen = () => {
                     <FormSection title="IMAGE" icon="image-outline">
                         {image ? (
                             <View style={s.attachPreview}>
-                                <Image source={{ uri: image.uri }} style={s.attachImage} resizeMode="cover" />
+                                <AuthenticatedImage source={{ uri: image.uri }} style={s.attachImage} resizeMode="cover" />
                                 {!isView && (
                                     <TouchableOpacity style={s.removeAttachBtn} onPress={handleRemoveImage}>
                                         <Ionicons name="close-circle" size={scaleSize(22)} color={colors.danger} />
@@ -393,7 +394,7 @@ const SubCategoryFormScreen = () => {
                                     <View key={prod.id} style={[s.productItem, { backgroundColor: colors.inputBg, borderColor: colors.border }]}>
                                         <View style={s.productLeft}>
                                             {prod.image ? (
-                                                <Image source={{ uri: `${BASE_URL}${prod.image.startsWith('/') ? '' : '/'}${prod.image}` }} style={s.productImg} resizeMode="cover" />
+                                                <AuthenticatedImage source={{ uri: `${BASE_URL}${prod.image.startsWith('/') ? '' : '/'}${prod.image}` }} style={s.productImg} resizeMode="cover" />
                                             ) : (
                                                 <View style={[s.productImgPlaceholder, { backgroundColor: colors.primarySoft }]}>
                                                     <Ionicons name="cube-outline" size={scaleSize(16)} color={colors.primary} />

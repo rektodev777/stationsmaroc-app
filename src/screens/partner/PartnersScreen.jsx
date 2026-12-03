@@ -1,3 +1,4 @@
+import AuthenticatedImage from '../../components/AuthenticatedImage';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import React, { useState, useCallback, useMemo } from 'react';
 import { View, Text, FlatList, TouchableOpacity, ActivityIndicator, TextInput, RefreshControl, Alert, StyleSheet, Image,  } from 'react-native';
@@ -112,7 +113,7 @@ const PartnersScreen = () => {
             >
                 <View style={s.cardRow}>
                     {logoUri ? (
-                        <Image source={logoUri} style={s.logo} />
+                        <AuthenticatedImage source={logoUri} style={s.logo} />
                     ) : (
                         <View style={[s.logoPlaceholder, { backgroundColor: colors.primary + '18' }]}>
                             <Text style={[s.logoLetter, { color: colors.primary }]}>
