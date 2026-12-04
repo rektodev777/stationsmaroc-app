@@ -11,14 +11,24 @@ const StatisticsSkeleton = () => {
 
     return (
         <View style={s.container}>
-            {/* Summary Bar Skeleton */}
-            <View style={s.summaryBar}>
+            {/* Summary cards skeleton */}
+            <View style={s.summarySection}>
+                <View style={s.summaryHeading}>
+                    <View>
+                        <SkeletonBlock opacity={opacity} width={scaleSize(78)} height={scaleSize(10)} radius={4} />
+                        <SkeletonBlock opacity={opacity} width={scaleSize(142)} height={scaleSize(17)} radius={4} style={{ marginTop: scaleSize(6) }} />
+                    </View>
+                    <SkeletonBlock opacity={opacity} width={scaleSize(38)} height={scaleSize(38)} radius={11} />
+                </View>
+                <View style={s.summaryBar}>
                 {[1, 2, 3].map((_, i) => (
                     <View key={i} style={s.summaryItem}>
-                        <SkeletonBlock opacity={opacity} width="70%" height={scaleSize(16)} radius={4} />
-                        <SkeletonBlock opacity={opacity} width="60%" height={scaleSize(16)} radius={4} style={{ marginTop: scaleSize(4) }} />
+                        <SkeletonBlock opacity={opacity} width={scaleSize(28)} height={scaleSize(28)} radius={9} />
+                        <SkeletonBlock opacity={opacity} width="84%" height={scaleSize(15)} radius={4} style={{ marginTop: scaleSize(8) }} />
+                        <SkeletonBlock opacity={opacity} width="60%" height={scaleSize(11)} radius={4} style={{ marginTop: scaleSize(5) }} />
                     </View>
                 ))}
+                </View>
             </View>
 
             {/* Tabs Skeleton */}
@@ -63,18 +73,21 @@ const makeStyles = (colors, scaleSize) => StyleSheet.create({
     },
     summaryBar: {
         flexDirection: 'row',
-        backgroundColor: colors.card,
-        borderBottomWidth: 1,
-        borderBottomColor: colors.border,
-        paddingVertical: scaleSize(12),
+        gap: scaleSize(9),
     },
     summaryItem: {
         flex: 1,
-        alignItems: 'center',
+        minHeight: scaleSize(112),
+        backgroundColor: colors.card,
+        borderRadius: scaleSize(14),
+        borderWidth: 1,
+        borderColor: colors.border,
+        padding: scaleSize(10),
     },
+    summarySection: { paddingHorizontal: scaleSize(16), paddingTop: scaleSize(16), paddingBottom: scaleSize(8) },
+    summaryHeading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: scaleSize(11) },
     tabRow: {
         flexDirection: 'row',
-        backgroundColor: colors.card,
         paddingHorizontal: scaleSize(16),
         paddingVertical: scaleSize(10),
         gap: scaleSize(8),

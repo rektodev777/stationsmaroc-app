@@ -7,6 +7,9 @@ export type User = {
   id: number;
   name: string;
   email: string;
+  language?: string;
+  preferred_language?: string;
+  locale?: string;
   roles: string[];
   permissions?: string[];
 } | null;

@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import Svg, { Path } from 'react-native-svg';
 import { useNavigation } from '@react-navigation/native';
 import { useAppTheme, scaleSize, scaleFont } from '../theme/theme';
+import { useTranslation } from 'react-i18next';
 
 type HeaderAction = {
     onPress: () => void;
@@ -72,6 +73,7 @@ const Header = ({
     rightComponent = null,
 }: HeaderProps) => {
     const { colors } = useAppTheme();
+    const { t } = useTranslation();
     const navigation = useNavigation<any>();
     const s = makeStyles(colors);
     const backVisible = showBack ?? showBackButton ?? true;
@@ -107,7 +109,7 @@ const Header = ({
                     {backVisible || leftAction ? renderButton(leftAction, 'chevron-back', 'Retour', backPress) : null}
                 </View>
                 <View style={[s.titleSlot, titleAlign === 'left' && s.titleSlotLeft]} pointerEvents="none">
-                    <Text style={[s.title, titleAlign === 'left' && s.titleLeft]} numberOfLines={1} ellipsizeMode="tail">{title}</Text>
+                <Text style={[s.title, titleAlign === 'left' && s.titleLeft]} numberOfLines={1} ellipsizeMode="tail">{t(title)}</Text>
                 </View>
                 <View style={[s.sideSlot, s.rightSlot]}>
                     {rightComponent ? rightComponent : rightAction ? renderButton(rightAction, 'ellipsis-horizontal', 'Action', menuAction) : showMenu ? renderButton(undefined, 'menu-outline', 'Ouvrir le menu', menuAction) : null}

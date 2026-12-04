@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, StyleSheet, Pressable, ScrollView, Switch } from 'react-native';
+import { View, Text, StyleSheet, Pressable, ScrollView, Switch, Modal } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
@@ -7,11 +7,16 @@ import { useAuth } from '../../context/AuthContext';
 import { useAppTheme, scaleSize, scaleFont } from '../../theme/theme';
 import Header from '../../components/Header';
 import appConfig from '../../../app.json';
+import { useTranslation } from 'react-i18next';
+import { useLanguage } from '../../context/LanguageContext';
 
 const SettingScreen = () => {
     const navigation = useNavigation();
     const { colors, isDarkMode, toggleTheme, isTablet } = useAppTheme();
     const { user, logout, hasPermission } = useAuth();
+    const { t } = useTranslation();
+    const { language, setLanguage } = useLanguage();
+    const [languageSheetVisible, setLanguageSheetVisible] = React.useState(false);
 
     const handleLogout = async () => {
         try { await logout(); navigation.replace('Login'); }
@@ -77,11 +82,11 @@ const SettingScreen = () => {
     return (
         <SafeAreaView style={s.container}>
             <Header
-                title="Menu"
+                title={t('Menu')}
                 titleAlign="left"
                 showBack={false}
                 showMenu={false}
-                rightAction={{ onPress: closeMenu, icon: 'close-outline', accessibilityLabel: 'Fermer le menu' }}
+                rightAction={{ onPress: closeMenu, icon: 'close-outline', accessibilityLabel: t('Fermer le menu') }}
             />
 
             <ScrollView showsVerticalScrollIndicator={false} style={{ flex: 1 }} contentContainerStyle={s.scrollContent}>
@@ -96,15 +101,15 @@ const SettingScreen = () => {
                             <Text style={[s.roleText, { color: colors.primary }]}>
                                 {user?.roles ? (() => {
                                     const r = Array.isArray(user.roles) ? user.roles[0] : user.roles;
-                                    return typeof r === 'object' ? r?.name || 'Utilisateur' : r;
-                                })() : 'Utilisateur'}
+                                    return typeof r === 'object' ? t(r?.name || 'Utilisateur') : t(r);
+                                })() : t('Utilisateur')}
                             </Text>
                         </View>
                     </View>
                 </View>
 
                 {/* ── Apparence ── */}
-                <SL title="APPARENCE" s={s} pad={PAD} />
+                <SL title={t('APPARENCE')} s={s} pad={PAD} />
                 <View style={[s.themeRow, { marginHorizontal: PAD }]}>
                     <View style={s.themeLeft}>
                         <View style={[s.mIcon, { backgroundColor: colors.primarySoft }]}>
@@ -114,7 +119,7 @@ const SettingScreen = () => {
                             />
                         </View>
                         <View style={s.themeText}>
-                            <Text style={s.mLabel}>{isDarkMode ? 'Mode sombre' : 'Mode clair'}</Text>
+                            <Text style={s.mLabel}>{t(isDarkMode ? 'Mode sombre' : 'Mode clair')}</Text>
                         </View>
                     </View>
                     <Switch
@@ -125,15 +130,32 @@ const SettingScreen = () => {
                     />
                 </View>
 
+                <SL title={t('LANGUE')} s={s} pad={PAD} />
+                <Pressable
+                    style={({ pressed }) => [s.languageRow, { marginHorizontal: PAD }, pressed && s.menuItemPressed]}
+                    onPress={() => setLanguageSheetVisible(true)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${t('Langue')}, ${language === 'fr' ? t('Français') : t('English')}`}
+                >
+                    <View style={[s.mIcon, { backgroundColor: colors.primarySoft }]}>
+                        <Ionicons name="globe-outline" size={scaleSize(19)} color={colors.primary} />
+                    </View>
+                    <View style={s.menuText}>
+                        <Text style={s.mLabel}>{t('Langue')}</Text>
+                        <Text style={s.languageValue}>{language === 'fr' ? t('Français') : t('English')}</Text>
+                    </View>
+                    <Ionicons name="chevron-forward" size={scaleSize(16)} color={colors.textMuted} />
+                </Pressable>
+
                 {menuGroups.map(group => (
                     <View key={group.title}>
-                        <SL title={group.title} s={s} pad={PAD} />
+                        <SL title={t(group.title)} s={s} pad={PAD} />
                         <View style={[s.menuGroup, { marginHorizontal: PAD }]}>
                             {group.items.map((entry, index) => (
                                 <MI
                                     key={entry.route || entry.label}
                                     icon={entry.icon}
-                                    label={entry.label}
+                                    label={t(entry.label)}
                                     onPress={entry.onPress || nav(entry.route)}
                                     danger={entry.danger}
                                     last={index === group.items.length - 1}
@@ -148,6 +170,40 @@ const SettingScreen = () => {
 
                 <View style={{ height: scaleSize(32) }} />
             </ScrollView>
+
+            <Modal
+                visible={languageSheetVisible}
+                transparent
+                animationType="slide"
+                onRequestClose={() => setLanguageSheetVisible(false)}
+                statusBarTranslucent
+            >
+                <Pressable style={s.languageOverlay} onPress={() => setLanguageSheetVisible(false)}>
+                    <Pressable style={s.languageSheet} onPress={event => event.stopPropagation()}>
+                        <View style={s.sheetHandle} />
+                        <Text style={s.languageTitle}>{t('Choisir la langue')}</Text>
+                        {['fr', 'en'].map(option => {
+                            const selected = language === option;
+                            const label = option === 'fr' ? t('Français') : t('English');
+                            return (
+                                <Pressable
+                                    key={option}
+                                    style={({ pressed }) => [s.languageOption, selected && { backgroundColor: colors.primarySoft }, pressed && { opacity: 0.75 }]}
+                                    onPress={async () => {
+                                        await setLanguage(option);
+                                        setLanguageSheetVisible(false);
+                                    }}
+                                    accessibilityRole="radio"
+                                    accessibilityState={{ checked: selected }}
+                                >
+                                    <Text style={[s.languageOptionText, selected && { color: colors.primary, fontWeight: '700' }]}>{label}</Text>
+                                    {selected && <Ionicons name="checkmark" size={scaleSize(20)} color={colors.primary} />}
+                                </Pressable>
+                            );
+                        })}
+                    </Pressable>
+                </Pressable>
+            </Modal>
 
             <Text style={s.version}>Station Maroc · v{version}</Text>
         </SafeAreaView>
@@ -222,6 +278,22 @@ const makeStyles = (colors, scaleSize, scaleFont, isTablet) => StyleSheet.create
     menuText: { flex: 1, justifyContent: 'center' },
     menuItemDivider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
     menuItemPressed: { backgroundColor: colors.surface2 },
+    languageRow: {
+        minHeight: scaleSize(56), flexDirection: 'row', alignItems: 'center', gap: scaleSize(12),
+        backgroundColor: colors.card, borderRadius: scaleSize(12), borderWidth: StyleSheet.hairlineWidth,
+        borderColor: colors.border, paddingHorizontal: scaleSize(12), paddingVertical: scaleSize(10),
+    },
+    languageValue: { fontSize: scaleFont(12), color: colors.textMuted, marginTop: scaleSize(2) },
+    languageOverlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.48)' },
+    languageSheet: {
+        backgroundColor: colors.card, borderTopLeftRadius: scaleSize(24), borderTopRightRadius: scaleSize(24),
+        borderTopWidth: 1, borderColor: colors.border, paddingHorizontal: scaleSize(18),
+        paddingTop: scaleSize(10), paddingBottom: scaleSize(24),
+    },
+    sheetHandle: { width: scaleSize(38), height: scaleSize(4), borderRadius: scaleSize(2), backgroundColor: colors.border, alignSelf: 'center', marginBottom: scaleSize(14) },
+    languageTitle: { fontSize: scaleFont(16), fontWeight: '700', color: colors.text, marginBottom: scaleSize(10) },
+    languageOption: { minHeight: scaleSize(52), flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: scaleSize(12), borderRadius: scaleSize(10) },
+    languageOptionText: { color: colors.text, fontSize: scaleFont(14), fontWeight: '500' },
     mIcon: {
         width: scaleSize(36), height: scaleSize(36), borderRadius: scaleSize(10),
         justifyContent: 'center', alignItems: 'center',

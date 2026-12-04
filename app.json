@@ -39,7 +39,8 @@
         }
       ],
       "@react-native-community/datetimepicker",
-      "expo-secure-store"
+      "expo-secure-store",
+      "expo-localization"
     ],
     "owner": "tahraouiachraf1",
     "ios": {

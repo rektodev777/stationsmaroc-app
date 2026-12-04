@@ -1,7 +1,8 @@
 import React from 'react';
 import { View, Text, StyleSheet, useWindowDimensions } from 'react-native';
 import { LineChart } from 'react-native-gifted-charts';
-import { useAppTheme, scaleSize, scaleFont, isTablet, isLargeTablet } from '../../theme/theme';
+import { useAppTheme, scaleSize, scaleFont } from '../../theme/theme';
+import ChartCardFrame from './ChartCardFrame';
 
 const LineChartCard = ({
   title, data, data2, data3,
@@ -13,9 +14,10 @@ const LineChartCard = ({
   const { colors } = useAppTheme();
   const { width: SW } = useWindowDimensions();
 
-  const padH = scaleSize(isLargeTablet ? 28 : isTablet ? 24 : 16);
-  const chartWidth = SW - padH * 2 - scaleSize(32);
-  const chartH = scaleSize(isLargeTablet ? height * 1.2 : height);
+  const isWide = SW >= 768;
+  const padH = scaleSize(isWide ? 24 : 16);
+  const chartWidth = Math.max(scaleSize(220), SW - padH * 2 - scaleSize(28));
+  const chartH = scaleSize(isWide ? height * 1.12 : height);
 
   const formatData = (arr, lineColor) =>
     arr?.map(d => ({
@@ -23,7 +25,7 @@ const LineChartCard = ({
       label: typeof d.label === 'string' && d.label.length > 10 ? d.label.slice(0, 8) + '..' : d.label,
       dataPointColor: lineColor,
       textColor: colors.textMuted,
-      dataPointText: d.showDataText !== false && showDataPoints ? d.label : undefined,
+      dataPointText: d.showDataText === true && showDataPoints ? d.label : undefined,
     })) || [];
 
   const series1 = formatData(data, color);
@@ -31,9 +33,8 @@ const LineChartCard = ({
   const series3 = data3 ? formatData(data3, color3) : undefined;
 
   return (
-    <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border, marginHorizontal: padH }]}>
-      <Text style={[styles.title, { color: colors.text, fontSize: scaleFont(isTablet ? 17 : 15) }]}>{title}</Text>
-      <View style={styles.chartWrap}>
+    <ChartCardFrame title={title} icon="analytics-outline" marginHorizontal={padH}>
+      <View style={[styles.chartWrap, { backgroundColor: colors.background }]}>
         <LineChart
           data={series1}
           data2={series2}
@@ -49,7 +50,7 @@ const LineChartCard = ({
           xAxisThickness={1}
           xAxisColor={colors.border}
           yAxisTextStyle={{ color: colors.textMuted, fontSize: scaleFont(10) }}
-          xAxisLabelTextStyle={{ color: colors.textMuted, fontSize: scaleFont(9), fontWeight: '500' }}
+          xAxisLabelTextStyle={{ color: colors.textMuted, fontSize: scaleFont(9), fontWeight: '600' }}
           dataPointsColor={color}
           dataPointsColor2={color2}
           dataPointsColor3={color3}
@@ -85,9 +86,9 @@ const LineChartCard = ({
             activatePointersOnLongPress: true,
             autoAdjustPointerLabelPosition: true,
             pointerLabelComponent: items => (
-              <View style={[styles.pointerLabel, { backgroundColor: colors.text }]}>
+              <View style={[styles.pointerLabel, { backgroundColor: colors.card, borderColor: colors.border }]}>
                 {items.map((item, i) => (
-                  <Text key={i} style={[styles.pointerText, { color: colors.card, fontSize: scaleFont(11) }]}>
+                  <Text key={i} style={[styles.pointerText, { color: colors.text, fontSize: scaleFont(11) }]}>
                     {formatTooltip ? formatTooltip(item.value) : item.value}{yAxisSuffix}
                   </Text>
                 ))}
@@ -101,39 +102,27 @@ const LineChartCard = ({
           {legendLabels.map((label, i) => (
             <View key={i} style={styles.legendItem}>
               <View style={[styles.legendDot, { backgroundColor: [color, color2, color3][i] || color }]} />
-              <Text style={[styles.legendText, { color: colors.textSecondary, fontSize: scaleFont(isTablet ? 13 : 12) }]}>{label}</Text>
+              <Text style={[styles.legendText, { color: colors.textSecondary, fontSize: scaleFont(isWide ? 13 : 11) }]} numberOfLines={2}>{label}</Text>
             </View>
           ))}
         </View>
       )}
-    </View>
+    </ChartCardFrame>
   );
 };
 
 const styles = StyleSheet.create({
-  card: {
-    marginBottom: scaleSize(16),
-    borderRadius: scaleSize(14),
-    borderWidth: 1,
-    padding: scaleSize(16),
-    elevation: 2,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.06,
-    shadowRadius: 6,
-  },
-  title: { fontWeight: '700', marginBottom: scaleSize(16) },
-  chartWrap: { alignItems: 'center' },
+  chartWrap: { alignItems: 'center', borderRadius: scaleSize(12), paddingVertical: scaleSize(6), overflow: 'hidden' },
   legend: {
     flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center',
-    marginTop: scaleSize(12), gap: scaleSize(16),
+    marginTop: scaleSize(12), gap: scaleSize(10),
   },
-  legendItem: { flexDirection: 'row', alignItems: 'center', gap: scaleSize(6) },
-  legendDot: { width: scaleSize(10), height: scaleSize(10), borderRadius: scaleSize(5) },
-  legendText: { fontWeight: '500' },
+  legendItem: { flexDirection: 'row', alignItems: 'center', gap: scaleSize(6), maxWidth: '48%' },
+  legendDot: { width: scaleSize(8), height: scaleSize(8), borderRadius: scaleSize(4) },
+  legendText: { fontWeight: '600', flexShrink: 1 },
   pointerLabel: {
-    borderRadius: scaleSize(8), paddingHorizontal: scaleSize(10),
-    paddingVertical: scaleSize(6), alignItems: 'center',
+    borderRadius: scaleSize(10), borderWidth: 1, paddingHorizontal: scaleSize(10),
+    paddingVertical: scaleSize(7), alignItems: 'center', elevation: 2,
   },
   pointerText: { fontWeight: '600', lineHeight: scaleFont(16) },
 });

@@ -9,10 +9,12 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAppTheme } from '../../theme/theme';
 import { useAuth } from '../../context/AuthContext';
 import { img } from '../../constants';
+import { useTranslation } from 'react-i18next';
 
 const LoginScreen = () => {
     const { colors, scaleSize, scaleFont, isTablet, isDarkMode } = useAppTheme();
     const { login } = useAuth();
+    const { t } = useTranslation();
     const { height } = useWindowDimensions();
 
     const [form, setForm] = useState({ email: '', password: '', secureText: true });
@@ -35,7 +37,7 @@ const LoginScreen = () => {
 
     const handleLogin = async () => {
         Keyboard.dismiss();
-        if (!form.email || !form.password) { setError('Veuillez remplir tous les champs'); shake(); return; }
+        if (!form.email || !form.password) { setError(t('Veuillez remplir tous les champs')); shake(); return; }
         setLoading(true); setError('');
         try {
             await login(form.email, form.password);
@@ -74,27 +76,27 @@ const LoginScreen = () => {
                         <View style={s.brandBlock}>
                             <Image source={img.logo} style={s.logoImg} resizeMode="contain" accessibilityLabel="Logo Stations Maroc" />
                             <Text style={s.brandTitle}>Stations Maroc</Text>
-                            <Text style={s.brandSubtitle}>Votre gestion, en toute simplicité.</Text>
+                            <Text style={s.brandSubtitle}>{t('Votre gestion, en toute simplicité.')}</Text>
                         </View>
 
                         <Animated.View style={[s.formPanel, { transform: [{ translateX: shakeAnim }] }]}>
-                            <Text style={s.formTitle}>Connexion</Text>
-                            <Text style={s.formSub}>Accédez à votre espace de gestion.</Text>
+                            <Text style={s.formTitle}>{t('Connexion')}</Text>
+                            <Text style={s.formSub}>{t('Accédez à votre espace de gestion.')}</Text>
 
                             {!!error && (
                                 <View style={s.errBox} accessibilityRole="alert" accessibilityLiveRegion="polite">
                                     <Ionicons name="alert-circle-outline" size={scaleSize(17)} color={colors.danger} />
-                                    <Text style={s.errText}>{error}</Text>
+                                    <Text style={s.errText}>{t(error)}</Text>
                                 </View>
                             )}
 
                             <View style={s.fieldWrap}>
-                                <Text style={s.fieldLabel}>Adresse email</Text>
+                                <Text style={s.fieldLabel}>{t('Adresse email')}</Text>
                                 <View style={[s.inputBox, { borderColor: !form.email && error ? colors.danger : focusedField === 'email' ? colors.primary : colors.border }]}>
                                     <Ionicons name="mail-outline" size={scaleSize(19)} color={focusedField === 'email' ? colors.primary : colors.textMuted} style={s.inputIcon} />
                                     <TextInput
                                         style={[s.input, { color: colors.text }]}
-                                        placeholder="Votre adresse email"
+                                        placeholder={t('Votre adresse email')}
                                         placeholderTextColor={colors.textMuted}
                                         keyboardType="email-address"
                                         autoCapitalize="none"
@@ -102,7 +104,7 @@ const LoginScreen = () => {
                                         autoComplete="email"
                                         textContentType="emailAddress"
                                         returnKeyType="next"
-                                        accessibilityLabel="Adresse email"
+                                        accessibilityLabel={t('Adresse email')}
                                         value={form.email}
                                         onChangeText={v => set('email', v)}
                                         onFocus={() => setFocusedField('email')}
@@ -113,13 +115,13 @@ const LoginScreen = () => {
                             </View>
 
                             <View style={s.fieldWrap}>
-                                <Text style={s.fieldLabel}>Mot de passe</Text>
+                                <Text style={s.fieldLabel}>{t('Mot de passe')}</Text>
                                 <View style={[s.inputBox, { borderColor: !form.password && error ? colors.danger : focusedField === 'password' ? colors.primary : colors.border }]}>
                                     <Ionicons name="lock-closed-outline" size={scaleSize(19)} color={focusedField === 'password' ? colors.primary : colors.textMuted} style={s.inputIcon} />
                                     <TextInput
                                         ref={passwordRef}
                                         style={[s.input, { color: colors.text }]}
-                                        placeholder="Votre mot de passe"
+                                        placeholder={t('Votre mot de passe')}
                                         placeholderTextColor={colors.textMuted}
                                         secureTextEntry={form.secureText}
                                         autoCapitalize="none"
@@ -127,7 +129,7 @@ const LoginScreen = () => {
                                         autoComplete="current-password"
                                         textContentType="password"
                                         returnKeyType="done"
-                                        accessibilityLabel="Mot de passe"
+                                        accessibilityLabel={t('Mot de passe')}
                                         value={form.password}
                                         onChangeText={v => set('password', v)}
                                         onFocus={() => setFocusedField('password')}
@@ -136,7 +138,7 @@ const LoginScreen = () => {
                                     />
                                     <TouchableOpacity
                                         accessibilityRole="button"
-                                        accessibilityLabel={form.secureText ? 'Afficher le mot de passe' : 'Masquer le mot de passe'}
+                                        accessibilityLabel={t(form.secureText ? 'Afficher le mot de passe' : 'Masquer le mot de passe')}
                                         onPress={togglePasswordVisibility}
                                         style={s.eyeBtn}
                                         hitSlop={{ top: 8, right: 8, bottom: 8, left: 8 }}
@@ -155,17 +157,17 @@ const LoginScreen = () => {
                                     disabled={loading}
                                     activeOpacity={0.9}
                                     accessibilityRole="button"
-                                    accessibilityLabel={loading ? 'Connexion en cours' : 'Se connecter'}
+                                    accessibilityLabel={t(loading ? 'Connexion en cours...' : 'Se connecter')}
                                     accessibilityState={{ disabled: loading, busy: loading }}
                                 >
                                     {loading ? (
                                         <View style={s.btnInner}>
                                             <ActivityIndicator color="#fff" />
-                                            <Text style={s.btnText}>Connexion en cours...</Text>
+                                            <Text style={s.btnText}>{t('Connexion en cours...')}</Text>
                                         </View>
                                     ) : (
                                         <View style={s.btnInner}>
-                                            <Text style={s.btnText}>Se connecter</Text>
+                                            <Text style={s.btnText}>{t('Se connecter')}</Text>
                                             <Ionicons name="arrow-forward" size={scaleSize(18)} color="#fff" />
                                         </View>
                                     )}
@@ -176,7 +178,7 @@ const LoginScreen = () => {
                         <View style={s.footer}>
                             <View style={s.footerRow}>
                                 <Ionicons name="shield-checkmark-outline" size={scaleSize(15)} color={colors.textMuted} />
-                                <Text style={s.footerText}>Accès réservé aux utilisateurs autorisés</Text>
+                                <Text style={s.footerText}>{t('Accès réservé aux utilisateurs autorisés')}</Text>
                             </View>
                             <Text style={s.copyright}>© {new Date().getFullYear()} Stations Maroc</Text>
                         </View>

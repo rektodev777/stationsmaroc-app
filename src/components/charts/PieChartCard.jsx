@@ -1,17 +1,20 @@
 import React from 'react';
 import { View, Text, StyleSheet, useWindowDimensions } from 'react-native';
 import { PieChart } from 'react-native-gifted-charts';
-import { useAppTheme, scaleSize, scaleFont, isTablet, isLargeTablet } from '../../theme/theme';
+import { useAppTheme, scaleSize, scaleFont } from '../../theme/theme';
+import ChartCardFrame from './ChartCardFrame';
 
-const PieChartCard = ({ title, data, donut = true, radius, showLegend = true }) => {
+const PieChartCard = ({ title, data, donut = true, radius, showLegend = true, cardWidth }) => {
   const { colors } = useAppTheme();
   const { width: SW } = useWindowDimensions();
 
-  const padH = scaleSize(isLargeTablet ? 28 : isTablet ? 24 : 16);
-  const usableW = SW - padH * 2 - scaleSize(32);
-  const chartRadius = radius || scaleSize(isLargeTablet ? 120 : isTablet ? 100 : 80);
+  const isWide = SW >= 768;
+  const padH = scaleSize(isWide ? 24 : 16);
+  const usableW = cardWidth ? cardWidth - scaleSize(28) : SW - padH * 2 - scaleSize(28);
+  const chartRadius = radius || Math.min(scaleSize(isWide ? 112 : 82), Math.max(scaleSize(58), (usableW - scaleSize(20)) / 2));
 
-  const total = data?.reduce((sum, d) => sum + (d.value || 0), 0) || 1;
+  const totalValue = data?.reduce((sum, d) => sum + (Number(d.value) || 0), 0) || 0;
+  const total = totalValue || 1;
 
   const chartData = data?.map(d => ({
     ...d,
@@ -22,24 +25,31 @@ const PieChartCard = ({ title, data, donut = true, radius, showLegend = true }) 
   })) || [];
 
   return (
-    <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border, marginHorizontal: padH }]}>
-      <Text style={[styles.title, { color: colors.text, fontSize: scaleFont(isTablet ? 17 : 15) }]}>{title}</Text>
-      <View style={styles.chartWrap}>
+    <ChartCardFrame title={title} icon="pie-chart-outline" marginHorizontal={padH} width={cardWidth}>
+      <View style={[styles.chartWrap, { backgroundColor: colors.background }]}>
         <PieChart
           data={chartData}
           donut={donut}
           radius={chartRadius}
-          innerRadius={donut ? scaleSize(isTablet ? 60 : 45) : 0}
+          innerRadius={donut ? Math.min(scaleSize(isWide ? 58 : 45), chartRadius * 0.58) : 0}
           innerCircleColor={colors.card}
           showText
           textColor={colors.text}
           fontWeight="700"
-          fontSize={scaleFont(isTablet ? 13 : 11)}
+          fontSize={scaleFont(isWide ? 12 : 10)}
           showTextBackground
           textBackgroundColor={colors.card}
           textBackgroundRadius={scaleSize(8)}
           focusOnPress
           labelsPosition="outward"
+          centerLabelComponent={donut ? () => (
+            <View style={styles.centerLabel}>
+              <Text style={[styles.centerValue, { color: colors.text, fontSize: scaleFont(14) }]} numberOfLines={1} adjustsFontSizeToFit>
+                {Math.round(totalValue).toLocaleString('fr-FR')}
+              </Text>
+              <Text style={[styles.centerCaption, { color: colors.textMuted, fontSize: scaleFont(9) }]}>Total</Text>
+            </View>
+          ) : undefined}
         />
       </View>
       {showLegend && (
@@ -47,38 +57,29 @@ const PieChartCard = ({ title, data, donut = true, radius, showLegend = true }) 
           {data?.map((d, i) => (
             <View key={i} style={styles.legendItem}>
               <View style={[styles.legendDot, { backgroundColor: d.color || '#ccc' }]} />
-              <Text style={[styles.legendText, { color: colors.textSecondary, fontSize: scaleFont(isTablet ? 13 : 11) }]} numberOfLines={1}>
-                {d.label || d.text} ({d.value})
+              <Text style={[styles.legendText, { color: colors.textSecondary, fontSize: scaleFont(isWide ? 12 : 10) }]} numberOfLines={2}>
+                {d.label || d.text} · {d.value} ({Math.round((Number(d.value) || 0) / total * 100)}%)
               </Text>
             </View>
           ))}
         </View>
       )}
-    </View>
+    </ChartCardFrame>
   );
 };
 
 const styles = StyleSheet.create({
-  card: {
-    marginBottom: scaleSize(16),
-    borderRadius: scaleSize(14),
-    borderWidth: 1,
-    padding: scaleSize(16),
-    elevation: 2,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.06,
-    shadowRadius: 6,
-  },
-  title: { fontWeight: '700', marginBottom: scaleSize(16) },
-  chartWrap: { alignItems: 'center' },
+  chartWrap: { alignItems: 'center', borderRadius: scaleSize(12), paddingVertical: scaleSize(8), overflow: 'hidden' },
+  centerLabel: { alignItems: 'center', justifyContent: 'center', maxWidth: scaleSize(64) },
+  centerValue: { fontWeight: '800', fontVariant: ['tabular-nums'] },
+  centerCaption: { fontWeight: '600', marginTop: scaleSize(1) },
   legend: {
-    flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center',
-    marginTop: scaleSize(12), gap: scaleSize(12),
+    flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-start',
+    marginTop: scaleSize(12), gap: scaleSize(8),
   },
-  legendItem: { flexDirection: 'row', alignItems: 'center', gap: scaleSize(6), maxWidth: '45%' },
-  legendDot: { width: scaleSize(10), height: scaleSize(10), borderRadius: scaleSize(5) },
-  legendText: { fontWeight: '500', flexShrink: 1 },
+  legendItem: { flexDirection: 'row', alignItems: 'center', gap: scaleSize(6), maxWidth: '100%', backgroundColor: 'transparent' },
+  legendDot: { width: scaleSize(8), height: scaleSize(8), borderRadius: scaleSize(4) },
+  legendText: { fontWeight: '600', flexShrink: 1 },
 });
 
 export default PieChartCard;

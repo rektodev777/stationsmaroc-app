@@ -5,6 +5,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme, scaleSize, scaleFont } from '../theme/theme';
+import { useTranslation } from 'react-i18next';
 
 const ConfirmDeleteModal = ({
     visible, onCancel, onConfirm,
@@ -18,6 +19,7 @@ const ConfirmDeleteModal = ({
     confirmText = 'Supprimer',
 }) => {
     const { colors, isDarkMode } = useAppTheme();
+    const { t } = useTranslation();
     const { width } = useWindowDimensions();
     const [isDeleting, setIsDeleting] = useState(false);
     const deleteLock = useRef(false);
@@ -45,9 +47,9 @@ const ConfirmDeleteModal = ({
                         <Ionicons name="trash-outline" size={scaleSize(32)} color={colors.danger} />
                     </View>
 
-                    <Text style={styles.title}>{title}</Text>
+                    <Text style={styles.title}>{t(title)}</Text>
                     <Text style={styles.message}>
-                        {description || (itemName ? `Voulez-vous supprimer « ${itemName} » ?` : 'Êtes-vous sûr de vouloir supprimer cet élément ?')}
+                        {description || (itemName ? t('Voulez-vous supprimer « {{itemName}} » ?', { itemName }) : t('Êtes-vous sûr de vouloir supprimer cet élément ?'))}
                     </Text>
 
                     {summary ? (
@@ -60,7 +62,7 @@ const ConfirmDeleteModal = ({
                     {warningText ? (
                         <View style={styles.warningRow}>
                             <Ionicons name="alert-circle-outline" size={scaleSize(15)} color={colors.danger} />
-                            <Text style={styles.warningText}>{warningText}</Text>
+                            <Text style={styles.warningText}>{t(warningText)}</Text>
                         </View>
                     ) : null}
 
@@ -79,7 +81,7 @@ const ConfirmDeleteModal = ({
                             disabled={isDeleting}
                             accessibilityRole="button"
                         >
-                            <Text style={[styles.btnText, { color: colors.text }]}>{cancelText}</Text>
+                            <Text style={[styles.btnText, { color: colors.text }]}>{t(cancelText)}</Text>
                         </TouchableOpacity>
 
                         {/* Supprimer */}
@@ -92,7 +94,7 @@ const ConfirmDeleteModal = ({
                         >
                             {isDeleting
                                 ? <ActivityIndicator color="#fff" size="small" />
-                                : <Text style={[styles.btnText, { color: '#fff' }]}>{confirmText}</Text>
+                                : <Text style={[styles.btnText, { color: '#fff' }]}>{t(confirmText)}</Text>
                             }
                         </TouchableOpacity>
                     </View>

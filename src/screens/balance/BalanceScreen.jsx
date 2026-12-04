@@ -8,10 +8,15 @@ import { TRANSACTION_NATURES } from '../../constants';
 import { useAppTheme, scaleSize, scaleFont } from '../../theme/theme';
 import ListSkeleton from '../../components/ListSkeleton';
 import BalanceCarousel from '../../components/BalanceCarousel';
+import { useLanguage } from '../../context/LanguageContext';
+import { formatNumber } from '../../i18n';
+import { useTranslation } from 'react-i18next';
 
 const BalanceScreen = () => {
     const navigation = useNavigation();
     const { colors, globalStyles } = useAppTheme();
+    const { language } = useLanguage();
+    const { t } = useTranslation();
     const scrollY = useRef(new Animated.Value(0)).current;
 
     const [balance, setBalance] = useState(null);
@@ -19,13 +24,13 @@ const BalanceScreen = () => {
     const [searchText, setSearchText] = useState('');
     const [refreshing, setRefreshing] = useState(false);
 
-    const fmt = v => parseFloat(v || 0).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+    const fmt = v => formatNumber(v, language);
 
     const groupByMonth = (list) => {
         const grouped = {};
         list.forEach(d => {
             const date = new Date(d.date);
-            const key = date.toLocaleDateString('fr-FR', { year: 'numeric', month: 'long' }).toUpperCase();
+            const key = date.toLocaleDateString(language === 'en' ? 'en-US' : 'fr-FR', { year: 'numeric', month: 'long' }).toUpperCase();
             if (!grouped[key]) grouped[key] = [];
             grouped[key].push(d);
         });
@@ -42,7 +47,7 @@ const BalanceScreen = () => {
             )
             : [...details].sort((a, b) => new Date(b.date) - new Date(a.date));
         return groupByMonth(matching);
-    }, [balance, searchText]);
+    }, [balance, searchText, language]);
 
     const fetchData = useCallback(async (showLoader = true) => {
         try {
@@ -50,7 +55,7 @@ const BalanceScreen = () => {
             const data = await getBalance(navigation);
             setBalance(data);
         } catch {
-            Alert.alert('Erreur', 'Impossible de charger la balance.');
+            Alert.alert(t('Erreur'), t('Impossible de charger la balance.'));
         } finally {
             setLoading(false);
             setRefreshing(false);
@@ -84,7 +89,7 @@ const BalanceScreen = () => {
 
         const date = new Date(item.date);
         const day = date.getDate().toString().padStart(2, '0');
-        const month = date.toLocaleDateString('fr-FR', { month: 'short' }).toUpperCase();
+        const month = date.toLocaleDateString(language === 'en' ? 'en-US' : 'fr-FR', { month: 'short' }).toUpperCase();
         const isDebit = item.transaction_type === 'debit';
         const nature = TRANSACTION_NATURES.find(n => n.value === item.transaction_nature);
 
@@ -103,7 +108,7 @@ const BalanceScreen = () => {
                     </Text>
                     <View style={[s.naturePill, { backgroundColor: isDebit ? colors.dangerSoft : colors.successSoft }]}>
                         <Text style={[s.natureText, { color: isDebit ? colors.danger : colors.success }]}>
-                            {nature ? nature.label : item.transaction_nature}
+                            {t(nature ? nature.label : item.transaction_nature)}
                         </Text>
                     </View>
                 </View>
@@ -129,9 +134,9 @@ const BalanceScreen = () => {
             {/* ── Summary bar ── */}
             <View style={s.summaryBar}>
                 {[
-                    { label: 'Entrées', val: balance?.total_credit, icon: 'arrow-down-outline', color: colors.success },
-                    { label: 'Sorties', val: balance?.total_debit, icon: 'arrow-up-outline', color: colors.danger },
-                    { label: 'Transactions', val: balance?.details?.length || 0, icon: 'swap-horizontal-outline', color: colors.primary, isCount: true },
+                    { label: t('Entrées'), val: balance?.total_credit, icon: 'arrow-down-outline', color: colors.success },
+                    { label: t('Sorties'), val: balance?.total_debit, icon: 'arrow-up-outline', color: colors.danger },
+                    { label: t('Transactions'), val: balance?.details?.length || 0, icon: 'swap-horizontal-outline', color: colors.primary, isCount: true },
                 ].map(st => (
                     <View key={st.label} style={s.summaryItem}>
                         <View style={[s.summaryIcon, { backgroundColor: st.color + '15' }]}>
@@ -150,7 +155,7 @@ const BalanceScreen = () => {
                 <Ionicons name="search-outline" size={scaleSize(16)} color={colors.textMuted} style={{ marginRight: scaleSize(8) }} />
                 <TextInput
                     style={[s.searchInput, { color: colors.text }]}
-                    placeholder="Rechercher une transaction..."
+                    placeholder={t('Rechercher une transaction...')}
                     placeholderTextColor={colors.textMuted}
                     value={searchText}
                     onChangeText={handleSearch}
@@ -187,8 +192,8 @@ const BalanceScreen = () => {
                             <View style={[s.emptyIcon, { backgroundColor: colors.primarySoft }]}>
                                 <MaterialCommunityIcons name="bank-off-outline" size={scaleSize(34)} color={colors.primary} />
                             </View>
-                            <Text style={s.emptyTitle}>{searchText ? 'Aucun résultat' : 'Aucune transaction'}</Text>
-                            <Text style={s.emptySub}>{searchText ? 'Essayez un autre terme' : 'Les transactions apparaîtront ici'}</Text>
+                            <Text style={s.emptyTitle}>{searchText ? t('Aucun résultat') : t('Aucune transaction')}</Text>
+                            <Text style={s.emptySub}>{searchText ? t('Essayez un autre terme') : t('Les transactions apparaîtront ici')}</Text>
                         </View>
                     )}
                     contentContainerStyle={[
