@@ -49,12 +49,12 @@ const emptyStateStyles = (colors, scaleSize, scaleFont) => StyleSheet.create({
         justifyContent: 'center',
         alignItems: 'center',
         paddingHorizontal: scaleSize(32),
-        minHeight: scaleSize(500),
+        minHeight: scaleSize(300),
     },
     iconContainer: {
-        width: scaleSize(80),
-        height: scaleSize(80),
-        borderRadius: scaleSize(40),
+        width: scaleSize(64),
+        height: scaleSize(64),
+        borderRadius: scaleSize(20),
         justifyContent: 'center',
         alignItems: 'center',
         marginBottom: scaleSize(16),
@@ -359,12 +359,13 @@ const StatisticsScreen = () => {
                     {renderStatCard('Qté vendue', safeStats.quantiteVenteTotale, CHART_COLORS.blue, 'cube-outline', false)}
                 </View>
 
-                <View style={isTablet ? s.pieRow : null}>
+                <View style={screenWidth >= 768 ? s.pieRow : null}>
                     {pieData1.length > 0 && (
                         <PieChartCard
                             title="Top ventes - Configurables"
                             data={pieData1}
                             donut
+                            cardWidth={screenWidth >= 768 ? screenWidth / 2 - scaleSize(48) : undefined}
                         />
                     )}
                     {pieData2.length > 0 && (
@@ -372,6 +373,7 @@ const StatisticsScreen = () => {
                             title="Top ventes - Non configurables"
                             data={pieData2}
                             donut
+                            cardWidth={screenWidth >= 768 ? screenWidth / 2 - scaleSize(48) : undefined}
                         />
                     )}
                 </View>
@@ -553,27 +555,39 @@ const StatisticsScreen = () => {
                 }
                 contentContainerStyle={{ paddingBottom: scaleSize(40) }}
             >
-                <View style={s.summaryBar}>
-                    <View style={s.summaryItem}>
-                        <Text style={[s.summaryVal, { color: colors.success }]}>
-                            {fmt(safeStats.totalVentes)}
-                        </Text>
-                        <Text style={s.summaryLabel}>Ventes</Text>
+                <View style={s.summarySection}>
+                    <View style={s.sectionHeader}>
+                        <View>
+                            <Text style={s.sectionEyebrow}>INDICATEURS</Text>
+                            <Text style={s.sectionTitle}>Résumé financier</Text>
+                        </View>
+                        <View style={s.sectionIcon}>
+                            <Ionicons name="stats-chart-outline" size={scaleSize(18)} color={colors.primary} />
+                        </View>
                     </View>
-                    <View style={s.summaryDivider} />
-                    <View style={s.summaryItem}>
-                        <Text style={[s.summaryVal, { color: colors.danger }]}>
-                            {fmt(safeStats.totalAchats)}
-                        </Text>
-                        <Text style={s.summaryLabel}>Achats</Text>
+                    <View style={s.summaryBar}>
+                        {[
+                            { label: 'Ventes', value: safeStats.totalVentes, color: colors.success, icon: 'trending-up-outline' },
+                            { label: 'Achats', value: safeStats.totalAchats, color: colors.danger, icon: 'cart-outline' },
+                            { label: 'Différence', value: n(safeStats.totalCredit) - n(safeStats.totalDebit), color: colors.warning, icon: 'swap-horizontal-outline' },
+                        ].map(metric => (
+                            <View key={metric.label} style={s.summaryCard}>
+                                <View style={[s.summaryIcon, { backgroundColor: metric.color + '18' }]}>
+                                    <Ionicons name={metric.icon} size={scaleSize(15)} color={metric.color} />
+                                </View>
+                                <Text style={[s.summaryVal, { color: metric.color }]} numberOfLines={1} adjustsFontSizeToFit>
+                                    {fmt(metric.value)}
+                                </Text>
+                                <Text style={s.summaryLabel} numberOfLines={1}>{metric.label}</Text>
+                                <Text style={s.summaryCurrency}>MAD</Text>
+                            </View>
+                        ))}
                     </View>
-                    <View style={s.summaryDivider} />
-                    <View style={s.summaryItem}>
-                        <Text style={[s.summaryVal, { color: colors.warning }]}>
-                            {fmt(n(safeStats.totalCredit) - n(safeStats.totalDebit))}
-                        </Text>
-                        <Text style={s.summaryLabel}>Différence</Text>
-                    </View>
+                </View>
+
+                <View style={s.moduleHeading}>
+                    <Text style={s.sectionTitle}>Analyse par module</Text>
+                    <Text style={s.sectionHint}>Choisissez les données à explorer</Text>
                 </View>
 
                 <ScrollView
@@ -616,29 +630,37 @@ const makeStyles = (colors, scaleSize, scaleFont, isTablet, SW) => {
         loader: { flex: 1, justifyContent: 'center', alignItems: 'center' },
 
         summaryBar: {
-            flexDirection: 'row', backgroundColor: colors.card,
-            borderBottomWidth: 1, borderBottomColor: colors.border,
-            paddingVertical: scaleSize(12),
+            flexDirection: 'row', gap: scaleSize(9),
         },
-        summaryItem: { flex: 1, alignItems: 'center' },
-        summaryVal: { fontSize: scaleFont(isTablet ? 17 : 15), fontWeight: '800' },
-        summaryLabel: { fontSize: scaleFont(isTablet ? 11 : 10), color: colors.textMuted, marginTop: scaleSize(2) },
-        summaryDivider: { width: 1, backgroundColor: colors.border, marginVertical: scaleSize(4) },
+        summarySection: { paddingHorizontal: PAD, paddingTop: scaleSize(16), paddingBottom: scaleSize(8) },
+        sectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: scaleSize(11) },
+        sectionEyebrow: { color: colors.primary, fontSize: scaleFont(10), lineHeight: scaleFont(14), fontWeight: '700', letterSpacing: 0.7 },
+        sectionTitle: { color: colors.text, fontSize: scaleFont(16), fontWeight: '700', marginTop: scaleSize(2) },
+        sectionIcon: { width: scaleSize(38), height: scaleSize(38), borderRadius: scaleSize(11), alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primarySoft },
+        summaryCard: {
+            flex: 1, minWidth: 0, minHeight: scaleSize(112),
+            backgroundColor: colors.card, borderRadius: scaleSize(14),
+            borderWidth: 1, borderColor: colors.border, padding: scaleSize(10),
+        },
+        summaryIcon: { width: scaleSize(28), height: scaleSize(28), borderRadius: scaleSize(9), alignItems: 'center', justifyContent: 'center', marginBottom: scaleSize(7) },
+        summaryVal: { fontSize: scaleFont(14), fontWeight: '800', fontVariant: ['tabular-nums'] },
+        summaryLabel: { fontSize: scaleFont(10), color: colors.textMuted, fontWeight: '600', marginTop: scaleSize(3) },
+        summaryCurrency: { position: 'absolute', top: scaleSize(16), right: scaleSize(10), color: colors.textMuted, fontSize: scaleFont(9), fontWeight: '700' },
+        moduleHeading: { paddingHorizontal: PAD, paddingTop: scaleSize(12), paddingBottom: scaleSize(2) },
+        sectionHint: { color: colors.textMuted, fontSize: scaleFont(12), marginTop: scaleSize(3) },
 
         tabRow: {
-            flexDirection: 'row', backgroundColor: colors.card,
-            paddingHorizontal: PAD, paddingVertical: scaleSize(10),
-            gap: scaleSize(8), borderBottomWidth: 1, borderBottomColor: colors.border,
+            flexDirection: 'row', paddingHorizontal: PAD, paddingVertical: scaleSize(10), gap: scaleSize(8),
         },
         tab: {
             flexDirection: 'row', alignItems: 'center', gap: scaleSize(5),
-            paddingHorizontal: scaleSize(isTablet ? 16 : 12),
-            paddingVertical: scaleSize(isTablet ? 10 : 8),
-            borderRadius: scaleSize(10), backgroundColor: colors.surface2,
+            paddingHorizontal: scaleSize(isTablet ? 16 : 13),
+            paddingVertical: scaleSize(isTablet ? 10 : 9),
+            borderRadius: scaleSize(20), backgroundColor: colors.card,
             borderWidth: 1, borderColor: colors.border,
         },
         tabActive: { backgroundColor: colors.primary, borderColor: colors.primary },
-        tabText: { fontSize: scaleFont(isTablet ? 13 : 12), fontWeight: '600', color: colors.textMuted },
+        tabText: { fontSize: scaleFont(isTablet ? 13 : 12), fontWeight: '600', color: colors.textSecondary },
         tabTextActive: { color: '#fff' },
 
         subTabRow: {

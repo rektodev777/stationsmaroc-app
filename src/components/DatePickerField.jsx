@@ -4,16 +4,20 @@ import DateTimePicker from '@react-native-community/datetimepicker';
 import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme, scaleSize, scaleFont } from '../theme/theme';
 import ReadOnlyField from './ReadOnlyField';
+import { useTranslation } from 'react-i18next';
+import { useLanguage } from '../context/LanguageContext';
 
 const DatePickerField = ({ value, onChange, readOnly = false, icon = 'calendar-outline' }) => {
     const { colors } = useAppTheme();
+    const { t } = useTranslation();
+    const { language } = useLanguage();
     const [show, setShow] = useState(false);
     const [iosDate, setIosDate] = useState(value ? new Date(value + 'T00:00:00') : new Date());
 
     const date = value ? new Date(value + 'T00:00:00') : new Date();
     const displayDate = value
-        ? new Date(value + 'T00:00:00').toLocaleDateString('fr-FR')
-        : 'Sélectionner une date';
+        ? new Date(value + 'T00:00:00').toLocaleDateString(language === 'en' ? 'en-US' : 'fr-FR')
+        : t('Sélectionner une date');
 
     const handleChange = (event, selectedDate) => {
         if (Platform.OS === 'android') {
@@ -54,13 +58,13 @@ const DatePickerField = ({ value, onChange, readOnly = false, icon = 'calendar-o
                 </Text>
             </TouchableOpacity>
             {show && Platform.OS === 'android' && (
-                <DateTimePicker value={date} mode="date" display="default" onChange={handleChange} />
+                <DateTimePicker value={date} mode="date" display="default" locale={language === 'en' ? 'en-US' : 'fr-FR'} onChange={handleChange} />
             )}
             {show && Platform.OS === 'ios' && (
                 <View style={s.iosContainer}>
                     <View style={s.iosHeader}>
                         <TouchableOpacity onPress={() => setShow(false)}>
-                            <Text style={[s.iosBtn, { color: colors.textMuted }]}>Annuler</Text>
+                            <Text style={[s.iosBtn, { color: colors.textMuted }]}>{t('Annuler')}</Text>
                         </TouchableOpacity>
                         <TouchableOpacity onPress={confirmIos}>
                             <Text style={[s.iosBtn, { color: colors.primary }]}>OK</Text>
@@ -70,6 +74,7 @@ const DatePickerField = ({ value, onChange, readOnly = false, icon = 'calendar-o
                         value={iosDate}
                         mode="date"
                         display="spinner"
+                        locale={language === 'en' ? 'en-US' : 'fr-FR'}
                         onChange={handleChange}
                     />
                 </View>

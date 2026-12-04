@@ -3,11 +3,14 @@ import { ScrollView, StyleSheet, Text, TouchableOpacity, View, useWindowDimensio
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useAppTheme, scaleSize, scaleFont } from '../theme/theme';
-
-const formatAmount = value => parseFloat(value || 0).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+import { useLanguage } from '../context/LanguageContext';
+import { formatNumber } from '../i18n';
+import { useTranslation } from 'react-i18next';
 
 const BalanceCarousel = ({ bankBalance, cashBalance, visible = true, onCardPress }) => {
     const { colors, isTablet } = useAppTheme();
+    const { language } = useLanguage();
+    const { t } = useTranslation();
     const { width } = useWindowDimensions();
     const [activeCard, setActiveCard] = useState(0);
     const cardWidth = isTablet ? width * 0.42 : width * 0.76;
@@ -38,7 +41,7 @@ const BalanceCarousel = ({ bankBalance, cashBalance, visible = true, onCardPress
                     onPress={() => onCardPress?.(card, index)}
                     activeOpacity={0.92}
                     accessibilityRole={onCardPress ? 'button' : undefined}
-                    accessibilityLabel={`${card.label}, ${visible ? formatAmount(card.value) + ' MAD' : 'montant masqué'}`}
+                    accessibilityLabel={`${t(card.label)}, ${visible ? formatNumber(card.value, language) + ' MAD' : t('montant masqué')}`}
                 >
                     <LinearGradient
                         colors={[colors.heroBase, colors.heroDark]}
@@ -55,12 +58,12 @@ const BalanceCarousel = ({ bankBalance, cashBalance, visible = true, onCardPress
                         </View>
                         <View style={styles.currencyBadge}><Text style={styles.currencyText}>MAD</Text></View>
                     </View>
-                    <Text style={styles.subtitle}>{card.sub}</Text>
+                    <Text style={styles.subtitle}>{t(card.sub)}</Text>
                     <Text style={styles.amount} numberOfLines={1} adjustsFontSizeToFit>
-                        {visible ? formatAmount(card.value) : '••••••'}
+                        {visible ? formatNumber(card.value, language) : '••••••'}
                     </Text>
                     <View style={styles.cardBottom}>
-                        <Text style={styles.name}>{card.label}</Text>
+                        <Text style={styles.name}>{t(card.label)}</Text>
                         <View style={styles.pagination}>
                             {cards.map((dot, dotIndex) => (
                                 <View key={dot.label} style={[styles.dot, activeCard === dotIndex && styles.dotActive]} />

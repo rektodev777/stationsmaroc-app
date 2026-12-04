@@ -3,9 +3,11 @@ import { Modal, View, TouchableOpacity, Text, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppTheme, scaleSize, scaleFont } from '../theme/theme';
+import { useTranslation } from 'react-i18next';
 
 const OptionsModal = ({ visible, onClose, onView, onEdit, onDelete, title = 'Actions', subtitle, summary }) => {
     const { colors } = useAppTheme();
+    const { t } = useTranslation();
     const insets = useSafeAreaInsets();
     const styles = makeStyles(colors, scaleSize, scaleFont, insets);
 
@@ -47,15 +49,15 @@ const OptionsModal = ({ visible, onClose, onView, onEdit, onDelete, title = 'Act
                 <View style={styles.sheet}>
                     <View style={styles.handle} />
                     <View style={styles.context}>
-                        <Text style={styles.contextTitle}>{title}</Text>
+                        <Text style={styles.contextTitle}>{t(title)}</Text>
                         {subtitle ? <Text style={styles.contextSubtitle} numberOfLines={2}>{subtitle}</Text> : null}
                         {summary ? <Text style={styles.contextSummary} numberOfLines={1}>{summary}</Text> : null}
                     </View>
-                    {onView && <Option text="Voir les détails" icon="eye-outline" onPress={onView} tone="view" />}
-                    {onEdit && <Option text="Modifier" icon="pencil-outline" onPress={onEdit} />}
-                    {onDelete && <Option text="Supprimer" icon="trash-outline" onPress={onDelete} tone="danger" />}
+                    {onView && <Option text={t('Voir les détails')} icon="eye-outline" onPress={onView} tone="view" />}
+                    {onEdit && <Option text={t('Modifier')} icon="pencil-outline" onPress={onEdit} />}
+                    {onDelete && <Option text={t('Supprimer')} icon="trash-outline" onPress={onDelete} tone="danger" />}
                     {hasAny && <View style={styles.separator} />}
-                    <Option text="Annuler" onPress={onClose} cancel />
+                    <Option text={t('Annuler')} onPress={onClose} cancel />
                 </View>
             </View>
         </Modal>

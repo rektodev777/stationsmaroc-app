@@ -13,6 +13,7 @@ import { useAppTheme, scaleSize, scaleFont } from '../../theme/theme';
 import SkeletonLoader from '../../components/skeletons/SkeletonLoader';
 import Header, { HeaderIconButton } from '../../components/Header';
 import BalanceCarousel from '../../components/BalanceCarousel';
+import { useTranslation } from 'react-i18next';
 
 const STATS_CONFIG = [
     { key: 'categories', title: 'Catégories', iconName: 'shape', screen: 'Category', accent: '#FFB946' },
@@ -27,6 +28,7 @@ const HomeScreen = () => {
     const navigation = useNavigation();
     const { colors, isTablet, isDarkMode, toggleTheme } = useAppTheme();
     const { user: currentUser, hasPermission } = useAuth();
+    const { t } = useTranslation();
 
     const { width: screenWidth } = useWindowDimensions();
 
@@ -78,10 +80,10 @@ const HomeScreen = () => {
                 <View style={[s.errIcon, { backgroundColor: colors.primarySoft }]}>
                     <Ionicons name="cloud-offline-outline" size={scaleSize(36)} color={colors.primary} />
                 </View>
-                <Text style={s.errTitle}>Connexion impossible</Text>
+                <Text style={s.errTitle}>{t('Connexion impossible')}</Text>
                 <Text style={s.errMsg}>{error}</Text>
                 <TouchableOpacity style={[s.retryBtn, { backgroundColor: colors.primary }]} onPress={() => fetchData()}>
-                    <Text style={s.retryText}>Réessayer</Text>
+                    <Text style={s.retryText}>{t('Réessayer')}</Text>
                 </TouchableOpacity>
             </View>
         </SafeAreaView>
@@ -109,14 +111,14 @@ const HomeScreen = () => {
                     <View style={s.greetRow}>
                         <View style={s.greetLeft}>
                             <View>
-                                <Text style={s.greeting}>Bonjour,</Text>
+                                <Text style={s.greeting}>{t('Bonjour,')}</Text>
                                 <Text style={s.username} numberOfLines={1}>{currentUser?.name ?? '...'}</Text>
                             </View>
                         </View>
                         <View style={s.headerActions}>
                             <TouchableOpacity
                                 accessibilityRole="button"
-                                accessibilityLabel={isDarkMode ? 'Activer le thème clair' : 'Activer le thème sombre'}
+                                accessibilityLabel={t(isDarkMode ? 'Activer le thème clair' : 'Activer le thème sombre')}
                                 style={s.menuBtn}
                                 onPress={toggleTheme}
                                 hitSlop={{ top: 10, right: 10, bottom: 10, left: 10 }}
@@ -125,15 +127,15 @@ const HomeScreen = () => {
                             </TouchableOpacity>
                             <HeaderIconButton
                                 icon="menu-outline"
-                                accessibilityLabel="Ouvrir le menu"
+                                accessibilityLabel={t('Ouvrir le menu')}
                                 onPress={() => navigation.navigate('Settings')}
                             />
                         </View>
                     </View>
 
                     <View style={s.pageHeading}>
-                        <Text style={s.pageTitle}>Tableau de bord</Text>
-                        <Text style={s.pageSubtitle}>Vue d'ensemble de votre activité</Text>
+                        <Text style={s.pageTitle}>{t('Tableau de bord')}</Text>
+                        <Text style={s.pageSubtitle}>{t("Vue d'ensemble de votre activité")}</Text>
                     </View>
 
                     {/* ── Balance cards ── */}
@@ -141,12 +143,12 @@ const HomeScreen = () => {
                         <View style={s.section}>
                             <View style={s.sectionHead}>
                                 <View>
-                                    <Text style={s.sectionTitle}>Soldes</Text>
-                                    <Text style={s.sectionSubtitle}>Vos comptes en un coup d'œil</Text>
+                                    <Text style={s.sectionTitle}>{t('Soldes')}</Text>
+                                    <Text style={s.sectionSubtitle}>{t("Vos comptes en un coup d'œil")}</Text>
                                 </View>
                                 <TouchableOpacity
                                     accessibilityRole="button"
-                                    accessibilityLabel={balancesVisible ? 'Masquer les soldes' : 'Afficher les soldes'}
+                                    accessibilityLabel={t(balancesVisible ? 'Masquer les soldes' : 'Afficher les soldes')}
                                     onPress={() => setBalancesVisible(value => !value)}
                                     style={s.visibilityBtn}
                                 >
@@ -165,8 +167,8 @@ const HomeScreen = () => {
                     {/* ── Stats grid — 2 par ligne ── */}
                     <View style={s.section}>
                         <View style={s.modulesHeading}>
-                            <Text style={s.sectionTitle}>Aperçu général</Text>
-                            <Text style={s.sectionSubtitle}>Accès rapide à vos modules</Text>
+                            <Text style={s.sectionTitle}>{t('Aperçu général')}</Text>
+                            <Text style={s.sectionSubtitle}>{t('Accès rapide à vos modules')}</Text>
                         </View>
                         <View style={s.statsGrid}>
                             {visibleStats.map(st => (
