@@ -506,24 +506,31 @@ const SaleFormScreen = () => {
     }
 
     const renderStepIndicator = () => (
-        <View style={s.stepsBar}>
+        <View style={s.stepperWrap}>
+            <View style={s.stepperMeta}>
+                <Text style={s.stepperCurrent}>{STEPS[step]?.label}</Text>
+                <Text style={s.stepperCount}>Étape {step + 1} sur {STEPS.length}</Text>
+            </View>
+            <View style={s.stepsBar}>
             {STEPS.map((st, i) => {
                 const done = i < step;
                 const active = i === step;
                 return (
-                    <TouchableOpacity key={st.key} style={s.stepBtn} onPress={() => { if (isView || i < step) setStep(i); }} activeOpacity={0.7}>
+                    <TouchableOpacity key={st.key} style={s.stepBtn} onPress={() => { if (isView || i < step) setStep(i); }} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel={`${st.label}, étape ${i + 1}${active ? ', active' : done ? ', terminée' : ''}`}>
                         <View style={[s.stepDot, done && s.stepDotDone, active && s.stepDotActive]}>
-                            {done ? <Ionicons name="checkmark" size={scaleSize(12)} color="#fff" /> : <Text style={[s.stepNum, active && { color: '#fff' }]}>{i + 1}</Text>}
+                            {done ? <Ionicons name="checkmark" size={scaleSize(13)} color="#fff" /> : <Text style={[s.stepNum, active && { color: '#fff' }]}>{i + 1}</Text>}
                         </View>
                         <Text style={[s.stepLabel, (done || active) && { color: colors.primary, fontWeight: '700' }]}>{st.label}</Text>
                     </TouchableOpacity>
                 );
             })}
+            </View>
+            <View style={s.progressBarBg}><View style={[s.progressBarFill, { width: `${((step + 1) / STEPS.length) * 100}%` }]} /></View>
         </View>
     );
 
     const renderNavigation = (stepIdx) => (
-        <View style={s.navRow}>
+            <View style={s.navRow}>
             {stepIdx > 0 ? (
                 <TouchableOpacity style={s.navBtnBack} onPress={prevStep} activeOpacity={0.7}>
                     <Ionicons name="arrow-back" size={scaleSize(16)} color={colors.primary} />
@@ -544,12 +551,8 @@ const SaleFormScreen = () => {
             )}
             {!isView && stepIdx === STEPS.length - 1 && (
                 <TouchableOpacity style={s.navBtnNext} onPress={handleSubmit} disabled={submitting} activeOpacity={0.8}>
-                    {submitting ? <ActivityIndicator color="#fff" size="small" /> : (
-                        <>
-                            <Text style={s.navBtnNextTxt}>{isEdit ? 'Enregistrer la vente' : 'Confirmer la vente'}</Text>
-                            <Ionicons name="checkmark-circle" size={scaleSize(18)} color="#fff" />
-                        </>
-                    )}
+                    {submitting ? <ActivityIndicator color="#fff" size="small" /> : <Ionicons name="checkmark-circle" size={scaleSize(18)} color="#fff" />}
+                    <Text style={s.navBtnNextTxt}>{submitting ? 'Enregistrement…' : isEdit ? 'Enregistrer la vente' : 'Confirmer la vente'}</Text>
                 </TouchableOpacity>
             )}
         </View>
@@ -561,7 +564,7 @@ const SaleFormScreen = () => {
             <View style={s.card}>
                 <View style={s.cardHeader}>
                     <MaterialCommunityIcons name="calendar-text" size={scaleSize(18)} color={colors.primary} />
-                    <Text style={s.cardTitle}>Période</Text>
+                <Text style={s.cardTitle}>Période de vente</Text>
                 </View>
                 <View style={s.formRow}>
                     <View style={s.halfField}>
@@ -678,17 +681,14 @@ const SaleFormScreen = () => {
                         </ScrollView>
 
                         {activeProduct && (
-                            <View style={s.productDetail}>
+                        <View style={s.productDetail}>
+                            <View style={s.productHeadingRow}>
                                 {activeProductImageUrl ? (
-                                    <TouchableOpacity style={s.productImageWrap} onPress={() => openAttachment(activeProduct.image)} activeOpacity={0.82}>
+                                    <TouchableOpacity style={s.productImageCompact} onPress={() => openAttachment(activeProduct.image)} activeOpacity={0.82} accessibilityRole="button" accessibilityLabel={`Consulter l'image de ${activeProduct.name}`}>
                                         <AuthenticatedImage source={{ uri: activeProductImageUrl }} style={s.productImage} resizeMode="cover" />
-                                        <View style={s.productImageShade}>
-                                            <Ionicons name="expand-outline" size={scaleSize(16)} color="#fff" />
-                                            <Text style={s.productImageText}>Consulter l'image</Text>
-                                        </View>
+                                        <View style={s.productImageExpand}><Ionicons name="expand-outline" size={scaleSize(13)} color="#fff" /></View>
                                     </TouchableOpacity>
                                 ) : null}
-
                                 <View style={s.productDetailHeader}>
                                     <View style={{ flex: 1, minWidth: 0 }}>
                                         <Text style={s.productDetailName} numberOfLines={1}>{activeProduct.name}</Text>
@@ -707,6 +707,7 @@ const SaleFormScreen = () => {
                                         )}
                                     </View>
                                 </View>
+                            </View>
 
                                 {!isBorneProduct ? (
                                     <View style={{ marginTop: scaleSize(10) }}>
@@ -725,14 +726,16 @@ const SaleFormScreen = () => {
                                             <MaterialCommunityIcons name="gas-station" size={scaleSize(13)} color={colors.primary} />
                                             <Text style={{ fontSize: scaleFont(12), fontWeight: '700', color: colors.text }}>Bornes associées</Text>
                                         </View>
-                                        {productBornes.length > 0 ? productBornes.map(b => {
+                                        {productBornes.length > 0 ? (
+                                        <View style={s.borneList}>
+                                        {productBornes.map((b, borneIndex) => {
                                             const bd = pd.bornes?.[b.id] || {};
                                             const qty = getBorneQtyValue(bd, b);
                                             const borneError = errors[`borne_${activeProduct.id}_${b.id}`];
                                             const borneImage = bd.image || bd.existingImage;
                                             const borneImageUrl = getAttachmentUrl(borneImage);
                                             return (
-                                                <View key={b.id} style={[s.borneRow, !!qty && parseFloat(qty) > 0 && s.borneRowActive]}>
+                                                <View key={b.id} style={[s.borneRow, borneIndex < productBornes.length - 1 && s.borneRowDivider, !!qty && parseFloat(qty) > 0 && s.borneRowActive]}>
                                                     <View style={s.borneMainRow}>
                                                         <View style={s.borneInfo}>
                                                             <Text style={{ fontSize: scaleFont(13), color: colors.text, fontWeight: !!qty && parseFloat(qty) > 0 ? '700' : '500' }}>{b.name}</Text>
@@ -776,7 +779,9 @@ const SaleFormScreen = () => {
                                                     ) : null}
                                                 </View>
                                             );
-                                        }) : (
+                                        })}
+                                        </View>
+                                        ) : (
                                             <Text style={{ fontSize: scaleFont(12), color: colors.textMuted, marginTop: scaleSize(6) }}>Aucune borne liée à ce produit</Text>
                                         )}
                                     </>
@@ -996,7 +1001,7 @@ const SaleFormScreen = () => {
                     {[
                         ['Total ventes', totalProd, colors.text],
                         ['Cash', cash, cash < 0 ? colors.danger : colors.success],
-                        ['Crédit', totalCreditsVal, colors.danger],
+                        ['Crédit', totalCreditsVal, colors.textSecondary],
                         ['TPE', totalTPEVal, colors.primary],
                     ].map(([label, amount, color]) => (
                         <View key={label} style={{ flexBasis: '46%', flexGrow: 1, paddingVertical: scaleSize(8), borderBottomWidth: 1, borderBottomColor: colors.border }}>
@@ -1053,11 +1058,14 @@ const SaleFormScreen = () => {
                     </View>
                 )}
 
+                <View style={[s.financialSummary, { backgroundColor: colors.primary }]}>
+                    <Text style={s.financialSummaryLabel}>Espèces encaissées</Text>
+                    <Text style={s.financialSummaryValue}>{cash.toFixed(2)} MAD</Text>
+                </View>
                 <View style={s.divider} />
                 <View style={s.summaryRow}><Text style={s.totalLabel}>Total produits</Text><Text style={s.totalValue}>{totalProd.toFixed(2)} MAD</Text></View>
                 <View style={s.summaryRow}><Text style={s.summaryLabel}>- Crédits</Text><Text style={s.summaryValue}>-{totalCreditsVal.toFixed(2)} MAD</Text></View>
                 <View style={s.summaryRow}><Text style={s.summaryLabel}>- TPE</Text><Text style={s.summaryValue}>-{totalTPEVal.toFixed(2)} MAD</Text></View>
-                <View style={[s.summaryRow, { marginTop: scaleSize(6) }]}><Text style={[s.totalLabel, { color: colors.primary }]}>Espèce encaissée</Text><Text style={[s.totalValue, { color: colors.primary }]}>{cash.toFixed(2)} MAD</Text></View>
             </View>
         );
     };
@@ -1153,29 +1161,29 @@ const makeStyles = (colors, scaleSize, scaleFont, isTablet) => StyleSheet.create
     container: { flex: 1, backgroundColor: colors.background },
     loader: { flex: 1, justifyContent: 'center', alignItems: 'center' },
 
-    /* Steps bar */
-    stepsBar: {
-        flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around',
-        paddingVertical: scaleSize(10), paddingHorizontal: scaleSize(6),
-        backgroundColor: colors.card, borderBottomWidth: 1, borderBottomColor: colors.border,
-    },
-    stepBtn: { alignItems: 'center', gap: scaleSize(3) },
+    /* Compact, persistent wizard progress */
+    stepperWrap: { backgroundColor: colors.card, paddingHorizontal: scaleSize(14), paddingTop: scaleSize(8), paddingBottom: scaleSize(9), borderBottomWidth: 1, borderBottomColor: colors.border },
+    stepperMeta: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: scaleSize(8) },
+    stepperCurrent: { color: colors.text, fontSize: scaleFont(13), fontWeight: '800' },
+    stepperCount: { color: colors.textMuted, fontSize: scaleFont(11), fontWeight: '600' },
+    stepsBar: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between' },
+    stepBtn: { flex: 1, alignItems: 'center', gap: scaleSize(3) },
     stepDot: {
-        width: scaleSize(24), height: scaleSize(24), borderRadius: scaleSize(12),
-        borderWidth: 2, borderColor: colors.border,
+        width: scaleSize(26), height: scaleSize(26), borderRadius: scaleSize(13),
+        borderWidth: 1, borderColor: colors.border,
         justifyContent: 'center', alignItems: 'center',
         backgroundColor: colors.surface2,
     },
     stepDotDone: { backgroundColor: colors.primary, borderColor: colors.primary },
     stepDotActive: { backgroundColor: colors.primary, borderColor: colors.primary },
     stepNum: { fontSize: scaleFont(10), fontWeight: '700', color: colors.textMuted },
-    stepLabel: { fontSize: scaleFont(9), color: colors.textMuted, fontWeight: '500' },
+    stepLabel: { fontSize: scaleFont(9), color: colors.textMuted, fontWeight: '500', textAlign: 'center' },
 
     /* Card */
     card: {
         backgroundColor: colors.card, borderRadius: scaleSize(14),
         borderWidth: 1, borderColor: colors.border,
-        padding: scaleSize(16), marginBottom: scaleSize(10), elevation: 1,
+        padding: scaleSize(13), marginBottom: scaleSize(10),
     },
     cardHeader: { flexDirection: 'row', alignItems: 'center', gap: scaleSize(8), marginBottom: scaleSize(12) },
     cardTitle: { fontSize: scaleFont(15), fontWeight: '700', color: colors.text, flex: 1 },
@@ -1198,11 +1206,10 @@ const makeStyles = (colors, scaleSize, scaleFont, isTablet) => StyleSheet.create
     /* Check rows (users) */
     checkRow: {
         flexDirection: 'row', alignItems: 'center', gap: scaleSize(10),
-        paddingVertical: scaleSize(10), paddingHorizontal: scaleSize(10),
-        borderRadius: scaleSize(10), marginBottom: scaleSize(4),
-        backgroundColor: colors.surface2,
+        minHeight: scaleSize(50), paddingVertical: scaleSize(6), paddingHorizontal: scaleSize(8),
+        borderBottomWidth: 1, borderBottomColor: colors.border,
     },
-    checkRowSel: { backgroundColor: colors.primarySoft, borderWidth: 1, borderColor: colors.primary + '44' },
+    checkRowSel: { backgroundColor: colors.primarySoft },
     checkBox: {
         width: scaleSize(20), height: scaleSize(20), borderRadius: scaleSize(5),
         borderWidth: 2, borderColor: colors.border,
@@ -1271,16 +1278,10 @@ const makeStyles = (colors, scaleSize, scaleFont, isTablet) => StyleSheet.create
         backgroundColor: colors.surface2,
     },
     productDetail: { marginTop: scaleSize(4) },
-    productImageWrap: {
-        height: isTablet ? scaleSize(190) : scaleSize(138),
-        borderRadius: scaleSize(14),
-        overflow: 'hidden',
-        marginBottom: scaleSize(12),
-        backgroundColor: colors.surface2,
-        borderWidth: 1,
-        borderColor: colors.border,
-    },
+    productHeadingRow: { flexDirection: 'row', alignItems: 'center', minHeight: scaleSize(50) },
+    productImageCompact: { width: scaleSize(48), height: scaleSize(48), borderRadius: scaleSize(9), overflow: 'hidden', marginRight: scaleSize(10), backgroundColor: colors.surface2, borderWidth: 1, borderColor: colors.border },
     productImage: { width: '100%', height: '100%' },
+    productImageExpand: { position: 'absolute', right: 2, bottom: 2, width: scaleSize(20), height: scaleSize(20), borderRadius: scaleSize(6), alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(15,23,42,0.65)' },
     productImageShade: {
         position: 'absolute',
         left: 0,
@@ -1307,16 +1308,14 @@ const makeStyles = (colors, scaleSize, scaleFont, isTablet) => StyleSheet.create
     dotDone: { backgroundColor: colors.success },
 
     /* Bornes */
-    borneRow: {
-        paddingVertical: scaleSize(8), paddingHorizontal: scaleSize(10),
-        borderRadius: scaleSize(8), marginBottom: scaleSize(4),
-        backgroundColor: colors.surface2,
-    },
-    borneRowActive: { backgroundColor: colors.primarySoft, borderWidth: 1, borderColor: colors.primary + '33' },
+    borneList: { borderWidth: 1, borderColor: colors.border, borderRadius: scaleSize(10), overflow: 'hidden', backgroundColor: colors.surface2 },
+    borneRow: { paddingVertical: scaleSize(7), paddingHorizontal: scaleSize(9) },
+    borneRowDivider: { borderBottomWidth: 1, borderBottomColor: colors.border },
+    borneRowActive: { backgroundColor: colors.primarySoft },
     borneMainRow: { flexDirection: 'row', alignItems: 'center' },
     borneInfo: { flex: 1 },
     borneQtyInput: {
-        width: scaleSize(98), minHeight: scaleSize(42), backgroundColor: colors.inputBg, borderRadius: scaleSize(9), borderWidth: 1, borderColor: colors.border,
+        width: scaleSize(112), minHeight: scaleSize(42), backgroundColor: colors.inputBg, borderRadius: scaleSize(9), borderWidth: 1, borderColor: colors.border,
         paddingHorizontal: scaleSize(10), paddingVertical: scaleSize(6),
          color: colors.text, textAlign: 'center',
     },
@@ -1424,7 +1423,7 @@ const makeStyles = (colors, scaleSize, scaleFont, isTablet) => StyleSheet.create
     viewFileText: { fontSize: scaleFont(11), fontWeight: '700', color: colors.primary },
     previewOverlay: {
         flex: 1,
-        backgroundColor: 'rgba(15, 23, 42, 0.58)',
+        backgroundColor: 'rgba(0,0,0,0.48)',
         justifyContent: 'center',
         padding: scaleSize(16),
     },
@@ -1523,6 +1522,9 @@ const makeStyles = (colors, scaleSize, scaleFont, isTablet) => StyleSheet.create
 
     /* Summary */
     summarySection: { marginBottom: scaleSize(10) },
+    financialSummary: { borderRadius: scaleSize(14), paddingVertical: scaleSize(13), paddingHorizontal: scaleSize(15), marginTop: scaleSize(8), marginBottom: scaleSize(8) },
+    financialSummaryLabel: { color: 'rgba(255,255,255,0.82)', fontSize: scaleFont(12), fontWeight: '600' },
+    financialSummaryValue: { color: '#fff', fontSize: scaleFont(23), fontWeight: '900', marginTop: scaleSize(3) },
     summarySectionTitle: { fontSize: scaleFont(13), fontWeight: '700', color: colors.textSecondary, marginBottom: scaleSize(4) },
     summaryRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', paddingVertical: scaleSize(4) },
     summaryLabel: { fontSize: scaleFont(13), color: colors.text, flex: 1 },
@@ -1533,17 +1535,17 @@ const makeStyles = (colors, scaleSize, scaleFont, isTablet) => StyleSheet.create
     /* Navigation */
     navRow: {
         flexDirection: 'row', alignItems: 'center',
-        paddingHorizontal: scaleSize(14), paddingVertical: scaleSize(10),
+        paddingHorizontal: scaleSize(14), paddingTop: scaleSize(10), paddingBottom: scaleSize(12),
         backgroundColor: colors.card, borderTopWidth: 1, borderTopColor: colors.border,
     },
     navBtnBack: {
         flexDirection: 'row', alignItems: 'center', gap: scaleSize(4),
-        paddingHorizontal: scaleSize(14), paddingVertical: scaleSize(10),
+        minHeight: scaleSize(48), paddingHorizontal: scaleSize(14), paddingVertical: scaleSize(9),
         borderRadius: scaleSize(10), borderWidth: 1, borderColor: colors.primary,
     },
     navBtnNext: {
         flexDirection: 'row', alignItems: 'center', gap: scaleSize(6),
-        paddingHorizontal: scaleSize(20), paddingVertical: scaleSize(12),
+        minHeight: scaleSize(48), paddingHorizontal: scaleSize(16), paddingVertical: scaleSize(9),
         borderRadius: scaleSize(10), backgroundColor: colors.primary,
     },
     navBtnNextTxt: { color: '#fff', fontSize: scaleFont(14), fontWeight: '700' },

@@ -11,9 +11,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppTheme, scaleSize, scaleFont } from '../theme/theme';
 
 const ImagePickerModal = ({ visible, onClose, onSelect }) => {
-    const { colors } = useAppTheme();
+    const { colors, isDarkMode } = useAppTheme();
     const insets = useSafeAreaInsets();
-    const s = makeStyles(colors, scaleSize, scaleFont, insets);
+    const s = makeStyles(colors, scaleSize, scaleFont, insets, isDarkMode);
 
     const options = [
         {
@@ -89,34 +89,34 @@ const ImagePickerModal = ({ visible, onClose, onSelect }) => {
     );
 };
 
-const makeStyles = (colors, scaleSize, scaleFont, insets) => StyleSheet.create({
+const makeStyles = (colors, scaleSize, scaleFont, insets, isDarkMode) => StyleSheet.create({
     overlay: {
         flex: 1,
         justifyContent: 'flex-end',
-        backgroundColor: 'rgba(6,12,24,0.58)',
+        backgroundColor: 'rgba(0,0,0,0.48)',
     },
     sheet: {
         backgroundColor: colors.card,
-        borderTopLeftRadius: scaleSize(22),
-        borderTopRightRadius: scaleSize(22),
-        borderWidth: 1,
+        borderTopLeftRadius: scaleSize(24),
+        borderTopRightRadius: scaleSize(24),
+        borderTopWidth: 1,
         borderColor: colors.border,
         paddingTop: scaleSize(10),
         paddingHorizontal: scaleSize(18),
         paddingBottom: Math.max(insets.bottom, 16) + scaleSize(12),
-        elevation: 12,
+        elevation: isDarkMode ? 0 : 2,
         shadowColor: colors.shadow,
-        shadowOffset: { width: 0, height: -8 },
-        shadowOpacity: 0.14,
-        shadowRadius: 18,
+        shadowOffset: { width: 0, height: -3 },
+        shadowOpacity: isDarkMode ? 0 : 0.08,
+        shadowRadius: 10,
     },
     handle: {
         width: scaleSize(44),
-        height: scaleSize(5),
+        height: scaleSize(4),
         borderRadius: scaleSize(3),
         backgroundColor: colors.borderStrong,
         alignSelf: 'center',
-        marginBottom: scaleSize(16),
+        marginBottom: scaleSize(12),
     },
     header: {
         flexDirection: 'row',
@@ -125,16 +125,16 @@ const makeStyles = (colors, scaleSize, scaleFont, insets) => StyleSheet.create({
         marginBottom: scaleSize(16),
     },
     headerIcon: {
-        width: scaleSize(46),
-        height: scaleSize(46),
-        borderRadius: scaleSize(14),
+        width: scaleSize(42),
+        height: scaleSize(42),
+        borderRadius: scaleSize(12),
         backgroundColor: colors.primarySoft,
         alignItems: 'center',
         justifyContent: 'center',
     },
     title: {
-        fontSize: scaleFont(18),
-        fontWeight: '800',
+        fontSize: scaleFont(16),
+        fontWeight: '700',
         color: colors.text,
     },
     subtitle: {
@@ -143,23 +143,24 @@ const makeStyles = (colors, scaleSize, scaleFont, insets) => StyleSheet.create({
         marginTop: scaleSize(3),
     },
     optionsWrap: {
-        gap: scaleSize(9),
+        gap: scaleSize(6),
     },
     option: {
         flexDirection: 'row',
         alignItems: 'center',
         gap: scaleSize(12),
         backgroundColor: colors.background,
-        borderRadius: scaleSize(14),
+        minHeight: scaleSize(58),
+        borderRadius: scaleSize(12),
         borderWidth: 1,
         borderColor: colors.border,
         paddingHorizontal: scaleSize(12),
-        paddingVertical: scaleSize(12),
+        paddingVertical: scaleSize(8),
     },
     optionIcon: {
-        width: scaleSize(48),
-        height: scaleSize(48),
-        borderRadius: scaleSize(14),
+        width: scaleSize(40),
+        height: scaleSize(40),
+        borderRadius: scaleSize(11),
         alignItems: 'center',
         justifyContent: 'center',
     },
@@ -169,7 +170,7 @@ const makeStyles = (colors, scaleSize, scaleFont, insets) => StyleSheet.create({
     },
     optionTitle: {
         fontSize: scaleFont(15),
-        fontWeight: '800',
+        fontWeight: '700',
         color: colors.text,
     },
     optionDesc: {
@@ -186,9 +187,10 @@ const makeStyles = (colors, scaleSize, scaleFont, insets) => StyleSheet.create({
         backgroundColor: colors.surface2,
     },
     cancelBtn: {
-        marginTop: scaleSize(14),
-        borderRadius: scaleSize(14),
-        paddingVertical: scaleSize(14),
+        minHeight: scaleSize(48),
+        marginTop: scaleSize(10),
+        borderRadius: scaleSize(12),
+        paddingVertical: scaleSize(10),
         alignItems: 'center',
         justifyContent: 'center',
         borderWidth: 1,
@@ -197,7 +199,7 @@ const makeStyles = (colors, scaleSize, scaleFont, insets) => StyleSheet.create({
     },
     cancelText: {
         fontSize: scaleFont(15),
-        fontWeight: '800',
+        fontWeight: '600',
         color: colors.text,
     },
 });

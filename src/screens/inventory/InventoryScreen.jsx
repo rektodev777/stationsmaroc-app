@@ -1,9 +1,8 @@
-import { SafeAreaView } from 'react-native-safe-area-context';
-import React, { useState, useCallback, useRef } from 'react';
+import React, { useState, useCallback, useMemo, useRef } from 'react';
 import { View, Text, FlatList, StyleSheet, ActivityIndicator, TextInput, RefreshControl, TouchableOpacity, Alert, Animated,  } from 'react-native';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
-import Header from '../../components/Header';
+import ListScreenLayout from '../../components/layout/ListScreenLayout';
 import { getInventories, updateInventory } from '../../services/inventoryService';
 import { useAppTheme, scaleSize, scaleFont } from '../../theme/theme';
 import { useAuth } from '../../context/AuthContext';
@@ -17,7 +16,6 @@ const InventoryScreen = () => {
     const { hasPermission } = useAuth();
 
     const [inventories, setInventories] = useState([]);
-    const [filtered, setFiltered] = useState([]);
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
     const [searchText, setSearchText] = useState('');
@@ -32,22 +30,20 @@ const InventoryScreen = () => {
             const data = await getInventories();
             const list = data || [];
             setInventories(list);
-            setFiltered(list);
         } catch (e) { Alert.alert('Erreur', e.message || 'Impossible de charger les inventaires'); }
         finally { setLoading(false); setRefreshing(false); }
     }, []);
 
     useFocusEffect(useCallback(() => { fetchData(); }, [fetchData]));
 
-    const handleSearch = (text) => {
-        setSearchText(text);
-        if (!text.trim()) { setFiltered(inventories); return; }
-        const q = text.toLowerCase();
-        setFiltered(inventories.filter(i =>
+    const filtered = useMemo(() => {
+        const q = searchText.trim().toLowerCase();
+        return q ? inventories.filter(i =>
             (i.product?.name || '').toLowerCase().includes(q) ||
             (i.location || '').toLowerCase().includes(q)
-        ));
-    };
+        ) : inventories;
+    }, [inventories, searchText]);
+    const handleSearch = setSearchText;
 
     const handleUpdate = async (item, delta) => {
         const newQty = (item.quantity || 0) + delta;
@@ -59,7 +55,6 @@ const InventoryScreen = () => {
                 i.id === item.id ? { ...i, quantity: newQty } : i
             );
             setInventories(updated);
-            handleSearch(searchText);
         } catch (e) {
             Alert.alert('Erreur', e.message || 'Impossible de mettre à jour');
         } finally {
@@ -154,8 +149,7 @@ const InventoryScreen = () => {
     const restockCount = inventories.filter(needsRestock).length;
 
     return (
-        <SafeAreaView style={s.container}>
-            <Header title="Inventaire" showBackButton />
+        <ListScreenLayout title="Inventaire" style={s.container}>
 
             <View style={s.statsBar}>
                 <View style={[s.statChip, { backgroundColor: colors.primarySoft }]}>
@@ -228,7 +222,7 @@ const InventoryScreen = () => {
                     ]}
                 />
             )}
-        </SafeAreaView>
+        </ListScreenLayout>
     );
 };
 

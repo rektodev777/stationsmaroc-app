@@ -1,9 +1,8 @@
-import { SafeAreaView } from 'react-native-safe-area-context';
-import React, { useState, useCallback, useRef } from 'react';
+import React, { useState, useCallback, useMemo, useRef } from 'react';
 import { View, Text, FlatList, StyleSheet, TextInput, RefreshControl, TouchableOpacity, Alert, Animated } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
-import Header from '../../components/Header';
+import ListScreenLayout from '../../components/layout/ListScreenLayout';
 import OptionsModal from '../../components/OptionsModal';
 import ConfirmDeleteModal from '../../components/ConfirmDeleteModal';
 import FloatingActionButton from '../../components/FloatingActionButton';
@@ -23,7 +22,6 @@ const PermissionScreen = () => {
     const navigation = useNavigation();
     const { colors } = useAppTheme();
     const [permissions, setPermissions] = useState([]);
-    const [filtered, setFiltered] = useState([]);
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
     const [searchText, setSearchText] = useState('');
@@ -38,7 +36,6 @@ const PermissionScreen = () => {
             const data = await getPermissions();
             const list = data || [];
             setPermissions(list);
-            setFiltered(list);
         } catch (error) {
             Alert.alert('Erreur', error.message);
         } finally {
@@ -49,12 +46,11 @@ const PermissionScreen = () => {
 
     useFocusEffect(useCallback(() => { fetchData(); }, [fetchData]));
 
-    const handleSearch = (text) => {
-        setSearchText(text);
-        if (!text.trim()) { setFiltered(permissions); return; }
-        const q = text.toLowerCase();
-        setFiltered(permissions.filter(r => (r.name || '').toLowerCase().includes(q)));
-    };
+    const filtered = useMemo(() => {
+        const q = searchText.trim().toLowerCase();
+        return q ? permissions.filter(r => (r.name || '').toLowerCase().includes(q)) : permissions;
+    }, [permissions, searchText]);
+    const handleSearch = setSearchText;
 
     const navigateToForm = (mode, permission = null) => {
         setOptionsVisible(false);
@@ -115,8 +111,7 @@ const PermissionScreen = () => {
     };
 
     return (
-        <SafeAreaView style={styles.container}>
-            <Header title="Permissions" />
+        <ListScreenLayout title="Permissions" style={styles.container}>
 
             <View style={styles.searchContainer}>
                 <Ionicons name="search-outline" size={scaleSize(20)} color="gray" style={{ marginRight: scaleSize(10) }} />
@@ -169,7 +164,7 @@ const PermissionScreen = () => {
                 onConfirm={handleDelete}
                 itemName={deleteItem ? deleteItem.name : ''}
             />
-        </SafeAreaView>
+        </ListScreenLayout>
     );
 };
 

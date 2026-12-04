@@ -1,9 +1,8 @@
-import { SafeAreaView } from 'react-native-safe-area-context';
 import React, { useState, useCallback, useMemo, useRef } from 'react';
 import { View, Text, SectionList, StyleSheet, ActivityIndicator, TextInput, RefreshControl, TouchableOpacity, Alert, Animated } from 'react-native';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
-import Header from '../../components/Header';
+import ListScreenLayout from '../../components/layout/ListScreenLayout';
 import OptionsModal from '../../components/OptionsModal';
 import ConfirmDeleteModal from '../../components/ConfirmDeleteModal';
 import FloatingActionButton from '../../components/FloatingActionButton';
@@ -188,8 +187,7 @@ const ChargeScreen = () => {
     };
 
     return (
-        <SafeAreaView style={s.container}>
-            <Header title="Charges" showBackButton />
+        <ListScreenLayout title="Charges" style={s.container}>
 
             {/* ── Stats bar ── */}
             <View style={s.statsBar}>
@@ -277,7 +275,7 @@ const ChargeScreen = () => {
                 onConfirm={handleDelete}
                 itemName={deleteItem ? deleteItem.commentaire : ''}
             />
-        </SafeAreaView>
+        </ListScreenLayout>
     );
 };
 

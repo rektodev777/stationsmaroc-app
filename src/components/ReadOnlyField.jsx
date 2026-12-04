@@ -8,20 +8,19 @@ const ReadOnlyField = ({ icon, value, color, multiline, children }) => {
 
     return (
         <View style={{
+            minHeight: multiline ? scaleSize(80) : scaleSize(48),
             flexDirection: 'row', alignItems: multiline ? 'flex-start' : 'center',
             backgroundColor: colors.surface2,
-            borderRadius: scaleSize(12), borderWidth: 1, borderColor: colors.border,
-            overflow: 'hidden', marginBottom: scaleSize(14),
+            borderRadius: scaleSize(10), borderWidth: 1, borderColor: colors.border,
+            paddingHorizontal: scaleSize(12), paddingVertical: multiline ? scaleSize(10) : 0,
+            marginBottom: scaleSize(12),
         }}>
             {icon && (
                 <View style={{
-                    width: scaleSize(46),
                     alignSelf: multiline ? 'flex-start' : 'center',
-                    paddingTop: multiline ? scaleSize(14) : 0,
-                    height: multiline ? undefined : scaleSize(50),
+                    paddingTop: multiline ? scaleSize(3) : 0,
+                    marginRight: scaleSize(8),
                     justifyContent: 'center', alignItems: 'center',
-                    borderRightWidth: 1, borderRightColor: colors.border,
-                    backgroundColor: colors.primarySoft,
                 }}>
                     <Ionicons name={icon} size={scaleSize(17)} color={color || colors.primary} />
                 </View>
@@ -29,7 +28,7 @@ const ReadOnlyField = ({ icon, value, color, multiline, children }) => {
             {children ? children : (
                 <Text style={{
                     flex: 1, fontSize: scaleFont(14),
-                    paddingHorizontal: scaleSize(13), paddingVertical: scaleSize(14),
+                    paddingVertical: multiline ? scaleSize(2) : 0,
                     color: colors.text,
                     ...(multiline ? { minHeight: scaleSize(80), textAlignVertical: 'top' } : {}),
                 }} numberOfLines={multiline ? undefined : 1}>

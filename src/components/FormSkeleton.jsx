@@ -1,24 +1,15 @@
-import React, { useEffect, useState } from 'react';
-import { View, Animated } from 'react-native';
+import React from 'react';
+import { View } from 'react-native';
 import { useAppTheme, scaleSize } from '../theme/theme';
+import SkeletonBlock from './skeletons/SkeletonBlock';
+import useSkeletonPulse from './skeletons/useSkeletonPulse';
 
 const FormSkeleton = () => {
     const { colors } = useAppTheme();
-    const [opacity] = useState(new Animated.Value(0.4));
-
-    useEffect(() => {
-        const anim = Animated.loop(
-            Animated.sequence([
-                Animated.timing(opacity, { toValue: 1, duration: 750, useNativeDriver: true }),
-                Animated.timing(opacity, { toValue: 0.4, duration: 750, useNativeDriver: true }),
-            ])
-        );
-        anim.start();
-        return () => anim.stop();
-    }, [opacity]);
+    const opacity = useSkeletonPulse();
 
     const Box = ({ w, h, radius = 8, style }) => (
-        <Animated.View style={[{ width: w, height: h, borderRadius: radius, backgroundColor: colors.border, opacity }, style]} />
+        <SkeletonBlock width={w} height={h} radius={radius} opacity={opacity} style={style} />
     );
 
     const PAD = scaleSize(16);

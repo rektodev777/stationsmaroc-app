@@ -1,9 +1,8 @@
-import { SafeAreaView } from 'react-native-safe-area-context';
-import React, { useState, useCallback, useRef } from 'react';
+import React, { useState, useCallback, useMemo, useRef } from 'react';
 import { View, Text, FlatList, StyleSheet, ActivityIndicator, TextInput, RefreshControl, TouchableOpacity, Alert, Animated } from 'react-native';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
-import Header from '../../components/Header';
+import ListScreenLayout from '../../components/layout/ListScreenLayout';
 import OptionsModal from '../../components/OptionsModal';
 import ConfirmDeleteModal from '../../components/ConfirmDeleteModal';
 import FloatingActionButton from '../../components/FloatingActionButton';
@@ -24,7 +23,6 @@ const SupplierScreen = () => {
     const canDelete = hasPermission('suppliers.destroy') || hasPermission('all');
 
     const [suppliers, setSuppliers] = useState([]);
-    const [filtered, setFiltered] = useState([]);
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
     const [searchText, setSearchText] = useState('');
@@ -39,23 +37,21 @@ const SupplierScreen = () => {
             const data = await getSuppliers(navigation);
             const list = data || [];
             setSuppliers(list);
-            setFiltered(list);
         } catch (e) { Alert.alert('Erreur', e.message); }
         finally { setLoading(false); setRefreshing(false); }
     }, [navigation]);
 
     useFocusEffect(useCallback(() => { fetchData(); }, [fetchData]));
 
-    const handleSearch = (text) => {
-        setSearchText(text);
-        if (!text.trim()) { setFiltered(suppliers); return; }
-        const q = text.toLowerCase();
-        setFiltered(suppliers.filter(s =>
+    const filtered = useMemo(() => {
+        const q = searchText.trim().toLowerCase();
+        return q ? suppliers.filter(s =>
             (s.name || '').toLowerCase().includes(q) ||
             (s.phone || '').toLowerCase().includes(q) ||
             (s.email || '').toLowerCase().includes(q)
-        ));
-    };
+        ) : suppliers;
+    }, [suppliers, searchText]);
+    const handleSearch = setSearchText;
 
     const goToForm = (mode, supplier) => {
         setOptionsVisible(false);
@@ -126,8 +122,7 @@ const SupplierScreen = () => {
     };
 
     return (
-        <SafeAreaView style={s.container}>
-            <Header title="Fournisseurs" showBackButton />
+        <ListScreenLayout title="Fournisseurs" style={s.container}>
 
             {/* ── Stats bar ── */}
             <View style={s.statsBar}>
@@ -220,7 +215,7 @@ const SupplierScreen = () => {
                 onConfirm={handleDelete}
                 itemName={deleteItem ? deleteItem.name : ''}
             />
-        </SafeAreaView>
+        </ListScreenLayout>
     );
 };
 

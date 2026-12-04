@@ -5,13 +5,11 @@ import {
     Text,
     TouchableOpacity,
     StyleSheet,
-    Dimensions,
     ScrollView,
+    useWindowDimensions,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme, scaleSize, scaleFont } from '../theme/theme';
-
-const { width } = Dimensions.get('window');
 
 const TYPE_CONFIG = {
     error: { icon: 'alert-circle-outline', tone: 'danger' },
@@ -28,8 +26,9 @@ const AppMessageModal = ({
     buttonText = 'Compris',
     onClose,
 }) => {
-    const { colors } = useAppTheme();
-    const styles = makeStyles(colors, scaleSize, scaleFont);
+    const { colors, isDarkMode } = useAppTheme();
+    const { width } = useWindowDimensions();
+    const styles = makeStyles(colors, scaleSize, scaleFont, width, isDarkMode);
     const config = TYPE_CONFIG[type] || TYPE_CONFIG.error;
     const toneColor = colors[config.tone] || colors.primary;
     const softColor = colors[config.tone + 'Soft'] || colors.primarySoft;
@@ -65,16 +64,16 @@ const AppMessageModal = ({
     );
 };
 
-const makeStyles = (colors, scaleSize, scaleFont) => StyleSheet.create({
+const makeStyles = (colors, scaleSize, scaleFont, width, isDarkMode) => StyleSheet.create({
     overlay: {
         flex: 1,
         justifyContent: 'center',
         alignItems: 'center',
         paddingHorizontal: scaleSize(18),
-        backgroundColor: 'rgba(6,12,24,0.58)',
+        backgroundColor: 'rgba(0,0,0,0.48)',
     },
     card: {
-        width: Math.min(width * 0.9, 420),
+        width: Math.min(width - scaleSize(36), scaleSize(420)),
         maxHeight: '78%',
         backgroundColor: colors.card,
         borderRadius: scaleSize(20),
@@ -82,11 +81,11 @@ const makeStyles = (colors, scaleSize, scaleFont) => StyleSheet.create({
         borderColor: colors.border,
         padding: scaleSize(22),
         alignItems: 'center',
-        elevation: 10,
+        elevation: isDarkMode ? 0 : 2,
         shadowColor: colors.shadow,
-        shadowOffset: { width: 0, height: 8 },
-        shadowOpacity: 0.18,
-        shadowRadius: 18,
+        shadowOffset: { width: 0, height: 3 },
+        shadowOpacity: isDarkMode ? 0 : 0.08,
+        shadowRadius: 10,
     },
     iconWrap: {
         width: scaleSize(66),
@@ -98,7 +97,7 @@ const makeStyles = (colors, scaleSize, scaleFont) => StyleSheet.create({
     },
     title: {
         fontSize: scaleFont(18),
-        fontWeight: '800',
+        fontWeight: '700',
         color: colors.text,
         textAlign: 'center',
         marginBottom: scaleSize(8),
@@ -119,15 +118,16 @@ const makeStyles = (colors, scaleSize, scaleFont) => StyleSheet.create({
     },
     button: {
         width: '100%',
-        borderRadius: scaleSize(14),
-        paddingVertical: scaleSize(13),
+        minHeight: scaleSize(48),
+        borderRadius: scaleSize(12),
+        paddingVertical: scaleSize(10),
         alignItems: 'center',
         justifyContent: 'center',
     },
     buttonText: {
         color: '#fff',
         fontSize: scaleFont(15),
-        fontWeight: '800',
+        fontWeight: '700',
     },
 });
 

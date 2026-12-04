@@ -1,9 +1,8 @@
-import { SafeAreaView } from 'react-native-safe-area-context';
-import React, { useState, useCallback, useRef } from 'react';
-import { View, Text, FlatList, StyleSheet, ActivityIndicator, TextInput, RefreshControl, TouchableOpacity, Alert, Animated, Image } from 'react-native';
-import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import React, { useState, useCallback, useMemo, useRef } from 'react';
+import { View, Text, StyleSheet, TextInput, RefreshControl, TouchableOpacity, Alert, Animated } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
-import Header from '../../components/Header';
+import ListScreenLayout from '../../components/layout/ListScreenLayout';
 import OptionsModal from '../../components/OptionsModal';
 import ConfirmDeleteModal from '../../components/ConfirmDeleteModal';
 import FloatingActionButton from '../../components/FloatingActionButton';
@@ -12,10 +11,11 @@ import { useAuth } from '../../context/AuthContext';
 import { useAppTheme, scaleSize, scaleFont } from '../../theme/theme';
 import ListSkeleton from '../../components/ListSkeleton';
 import { BASE_URL } from '../../constants';
+import AuthenticatedImage from '../../components/AuthenticatedImage';
 
 const CategoryScreen = () => {
     const navigation = useNavigation();
-    const { colors, isTablet } = useAppTheme();
+    const { colors } = useAppTheme();
     const { user: currentUser, hasPermission } = useAuth();
 
     // 🔥 Permissions spécifiques
@@ -25,7 +25,6 @@ const CategoryScreen = () => {
     const canDelete = hasPermission('categories.destroy') || hasPermission('all');
 
     const [categories, setCategories] = useState([]);
-    const [filtered, setFiltered] = useState([]);
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
     const [searchText, setSearchText] = useState('');
@@ -42,19 +41,17 @@ const CategoryScreen = () => {
             ]);
             const sorted = (catData || []).sort((a, b) => a.name.localeCompare(b.name));
             setCategories(sorted);
-            setFiltered(sorted);
         } catch (e) { Alert.alert('Erreur', e.message); }
         finally { setLoading(false); setRefreshing(false); }
     }, [navigation]);
 
     useFocusEffect(useCallback(() => { fetchData(); }, [fetchData]));
 
-    const handleSearch = (text) => {
-        setSearchText(text);
-        if (!text.trim()) { setFiltered(categories); return; }
-        const q = text.toLowerCase();
-        setFiltered(categories.filter(c => (c.name || '').toLowerCase().includes(q)));
-    };
+    const filtered = useMemo(() => {
+        const q = searchText.trim().toLowerCase();
+        return q ? categories.filter(c => (c.name || '').toLowerCase().includes(q)) : categories;
+    }, [categories, searchText]);
+    const handleSearch = setSearchText;
 
     const navigateToForm = (mode, category = null) => {
         setOptionsVisible(false);
@@ -93,10 +90,16 @@ const CategoryScreen = () => {
         }
     };
 
-    const s = makeStyles(colors, scaleSize, scaleFont, isTablet);
+    const s = makeStyles(colors, scaleSize, scaleFont);
+    const activeCount = categories.filter(category => category.active === true || category.active === 1 || category.active === '1').length;
+    const inactiveCount = categories.length - activeCount;
 
     const renderItem = ({ item }) => {
         const initials = (item.name || 'C').charAt(0).toUpperCase();
+        const isActive = item.active === true || item.active === 1 || item.active === '1';
+        const imageUrl = item.image
+            ? (/^https?:\/\//i.test(item.image) ? item.image : `${BASE_URL}${item.image.startsWith('/') ? '' : '/'}${item.image}`)
+            : null;
 
         return (
             <TouchableOpacity
@@ -106,26 +109,22 @@ const CategoryScreen = () => {
                 disabled={!canView}
             >
                 {/* Avatar */}
-                <View style={[s.avatar, { backgroundColor: colors.primarySoft }]}>
-                    <Text style={[s.avatarTxt, { color: colors.primary }]}>{initials}</Text>
-                </View>
+                {imageUrl ? (
+                    <AuthenticatedImage source={{ uri: imageUrl }} style={s.avatar} resizeMode="cover" />
+                ) : (
+                    <View style={[s.avatar, s.avatarFallback, { backgroundColor: colors.primarySoft }]}>
+                        <Text style={[s.avatarTxt, { color: colors.primary }]}>{initials}</Text>
+                    </View>
+                )}
 
                 {/* Info */}
                 <View style={s.info}>
                     <Text style={s.name} numberOfLines={1}>{item.name}</Text>
-                    <View style={s.tagRow}>
-                        <View style={[
-                            s.tag,
-                            { backgroundColor: item.active ? colors.successSoft ?? '#e6f9f0' : colors.dangerSoft },
-                        ]}>
-                            <View style={[
-                                s.statusDot,
-                                { backgroundColor: item.active ? colors.success : colors.danger },
-                            ]} />
-                            <Text style={[s.tagTxt, { color: item.active ? colors.success : colors.danger }]}>
-                                {item.active ? 'Actif' : 'Inactif'}
-                            </Text>
-                        </View>
+                    <View style={s.statusLine}>
+                        <View style={[s.statusDot, { backgroundColor: isActive ? colors.success : colors.danger }]} />
+                        <Text style={[s.tagTxt, { color: isActive ? colors.success : colors.danger }]}>
+                            {isActive ? 'Actif' : 'Inactif'}
+                        </Text>
                     </View>
                 </View>
 
@@ -136,18 +135,27 @@ const CategoryScreen = () => {
     };
 
     return (
-        <SafeAreaView style={s.container}>
-            <Header title="Catégories" showBackButton />
+        <ListScreenLayout title="Catégories" style={s.container}>
 
             {/* ── Stats bar ── */}
             <View style={s.statsBar}>
                 <View style={[s.statChip, { backgroundColor: colors.primarySoft }]}>
-                    <MaterialCommunityIcons name="shape-outline" size={scaleSize(14)} color={colors.primary} />
+                    <Ionicons name="layers-outline" size={scaleSize(14)} color={colors.primary} />
                     <Text style={[s.statNum, { color: colors.primary }]}>{categories.length}</Text>
-                    <Text style={s.statLabel}>Total catégories</Text>
+                    <Text style={s.statLabel}>Catégories</Text>
+                </View>
+                <View style={[s.statChip, { backgroundColor: colors.successSoft }]}>
+                    <View style={[s.statusDot, { backgroundColor: colors.success }]} />
+                    <Text style={[s.statNum, { color: colors.success }]}>{activeCount}</Text>
+                    <Text style={s.statLabel}>Actives</Text>
+                </View>
+                <View style={[s.statChip, { backgroundColor: colors.surface2 }]}>
+                    <View style={[s.statusDot, { backgroundColor: colors.textMuted }]} />
+                    <Text style={[s.statNum, { color: colors.textSecondary }]}>{inactiveCount}</Text>
+                    <Text style={s.statLabel}>Inactives</Text>
                 </View>
                 {filtered.length !== categories.length && (
-                    <View style={[s.statChip, { backgroundColor: colors.warningSoft ?? '#fff8e1' }]}>
+                    <View style={[s.statChip, { backgroundColor: colors.warningSoft }]}>
                         <Ionicons name="search-outline" size={scaleSize(14)} color={colors.warning} />
                         <Text style={[s.statNum, { color: colors.warning }]}>{filtered.length}</Text>
                         <Text style={s.statLabel}>Résultats</Text>
@@ -213,6 +221,7 @@ const CategoryScreen = () => {
             <FloatingActionButton
                 visible={canCreate}
                 onPress={() => navigateToForm('create')}
+                size={52}
             />
 
             {/* ── OptionsModal ── 🔥 Avec permissions */}
@@ -230,15 +239,15 @@ const CategoryScreen = () => {
                 onConfirm={handleDelete}
                 itemName={deleteItem ? deleteItem.name : ''}
             />
-        </SafeAreaView>
+        </ListScreenLayout>
     );
 };
 
-const makeStyles = (colors, scaleSize, scaleFont, isTablet) => StyleSheet.create({
+const makeStyles = (colors, scaleSize, scaleFont) => StyleSheet.create({
     container: { flex: 1, backgroundColor: colors.background },
 
     statsBar: {
-        flexDirection: 'row', gap: scaleSize(10),
+        flexDirection: 'row', flexWrap: 'wrap', gap: scaleSize(10),
         paddingHorizontal: scaleSize(16), paddingVertical: scaleSize(12),
     },
     statChip: {
@@ -247,7 +256,6 @@ const makeStyles = (colors, scaleSize, scaleFont, isTablet) => StyleSheet.create
     },
     statNum: { fontSize: scaleFont(15), fontWeight: '800' },
     statLabel: { fontSize: scaleFont(12), color: colors.textMuted, fontWeight: '500' },
-
     searchWrap: {
         flexDirection: 'row', alignItems: 'center',
         backgroundColor: colors.card, borderRadius: scaleSize(12),
@@ -256,7 +264,6 @@ const makeStyles = (colors, scaleSize, scaleFont, isTablet) => StyleSheet.create
         borderWidth: 1, borderColor: colors.border, elevation: 1,
     },
     searchInput: { flex: 1, fontSize: scaleFont(14) },
-    loader: { flex: 1, justifyContent: 'center', alignItems: 'center' },
 
     item: {
         flexDirection: 'row', alignItems: 'center',
@@ -264,13 +271,16 @@ const makeStyles = (colors, scaleSize, scaleFont, isTablet) => StyleSheet.create
         padding: scaleSize(14), marginBottom: scaleSize(8),
         borderWidth: 1, borderColor: colors.border, elevation: 1,
     },
-    avatar: { width: scaleSize(44), height: scaleSize(44), borderRadius: scaleSize(22), justifyContent: 'center', alignItems: 'center', marginRight: scaleSize(12) },
+    avatar: { width: scaleSize(44), height: scaleSize(44), borderRadius: scaleSize(22), marginRight: scaleSize(12) },
+    avatarFallback: { justifyContent: 'center', alignItems: 'center' },
     avatarTxt: { fontWeight: '800', fontSize: scaleFont(18) },
     info: { flex: 1 },
     name: { fontSize: scaleFont(15), fontWeight: '600', color: colors.text, marginBottom: scaleSize(4) },
-    tagRow: { flexDirection: 'row', flexWrap: 'wrap', gap: scaleSize(5) },
-    tag: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.surface2, borderRadius: scaleSize(6), paddingHorizontal: scaleSize(7), paddingVertical: scaleSize(2), gap: scaleSize(3) },
-    tagTxt: { fontSize: scaleFont(11), color: colors.textMuted },
+    statusLine: {
+        alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: scaleSize(5),
+        backgroundColor: colors.surface2, borderRadius: scaleSize(6), paddingHorizontal: scaleSize(7), paddingVertical: scaleSize(2),
+    },
+    tagTxt: { fontSize: scaleFont(11), fontWeight: '500' },
     statusDot: { width: scaleSize(6), height: scaleSize(6), borderRadius: scaleSize(3) },
 
     empty: { flex: 1, justifyContent: 'center', alignItems: 'center', paddingTop: scaleSize(60) },

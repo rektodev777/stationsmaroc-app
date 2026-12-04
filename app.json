@@ -4,18 +4,15 @@
     "slug": "stationmaroc",
     "version": "1.0.1",
     "orientation": "portrait",
-    "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
-    "splash": {
-      "image": "./assets/splash-icon.png",
-      "resizeMode": "contain",
-      "backgroundColor": "#ffffff"
-    },
+    "icon": "./assets/branding/app-icon.png",
+    "userInterfaceStyle": "automatic",
     "android": {
       "adaptiveIcon": {
-        "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#ffffff"
+        "foregroundImage": "./assets/branding/adaptive-icon-foreground.png",
+        "backgroundColor": "#080F1E",
+        "monochromeImage": "./assets/branding/adaptive-icon-monochrome.png"
       },
+      "icon": "./assets/branding/app-icon.png",
       "edgeToEdgeEnabled": false,
       "predictiveBackGestureEnabled": false,
       "package": "com.stationsmaroc.app",
@@ -28,11 +25,25 @@
     },
     "plugins": [
       "expo-font",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/logo.png",
+          "imageWidth": 170,
+          "resizeMode": "contain",
+          "backgroundColor": "#FFFFFF",
+          "dark": {
+            "image": "./assets/logo.png",
+            "backgroundColor": "#080F1E"
+          }
+        }
+      ],
       "@react-native-community/datetimepicker",
       "expo-secure-store"
     ],
     "owner": "tahraouiachraf1",
     "ios": {
+      "icon": "./assets/branding/app-icon.png",
       "supportsTablet": false,
       "bundleIdentifier": "com.stationsmaroc.app",
       "buildNumber": "1",

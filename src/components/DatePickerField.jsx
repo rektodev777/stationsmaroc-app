@@ -11,6 +11,9 @@ const DatePickerField = ({ value, onChange, readOnly = false, icon = 'calendar-o
     const [iosDate, setIosDate] = useState(value ? new Date(value + 'T00:00:00') : new Date());
 
     const date = value ? new Date(value + 'T00:00:00') : new Date();
+    const displayDate = value
+        ? new Date(value + 'T00:00:00').toLocaleDateString('fr-FR')
+        : 'Sélectionner une date';
 
     const handleChange = (event, selectedDate) => {
         if (Platform.OS === 'android') {
@@ -47,7 +50,7 @@ const DatePickerField = ({ value, onChange, readOnly = false, icon = 'calendar-o
             <TouchableOpacity style={s.inputRow} onPress={() => setShow(true)} activeOpacity={0.7}>
                 <Ionicons name={icon} size={scaleSize(16)} color={colors.primary} style={{ marginRight: scaleSize(8) }} />
                 <Text style={[s.input, { color: value ? colors.text : colors.textMuted }]}>
-                    {value || 'Sélectionner une date'}
+                    {displayDate}
                 </Text>
             </TouchableOpacity>
             {show && Platform.OS === 'android' && (
@@ -76,12 +79,12 @@ const DatePickerField = ({ value, onChange, readOnly = false, icon = 'calendar-o
 };
 
 const makeStyles = (colors, scaleSize, scaleFont) => ({
-    wrapper: { marginBottom: scaleSize(14) },
+    wrapper: { marginBottom: scaleSize(12) },
     inputRow: {
-        flexDirection: 'row', alignItems: 'center',
+        minHeight: scaleSize(48), flexDirection: 'row', alignItems: 'center',
         backgroundColor: colors.inputBg, borderRadius: scaleSize(12),
         borderWidth: 1, borderColor: colors.border,
-        paddingHorizontal: scaleSize(14), paddingVertical: scaleSize(12),
+        paddingHorizontal: scaleSize(12), paddingVertical: scaleSize(8),
     },
     input: { flex: 1, fontSize: scaleFont(14) },
     iosContainer: {

@@ -1,27 +1,23 @@
-import { SafeAreaView } from 'react-native-safe-area-context';
-import React, { useEffect, useState, useCallback, useRef } from 'react';
-import { View, Text, StyleSheet, ActivityIndicator, TextInput, RefreshControl, Animated, TouchableOpacity, Alert, FlatList, Dimensions, ScrollView,  } from 'react-native';
+import React, { useState, useCallback, useMemo, useRef } from 'react';
+import { View, Text, StyleSheet, TextInput, RefreshControl, Animated, TouchableOpacity, Alert } from 'react-native';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
-import Header from '../../components/Header';
+import ListScreenLayout from '../../components/layout/ListScreenLayout';
 import { getBalance } from '../../services/balanceService';
 import { TRANSACTION_NATURES } from '../../constants';
 import { useAppTheme, scaleSize, scaleFont } from '../../theme/theme';
 import ListSkeleton from '../../components/ListSkeleton';
-
-const { width: SW } = Dimensions.get('window');
+import BalanceCarousel from '../../components/BalanceCarousel';
 
 const BalanceScreen = () => {
     const navigation = useNavigation();
-    const { colors, isTablet } = useAppTheme();
+    const { colors, globalStyles } = useAppTheme();
     const scrollY = useRef(new Animated.Value(0)).current;
 
     const [balance, setBalance] = useState(null);
-    const [sections, setSections] = useState([]);
     const [loading, setLoading] = useState(true);
     const [searchText, setSearchText] = useState('');
     const [refreshing, setRefreshing] = useState(false);
-    const [activeCard, setActiveCard] = useState(0); // 0=bancaire 1=espèces 2=total
 
     const fmt = v => parseFloat(v || 0).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
 
@@ -36,14 +32,23 @@ const BalanceScreen = () => {
         return Object.keys(grouped).map(k => ({ title: k, data: grouped[k] }));
     };
 
-    const fetchData = useCallback(async () => {
+    const sections = useMemo(() => {
+        const details = balance?.details ?? [];
+        const q = searchText.trim().toLowerCase();
+        const matching = q
+            ? details.filter(item =>
+                (item.payment_mode || '').toLowerCase().includes(q) ||
+                (item.transaction_nature || '').toLowerCase().includes(q)
+            )
+            : [...details].sort((a, b) => new Date(b.date) - new Date(a.date));
+        return groupByMonth(matching);
+    }, [balance, searchText]);
+
+    const fetchData = useCallback(async (showLoader = true) => {
         try {
-            setLoading(true);
+            if (showLoader) setLoading(true);
             const data = await getBalance(navigation);
             setBalance(data);
-            const details = data?.details ? [...data.details] : [];
-            details.sort((a, b) => new Date(b.date) - new Date(a.date));
-            setSections(groupByMonth(details));
         } catch {
             Alert.alert('Erreur', 'Impossible de charger la balance.');
         } finally {
@@ -52,28 +57,13 @@ const BalanceScreen = () => {
         }
     }, [navigation]);
 
-    useFocusEffect(useCallback(() => { fetchData(); }, [fetchData]));
+    useFocusEffect(useCallback(() => { fetchData(true); }, [fetchData]));
 
     const handleSearch = (text) => {
         setSearchText(text);
-        const details = balance?.details ?? [];
-        const list = !text.trim()
-            ? [...details].sort((a, b) => new Date(b.date) - new Date(a.date))
-            : details.filter(i =>
-                (i.payment_mode || '').toLowerCase().includes(text.toLowerCase()) ||
-                (i.transaction_nature || '').toLowerCase().includes(text.toLowerCase())
-            );
-        setSections(groupByMonth(list));
     };
 
-    const s = makeStyles(colors, scaleSize, scaleFont, isTablet);
-    const total = (parseFloat(balance?.bank_balance) || 0) + (parseFloat(balance?.cash_balance) || 0);
-
-    const CARDS = [
-        { label: 'Bancaire', sub: 'Solde banque', val: balance?.bank_balance, icon: 'card-outline' },
-        { label: 'Espèces', sub: 'Caisse', val: balance?.cash_balance, icon: 'cash-outline' },
-        { label: 'Total', sub: 'Tous comptes', val: total, icon: 'wallet-outline' },
-    ];
+    const s = makeStyles(colors, scaleSize, scaleFont);
 
     const flatData = [];
     sections.forEach(sec => {
@@ -99,7 +89,7 @@ const BalanceScreen = () => {
         const nature = TRANSACTION_NATURES.find(n => n.value === item.transaction_nature);
 
         return (
-            <View style={s.txRow}>
+            <View style={[globalStyles.listItem, s.txRow]}>
                 <View style={[s.dateBadge, { backgroundColor: isDebit ? colors.dangerSoft : colors.successSoft }]}>
                     <Text style={[s.dateDay, { color: isDebit ? colors.danger : colors.success }]}>{day}</Text>
                     <Text style={[s.dateMon, { color: isDebit ? colors.danger : colors.success }]}>{month}</Text>
@@ -129,68 +119,11 @@ const BalanceScreen = () => {
     };
 
     return (
-        <SafeAreaView style={s.container}>
-            <Header title="Balance" showBackButton />
+        <ListScreenLayout title="Balance" style={s.container}>
 
             {/* ── Bank-style cards (horizontal pager) ── */}
             <View style={s.cardsSection}>
-                <ScrollView
-                    horizontal
-                    pagingEnabled={false}
-                    showsHorizontalScrollIndicator={false}
-                    contentContainerStyle={s.cardsScroll}
-                    decelerationRate="fast"
-                    snapToInterval={isTablet ? scaleSize(230) + scaleSize(12) : SW * 0.76 + scaleSize(12)}
-                    snapToAlignment="start"
-                    scrollEventThrottle={16}
-                    onScroll={(e) => {
-                        const x = e.nativeEvent.contentOffset.x;
-                        const itemW = isTablet ? scaleSize(230) + scaleSize(12) : SW * 0.76 + scaleSize(12);
-                        const index = Math.round(x / itemW);
-                        setActiveCard(index);
-                    }}
-                >
-                    {CARDS.map((card, idx) => (
-                        <TouchableOpacity
-                            key={card.label}
-                            style={[s.bankCard, activeCard === idx && s.bankCardActive]}
-                            onPress={() => setActiveCard(idx)}
-                            activeOpacity={0.92}
-                        >
-                            {/* Decorative circles */}
-                            <View style={s.cardDec1} />
-                            <View style={s.cardDec2} />
-
-                            {/* Top row: icon + currency badge */}
-                            <View style={s.cardTop}>
-                                <View style={s.cardIconWrap}>
-                                    <Ionicons name={card.icon} size={scaleSize(20)} color="#fff" />
-                                </View>
-                                <View style={s.cardBadge}>
-                                    <Text style={s.cardBadgeTxt}>MAD</Text>
-                                </View>
-                            </View>
-
-                            {/* Sub label */}
-                            <Text style={s.cardSub}>{card.sub}</Text>
-
-                            {/* Amount */}
-                            <Text style={s.cardAmt} numberOfLines={1} adjustsFontSizeToFit>
-                                {fmt(card.val)}
-                            </Text>
-
-                            {/* Card name */}
-                            <View style={s.cardBottom}>
-                                <Text style={s.cardName}>{card.label}</Text>
-                                <View style={s.cardDots}>
-                                    {CARDS.map((_, i) => (
-                                        <View key={i} style={[s.dot, activeCard === i && s.dotActive]} />
-                                    ))}
-                                </View>
-                            </View>
-                        </TouchableOpacity>
-                    ))}
-                </ScrollView>
+                <BalanceCarousel bankBalance={balance?.bank_balance} cashBalance={balance?.cash_balance} />
             </View>
 
             {/* ── Summary bar ── */}
@@ -245,7 +178,7 @@ const BalanceScreen = () => {
                     refreshControl={
                         <RefreshControl
                             refreshing={refreshing}
-                            onRefresh={() => { setRefreshing(true); fetchData(); }}
+                            onRefresh={() => { setRefreshing(true); fetchData(false); }}
                             colors={[colors.primary]} tintColor={colors.primary}
                         />
                     }
@@ -264,62 +197,18 @@ const BalanceScreen = () => {
                     ]}
                 />
             )}
-        </SafeAreaView>
+        </ListScreenLayout>
     );
 };
 
-const makeStyles = (colors, scaleSize, scaleFont, isTablet) => {
+const makeStyles = (colors, scaleSize, scaleFont) => {
     const PAD = scaleSize(16);
-    const BAL_W = isTablet ? scaleSize(220) : SW * 0.76;
 
     return StyleSheet.create({
         container: { flex: 1, backgroundColor: colors.background },
 
-        // Cards section
-        cardsSection: { paddingVertical: scaleSize(16), backgroundColor: colors.card, borderBottomWidth: 1, borderBottomColor: colors.border },
-        cardsScroll: { paddingHorizontal: PAD, gap: scaleSize(12) },
-
-        // Bank card
-        bankCard: {
-            width: BAL_W,
-            backgroundColor: colors.primary,
-            borderRadius: scaleSize(20),
-            padding: scaleSize(20),
-            overflow: 'hidden',
-            elevation: 5,
-            shadowColor: colors.primary,
-            shadowOffset: { width: 0, height: 6 },
-            shadowOpacity: 0.3,
-            shadowRadius: 12,
-            opacity: 0.88,
-        },
-        bankCardActive: { opacity: 1, elevation: 8 },
-
-        // Decorative circles on card
-        cardDec1: {
-            position: 'absolute', width: scaleSize(140), height: scaleSize(140),
-            borderRadius: scaleSize(70), backgroundColor: 'rgba(255,255,255,0.08)',
-            top: -scaleSize(40), right: -scaleSize(40),
-        },
-        cardDec2: {
-            position: 'absolute', width: scaleSize(90), height: scaleSize(90),
-            borderRadius: scaleSize(45), backgroundColor: 'rgba(255,255,255,0.06)',
-            bottom: -scaleSize(20), left: scaleSize(20),
-        },
-
-        cardTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: scaleSize(20) },
-        cardIconWrap: { width: scaleSize(38), height: scaleSize(38), borderRadius: scaleSize(10), backgroundColor: 'rgba(255,255,255,0.18)', justifyContent: 'center', alignItems: 'center' },
-        cardBadge: { backgroundColor: 'rgba(255,255,255,0.18)', borderRadius: scaleSize(8), paddingHorizontal: scaleSize(10), paddingVertical: scaleSize(4) },
-        cardBadgeTxt: { fontSize: scaleFont(11), color: '#fff', fontWeight: '700', letterSpacing: 1 },
-
-        cardSub: { fontSize: scaleFont(11), color: 'rgba(255,255,255,0.65)', marginBottom: scaleSize(4) },
-        cardAmt: { fontSize: scaleFont(isTablet ? 28 : 26), fontWeight: '800', color: '#fff', letterSpacing: -0.5, marginBottom: scaleSize(16) },
-
-        cardBottom: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-        cardName: { fontSize: scaleFont(14), color: 'rgba(255,255,255,0.85)', fontWeight: '600' },
-        cardDots: { flexDirection: 'row', gap: scaleSize(5) },
-        dot: { width: scaleSize(6), height: scaleSize(6), borderRadius: scaleSize(3), backgroundColor: 'rgba(255,255,255,0.35)' },
-        dotActive: { backgroundColor: '#fff', width: scaleSize(16) },
+        // Shared dashboard balance cards
+        cardsSection: { paddingVertical: scaleSize(16), paddingHorizontal: PAD, backgroundColor: colors.background },
 
         // Summary bar
         summaryBar: {
@@ -330,13 +219,13 @@ const makeStyles = (colors, scaleSize, scaleFont, isTablet) => {
         },
         summaryItem: { flex: 1, alignItems: 'center', gap: scaleSize(4) },
         summaryIcon: { width: scaleSize(26), height: scaleSize(26), borderRadius: scaleSize(8), justifyContent: 'center', alignItems: 'center' },
-        summaryVal: { fontSize: scaleFont(13), fontWeight: '700' },
-        summaryLabel: { fontSize: scaleFont(10), color: colors.textMuted },
+        summaryVal: { fontSize: scaleFont(20), fontWeight: '800' },
+        summaryLabel: { fontSize: scaleFont(11), color: colors.textMuted },
 
         // Search
         searchWrap: {
             flexDirection: 'row', alignItems: 'center',
-            backgroundColor: colors.card, borderRadius: scaleSize(12),
+            backgroundColor: colors.inputBg, borderRadius: scaleSize(12),
             marginHorizontal: scaleSize(16), marginVertical: scaleSize(12),
             paddingHorizontal: scaleSize(13), paddingVertical: scaleSize(10),
             borderWidth: 1, borderColor: colors.border, elevation: 1,
@@ -350,12 +239,7 @@ const makeStyles = (colors, scaleSize, scaleFont, isTablet) => {
         monthText: { fontSize: scaleFont(10), fontWeight: '700', color: colors.textMuted, letterSpacing: 0.8 },
 
         // Transaction row
-        txRow: {
-            flexDirection: 'row', alignItems: 'center',
-            backgroundColor: colors.card, borderRadius: scaleSize(14),
-            padding: scaleSize(13), marginBottom: scaleSize(8),
-            borderWidth: 1, borderColor: colors.border, elevation: 1,
-        },
+        txRow: { elevation: 1 },
         dateBadge: {
             width: scaleSize(46), height: scaleSize(46), borderRadius: scaleSize(12),
             justifyContent: 'center', alignItems: 'center', marginRight: scaleSize(12),

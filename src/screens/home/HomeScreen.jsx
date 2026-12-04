@@ -11,7 +11,8 @@ import { getBalance } from '../../services/balanceService';
 import { getDashboardData } from '../../services/dashboardService';
 import { useAppTheme, scaleSize, scaleFont } from '../../theme/theme';
 import SkeletonLoader from '../../components/skeletons/SkeletonLoader';
-import Header from '../../components/Header';
+import Header, { HeaderIconButton } from '../../components/Header';
+import BalanceCarousel from '../../components/BalanceCarousel';
 
 const STATS_CONFIG = [
     { key: 'categories', title: 'Catégories', iconName: 'shape', screen: 'Category', accent: '#FFB946' },
@@ -24,7 +25,7 @@ const STATS_CONFIG = [
 
 const HomeScreen = () => {
     const navigation = useNavigation();
-    const { colors, isTablet } = useAppTheme();
+    const { colors, isTablet, isDarkMode, toggleTheme } = useAppTheme();
     const { user: currentUser, hasPermission } = useAuth();
 
     const { width: screenWidth } = useWindowDimensions();
@@ -34,7 +35,7 @@ const HomeScreen = () => {
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
     const [error, setError] = useState(null);
-    const [activeCard, setActiveCard] = useState(0);
+    const [balancesVisible, setBalancesVisible] = useState(true);
 
     const visibleStats = useMemo(() =>
         STATS_CONFIG.filter(st => hasPermission(st.key)),
@@ -68,15 +69,7 @@ const HomeScreen = () => {
 
     useFocusEffect(useCallback(() => { fetchData(false); }, [fetchData]));
 
-    const fmt = v => parseFloat(v || 0).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
-    const total = (parseFloat(balance?.bank_balance) || 0) + (parseFloat(balance?.cash_balance) || 0);
     const s = makeStyles(colors, scaleSize, scaleFont, isTablet, screenWidth);
-
-    const CARDS = [
-        { label: 'Bancaire', sub: 'Solde banque', val: balance?.bank_balance, icon: 'card-outline' },
-        { label: 'Espèces', sub: 'Caisse', val: balance?.cash_balance, icon: 'cash-outline' },
-        { label: 'Total', sub: 'Tous comptes', val: total, icon: 'wallet-outline' },
-    ];
 
     if (error && !loading) return (
         <SafeAreaView style={s.container}>
@@ -116,73 +109,65 @@ const HomeScreen = () => {
                     <View style={s.greetRow}>
                         <View style={s.greetLeft}>
                             <View>
-                                <Text style={s.greeting}>Bonjour</Text>
+                                <Text style={s.greeting}>Bonjour,</Text>
                                 <Text style={s.username} numberOfLines={1}>{currentUser?.name ?? '...'}</Text>
                             </View>
                         </View>
-                        <TouchableOpacity style={s.menuBtn} onPress={() => navigation.navigate('Settings')} hitSlop={{ top: 10, right: 10, bottom: 10, left: 10 }}>
-                            <Ionicons name="menu-outline" size={scaleSize(20)} color={colors.text} />
-                        </TouchableOpacity>
+                        <View style={s.headerActions}>
+                            <TouchableOpacity
+                                accessibilityRole="button"
+                                accessibilityLabel={isDarkMode ? 'Activer le thème clair' : 'Activer le thème sombre'}
+                                style={s.menuBtn}
+                                onPress={toggleTheme}
+                                hitSlop={{ top: 10, right: 10, bottom: 10, left: 10 }}
+                            >
+                                <Ionicons name={isDarkMode ? 'sunny-outline' : 'moon-outline'} size={scaleSize(19)} color={colors.text} />
+                            </TouchableOpacity>
+                            <HeaderIconButton
+                                icon="menu-outline"
+                                accessibilityLabel="Ouvrir le menu"
+                                onPress={() => navigation.navigate('Settings')}
+                            />
+                        </View>
+                    </View>
+
+                    <View style={s.pageHeading}>
+                        <Text style={s.pageTitle}>Tableau de bord</Text>
+                        <Text style={s.pageSubtitle}>Vue d'ensemble de votre activité</Text>
                     </View>
 
                     {/* ── Balance cards ── */}
                     {balance && (
                         <View style={s.section}>
                             <View style={s.sectionHead}>
-                                <Text style={s.sectionTitle}>SOLDES</Text>
+                                <View>
+                                    <Text style={s.sectionTitle}>Soldes</Text>
+                                    <Text style={s.sectionSubtitle}>Vos comptes en un coup d'œil</Text>
+                                </View>
+                                <TouchableOpacity
+                                    accessibilityRole="button"
+                                    accessibilityLabel={balancesVisible ? 'Masquer les soldes' : 'Afficher les soldes'}
+                                    onPress={() => setBalancesVisible(value => !value)}
+                                    style={s.visibilityBtn}
+                                >
+                                    <Ionicons name={balancesVisible ? 'eye-outline' : 'eye-off-outline'} size={scaleSize(19)} color={colors.textSecondary} />
+                                </TouchableOpacity>
                             </View>
-                            <ScrollView
-                                horizontal
-                                showsHorizontalScrollIndicator={false}
-                                contentContainerStyle={{ gap: scaleSize(12) }}
-                                decelerationRate="fast"
-                                snapToInterval={s.__balW + scaleSize(12)}
-                                snapToAlignment="start"
-                                scrollEventThrottle={16}
-                                onScroll={(e) => {
-                                    const x = e.nativeEvent.contentOffset.x;
-                                    const index = Math.round(x / (s.__balW + scaleSize(12)));
-                                    setActiveCard(index);
-                                }}
-                            >
-                                {CARDS.map((card, idx) => (
-                                    <TouchableOpacity
-                                        key={card.label}
-                                        style={[s.bankCard, activeCard === idx && s.bankCardActive]}
-                                        onPress={() => navigation.navigate('Balance')}
-                                        activeOpacity={0.92}
-                                    >
-                                        <View style={s.cardDec1} />
-                                        <View style={s.cardDec2} />
-                                        <View style={s.cardTop}>
-                                            <View style={s.cardIconWrap}>
-                                                <Ionicons name={card.icon} size={scaleSize(20)} color="#fff" />
-                                            </View>
-                                            <View style={s.cardBadge}>
-                                                <Text style={s.cardBadgeTxt}>MAD</Text>
-                                            </View>
-                                        </View>
-                                        <Text style={s.cardSub}>{card.sub}</Text>
-                                        <Text style={s.cardAmt} numberOfLines={1} adjustsFontSizeToFit>
-                                            {fmt(card.val)}
-                                        </Text>
-                                        <View style={s.cardBottom}>
-                                            <Text style={s.cardName}>{card.label}</Text>
-                                            <View style={s.cardDots}>
-                                                {CARDS.map((_, i) => (
-                                                    <View key={i} style={[s.dot, activeCard === i && s.dotActive]} />
-                                                ))}
-                                            </View>
-                                        </View>
-                                    </TouchableOpacity>
-                                ))}
-                            </ScrollView>
+                            <BalanceCarousel
+                                bankBalance={balance?.bank_balance}
+                                cashBalance={balance?.cash_balance}
+                                visible={balancesVisible}
+                                onCardPress={() => navigation.navigate('Balance')}
+                            />
                         </View>
                     )}
 
                     {/* ── Stats grid — 2 par ligne ── */}
                     <View style={s.section}>
-                        <Text style={s.sectionTitle}>APERÇU GÉNÉRAL</Text>
+                        <View style={s.modulesHeading}>
+                            <Text style={s.sectionTitle}>Aperçu général</Text>
+                            <Text style={s.sectionSubtitle}>Accès rapide à vos modules</Text>
+                        </View>
                         <View style={s.statsGrid}>
                             {visibleStats.map(st => (
                                 <TouchableOpacity
@@ -191,9 +176,6 @@ const HomeScreen = () => {
                                     onPress={() => navigation.navigate(st.screen)}
                                     activeOpacity={0.78}
                                 >
-                                    {/* Left accent bar (même pattern que PurchaseScreen cardAccent) */}
-                                    <View style={[s.statAccent, { backgroundColor: st.accent }]} />
-
                                     <View style={s.statBody}>
                                         {/* Icon + value row */}
                                         <View style={s.statTopRow}>
@@ -204,7 +186,7 @@ const HomeScreen = () => {
                                                     color={st.accent}
                                                 />
                                             </View>
-                                            <Text style={[s.statValue, { color: st.accent }]}>
+                                            <Text style={[s.statValue, { color: colors.text }]}>
                                                 {stats[st.key]}
                                             </Text>
                                         </View>
@@ -232,12 +214,9 @@ const HomeScreen = () => {
 const makeStyles = (colors, scaleSize, scaleFont, isTablet, SW) => {
     const PAD = scaleSize(isTablet ? 24 : 16);
     const GAP = scaleSize(10);
-    const STAT_W = (SW - PAD * 2 - GAP) / 2;
-    const BAL_W = isTablet ? SW * 0.42 : SW * 0.76;
-
+    const STAT_COLUMNS = isTablet ? 3 : 2;
+    const STAT_W = (SW - PAD * 2 - GAP * (STAT_COLUMNS - 1)) / STAT_COLUMNS;
     return {
-        // expose BAL_W so JSX snapToInterval can read it
-        __balW: BAL_W,
         ...StyleSheet.create({
             container: { flex: 1, backgroundColor: colors.background },
             // ── Stats bar (same as PurchaseScreen) ──
@@ -258,52 +237,28 @@ const makeStyles = (colors, scaleSize, scaleFont, isTablet, SW) => {
                 paddingHorizontal: PAD, paddingTop: scaleSize(14), paddingBottom: scaleSize(4),
             },
             greetLeft: { flexDirection: 'row', alignItems: 'center', gap: scaleSize(12) },
+            headerActions: { flexDirection: 'row', alignItems: 'center', gap: scaleSize(8) },
             avatar: { width: scaleSize(44), height: scaleSize(44), borderRadius: scaleSize(22), justifyContent: 'center', alignItems: 'center' },
             avatarTxt: { color: '#fff', fontWeight: '700', fontSize: scaleFont(18) },
-            greeting: { fontSize: scaleFont(16), fontWeight: '600', color: colors.textMuted, letterSpacing: -0.3 },
-            username: { fontSize: scaleFont(22), fontWeight: '800', color: colors.text, maxWidth: SW * 0.55, letterSpacing: -0.5 },
+            greeting: { fontSize: scaleFont(14), fontWeight: '500', color: colors.textMuted },
+            username: { fontSize: scaleFont(19), fontWeight: '700', color: colors.text, maxWidth: SW * 0.55 },
             menuBtn: {
-                width: scaleSize(34), height: scaleSize(34), borderRadius: scaleSize(9),
+                width: scaleSize(40), height: scaleSize(40), borderRadius: scaleSize(12),
                 justifyContent: 'center', alignItems: 'center',
                 backgroundColor: colors.surface2, borderWidth: 1, borderColor: colors.border,
             },
+            pageHeading: { paddingHorizontal: PAD, paddingTop: scaleSize(18), paddingBottom: scaleSize(4) },
+            pageTitle: { fontSize: scaleFont(24), fontWeight: '700', color: colors.text },
+            pageSubtitle: { fontSize: scaleFont(13), color: colors.textMuted, marginTop: scaleSize(4) },
 
             // ── Sections ──
             section: { paddingHorizontal: PAD, paddingTop: scaleSize(16) },
             sectionHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: scaleSize(12) },
-            sectionTitle: { fontSize: scaleFont(11), fontWeight: '700', color: colors.textMuted, letterSpacing: 1.2, marginBottom: scaleSize(10) },
+            sectionTitle: { fontSize: scaleFont(16), fontWeight: '700', color: colors.text, marginBottom: scaleSize(3) },
+            sectionSubtitle: { fontSize: scaleFont(12), color: colors.textMuted },
+            modulesHeading: { marginBottom: scaleSize(10) },
+            visibilityBtn: { width: scaleSize(40), height: scaleSize(40), borderRadius: scaleSize(12), backgroundColor: colors.surface2, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' },
             seeAll: { fontSize: scaleFont(13), fontWeight: '600' },
-
-            // ── Balance card ──
-            bankCard: {
-                width: BAL_W, backgroundColor: colors.primary,
-                borderRadius: scaleSize(20), padding: scaleSize(20),
-                overflow: 'hidden', elevation: 5,
-                shadowColor: colors.primary, shadowOffset: { width: 0, height: 6 },
-                shadowOpacity: 0.3, shadowRadius: 12, opacity: 0.88,
-            },
-            bankCardActive: { opacity: 1, elevation: 8 },
-            cardDec1: {
-                position: 'absolute', width: scaleSize(140), height: scaleSize(140),
-                borderRadius: scaleSize(70), backgroundColor: 'rgba(255,255,255,0.08)',
-                top: -scaleSize(40), right: -scaleSize(40),
-            },
-            cardDec2: {
-                position: 'absolute', width: scaleSize(90), height: scaleSize(90),
-                borderRadius: scaleSize(45), backgroundColor: 'rgba(255,255,255,0.06)',
-                bottom: -scaleSize(20), left: scaleSize(20),
-            },
-            cardTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: scaleSize(20) },
-            cardIconWrap: { width: scaleSize(38), height: scaleSize(38), borderRadius: scaleSize(10), backgroundColor: 'rgba(255,255,255,0.18)', justifyContent: 'center', alignItems: 'center' },
-            cardBadge: { backgroundColor: 'rgba(255,255,255,0.18)', borderRadius: scaleSize(8), paddingHorizontal: scaleSize(10), paddingVertical: scaleSize(4) },
-            cardBadgeTxt: { fontSize: scaleFont(11), color: '#fff', fontWeight: '700', letterSpacing: 1 },
-            cardSub: { fontSize: scaleFont(11), color: 'rgba(255,255,255,0.65)', marginBottom: scaleSize(4) },
-            cardAmt: { fontSize: scaleFont(isTablet ? 28 : 26), fontWeight: '800', color: '#fff', letterSpacing: -0.5, marginBottom: scaleSize(16) },
-            cardBottom: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-            cardName: { fontSize: scaleFont(14), color: 'rgba(255,255,255,0.85)', fontWeight: '600' },
-            cardDots: { flexDirection: 'row', gap: scaleSize(5) },
-            dot: { width: scaleSize(6), height: scaleSize(6), borderRadius: scaleSize(3), backgroundColor: 'rgba(255,255,255,0.35)' },
-            dotActive: { backgroundColor: '#fff', width: scaleSize(16) },
 
             // ── Stat cards — 2 par ligne, même pattern que PurchaseScreen cards ──
             statsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: GAP },
@@ -311,18 +266,16 @@ const makeStyles = (colors, scaleSize, scaleFont, isTablet, SW) => {
                 width: STAT_W,
                 flexDirection: 'row',
                 backgroundColor: colors.card,
-                borderRadius: scaleSize(14),
+                borderRadius: scaleSize(18),
                 overflow: 'hidden',
                 borderWidth: 1,
                 borderColor: colors.border,
-                elevation: 2,
+                elevation: 0,
                 shadowColor: '#000',
                 shadowOffset: { width: 0, height: 2 },
-                shadowOpacity: 0.06,
-                shadowRadius: 6,
+                shadowOpacity: 0,
+                shadowRadius: 0,
             },
-            // Left accent bar — identical to PurchaseScreen cardAccent
-            statAccent: { width: scaleSize(4) },
             statBody: {
                 flex: 1,
                 paddingHorizontal: scaleSize(12),

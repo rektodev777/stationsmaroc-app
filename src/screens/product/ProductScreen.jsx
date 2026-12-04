@@ -1,9 +1,8 @@
-import { SafeAreaView } from 'react-native-safe-area-context';
 import React, { useState, useCallback, useDeferredValue, useMemo, useRef } from 'react';
 import { View, Text, FlatList, StyleSheet, TextInput, RefreshControl, TouchableOpacity, Platform } from 'react-native';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
-import Header from '../../components/Header';
+import ListScreenLayout from '../../components/layout/ListScreenLayout';
 import AuthenticatedImage from '../../components/AuthenticatedImage';
 import OptionsModal from '../../components/OptionsModal';
 import ConfirmDeleteModal from '../../components/ConfirmDeleteModal';
@@ -161,8 +160,7 @@ const ProductScreen = () => {
     }, [canView, colors, openOptions, s]);
 
     return (
-        <SafeAreaView style={s.container}>
-            <Header title="Produits" showBackButton />
+        <ListScreenLayout title="Produits" style={s.container}>
 
             {/* ── Stats bar ── */}
             <View style={s.statsBar}>
@@ -267,7 +265,7 @@ const ProductScreen = () => {
                 type={messageModal.type}
                 onClose={() => setMessageModal(prev => ({ ...prev, visible: false }))}
             />
-        </SafeAreaView>
+        </ListScreenLayout>
     );
 };
 
