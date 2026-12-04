@@ -1,9 +1,12 @@
 import React from 'react';
 import { View, StyleSheet } from 'react-native';
 import { useAppTheme, scaleSize, scaleFont } from '../../theme/theme';
+import SkeletonBlock from './SkeletonBlock';
+import useSkeletonPulse from './useSkeletonPulse';
 
 const StatisticsSkeleton = () => {
     const { colors } = useAppTheme();
+    const opacity = useSkeletonPulse();
     const s = makeStyles(colors, scaleSize);
 
     return (
@@ -12,8 +15,8 @@ const StatisticsSkeleton = () => {
             <View style={s.summaryBar}>
                 {[1, 2, 3].map((_, i) => (
                     <View key={i} style={s.summaryItem}>
-                        <View style={s.skeletonText} />
-                        <View style={[s.skeletonText, { width: '60%', marginTop: scaleSize(4) }]} />
+                        <SkeletonBlock opacity={opacity} width="70%" height={scaleSize(16)} radius={4} />
+                        <SkeletonBlock opacity={opacity} width="60%" height={scaleSize(16)} radius={4} style={{ marginTop: scaleSize(4) }} />
                     </View>
                 ))}
             </View>
@@ -21,7 +24,7 @@ const StatisticsSkeleton = () => {
             {/* Tabs Skeleton */}
             <View style={s.tabRow}>
                 {[1, 2, 3, 4].map((_, i) => (
-                    <View key={i} style={s.tab} />
+                    <SkeletonBlock key={i} opacity={opacity} width={scaleSize(80)} height={scaleSize(34)} radius={10} />
                 ))}
             </View>
 
@@ -29,10 +32,10 @@ const StatisticsSkeleton = () => {
             <View style={s.statsRow}>
                 {[1, 2].map((_, i) => (
                     <View key={i} style={s.miniCard}>
-                        <View style={s.miniIcon} />
+                        <SkeletonBlock opacity={opacity} width={scaleSize(36)} height={scaleSize(36)} radius={10} />
                         <View style={s.miniBody}>
-                            <View style={[s.skeletonText, { width: '80%' }]} />
-                            <View style={[s.skeletonText, { width: '50%', marginTop: scaleSize(4) }]} />
+                            <SkeletonBlock opacity={opacity} width="80%" height={scaleSize(16)} radius={4} />
+                            <SkeletonBlock opacity={opacity} width="50%" height={scaleSize(16)} radius={4} style={{ marginTop: scaleSize(4) }} />
                         </View>
                     </View>
                 ))}
@@ -40,13 +43,13 @@ const StatisticsSkeleton = () => {
 
             {/* Chart Skeleton */}
             <View style={s.chartCard}>
-                <View style={[s.skeletonText, { width: '50%', marginBottom: scaleSize(16) }]} />
-                <View style={s.chartPlaceholder} />
+                <SkeletonBlock opacity={opacity} width="50%" height={scaleSize(16)} radius={4} style={{ marginBottom: scaleSize(16) }} />
+                <SkeletonBlock opacity={opacity} width="100%" height={scaleSize(200)} radius={10} />
             </View>
 
             <View style={s.chartCard}>
-                <View style={[s.skeletonText, { width: '50%', marginBottom: scaleSize(16) }]} />
-                <View style={s.chartPlaceholder} />
+                <SkeletonBlock opacity={opacity} width="50%" height={scaleSize(16)} radius={4} style={{ marginBottom: scaleSize(16) }} />
+                <SkeletonBlock opacity={opacity} width="100%" height={scaleSize(200)} radius={10} />
             </View>
         </View>
     );
@@ -69,12 +72,6 @@ const makeStyles = (colors, scaleSize) => StyleSheet.create({
         flex: 1,
         alignItems: 'center',
     },
-    skeletonText: {
-        height: scaleSize(16),
-        backgroundColor: colors.surface2,
-        borderRadius: scaleSize(4),
-        width: '70%',
-    },
     tabRow: {
         flexDirection: 'row',
         backgroundColor: colors.card,
@@ -83,12 +80,6 @@ const makeStyles = (colors, scaleSize) => StyleSheet.create({
         gap: scaleSize(8),
         borderBottomWidth: 1,
         borderBottomColor: colors.border,
-    },
-    tab: {
-        height: scaleSize(34),
-        width: scaleSize(80),
-        backgroundColor: colors.surface2,
-        borderRadius: scaleSize(10),
     },
     statsRow: {
         flexDirection: 'row',
@@ -107,12 +98,6 @@ const makeStyles = (colors, scaleSize) => StyleSheet.create({
         padding: scaleSize(12),
         gap: scaleSize(10),
     },
-    miniIcon: {
-        width: scaleSize(36),
-        height: scaleSize(36),
-        borderRadius: scaleSize(10),
-        backgroundColor: colors.surface2,
-    },
     miniBody: {
         flex: 1,
     },
@@ -124,11 +109,6 @@ const makeStyles = (colors, scaleSize) => StyleSheet.create({
         padding: scaleSize(16),
         marginHorizontal: scaleSize(16),
         marginBottom: scaleSize(16),
-    },
-    chartPlaceholder: {
-        height: scaleSize(200),
-        backgroundColor: colors.surface2,
-        borderRadius: scaleSize(10),
     },
 });
 

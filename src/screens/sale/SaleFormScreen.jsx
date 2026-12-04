@@ -14,6 +14,8 @@ import DatePickerField from '../../components/DatePickerField'
 import Header from '../../components/Header';
 import FormLabel from '../../components/FormLabel';
 import ImagePickerModal from '../../components/ImagePickerModal';
+import AuthenticatedImage from '../../components/AuthenticatedImage';
+import { openProtectedAttachment } from '../../services/protectedMedia';
 import FormSkeleton from '../../components/FormSkeleton';
 import AppMessageModal from '../../components/AppMessageModal';
 import { BASE_URL } from '../../constants';
@@ -34,6 +36,9 @@ const SaleFormScreen = () => {
     const isEdit = mode === 'edit' && !!saleId;
     const isView = mode === 'view' && !!saleId;
     const scrollRef = useRef(null);
+    const submittingRef = useRef(false);
+    const historicalCounters = useRef({});
+    const [uploadProgress, setUploadProgress] = useState(null);
 
     const [step, setStep] = useState(0);
     const [loading, setLoading] = useState(true);
@@ -62,6 +67,10 @@ const SaleFormScreen = () => {
     const showMessage = (title, message, type = 'error') => {
         setMessageModal({ visible: true, title, message: message || 'Une erreur est survenue.', type });
     };
+
+    useEffect(() => navigation.addListener('beforeRemove', event => {
+        if (submittingRef.current) event.preventDefault();
+    }), [navigation]);
 
     useEffect(() => {
         (async () => {
@@ -127,6 +136,11 @@ const SaleFormScreen = () => {
 
     const setBorneQty = (productId, borneId, quantity) => {
         if (isView) return;
+        const borne = getProductBornes(allProducts.find(p => p.id === productId)).find(b => b.id === borneId);
+        const before = getBorneBefore(borne);
+        const after = parseNumber(quantity);
+        setErrors(prev => ({ ...prev, [`borne_${productId}_${borneId}`]:
+            after === null ? 'Compteur requis et numérique' : after < before ? `La valeur Après doit être >= ${before}` : null }));
         setProductData(prev => {
             const p = prev[productId] || {};
             return { ...prev, [productId]: { ...p, bornes: { ...p.bornes, [borneId]: { ...(p.bornes?.[borneId] || {}), quantity } } } };
@@ -134,14 +148,16 @@ const SaleFormScreen = () => {
     };
 
     const parseNumber = (value) => {
-        const n = parseFloat(String(value ?? '').replace(',', '.'));
+        const normalized = String(value ?? '').trim().replace(',', '.');
+        if (!/^\d+(?:\.\d*)?$/.test(normalized)) return null;
+        const n = Number(normalized);
         return Number.isFinite(n) ? n : null;
     };
 
-    const getBorneBefore = (borne) => parseNumber(borne?.litre) ?? 0;
+    const getBorneBefore = (borne) => historicalCounters.current[borne?.id] ?? parseNumber(borne?.litre) ?? 0;
 
     const getBorneQtyValue = (borneData, borne) => {
-        if (borneData?.quantity !== undefined && borneData?.quantity !== null && String(borneData.quantity) !== '') {
+        if (borneData?.quantity !== undefined && borneData?.quantity !== null) {
             return String(borneData.quantity);
         }
         return String(getBorneBefore(borne));
@@ -155,15 +171,8 @@ const SaleFormScreen = () => {
 
     const normalizeBorneQty = (productId, borneId, borne) => {
         if (isView) return;
-        const current = productData?.[productId]?.bornes?.[borneId]?.quantity;
-        const before = getBorneBefore(borne);
-        const value = parseNumber(current);
-        if (value === null || value < before) {
-            setBorneQty(productId, borneId, String(before));
-            if (value !== null && value < before) {
-                showMessage('Valeur invalide', `La valeur Apres de ${borne?.name || 'cette borne'} doit etre egale ou superieure a ${before}.`, 'info');
-            }
-        }
+        // Preserve the entered value so the user can correct it explicitly.
+        setBorneQty(productId, borneId, productData?.[productId]?.bornes?.[borneId]?.quantity ?? String(getBorneBefore(borne)));
     };
 
     const setBorneImage = (productId, borneId, image) => {
@@ -272,7 +281,7 @@ const SaleFormScreen = () => {
     const openAttachmentExternal = async () => {
         if (!attachmentPreview?.url) return;
         try {
-            await Linking.openURL(attachmentPreview.url);
+            await openProtectedAttachment(attachmentPreview.url);
         } catch (e) {
             showMessage('Erreur', "Impossible d'ouvrir la piece jointe");
         }
@@ -293,11 +302,15 @@ const SaleFormScreen = () => {
             const productId = ps.product_id || ps.product?.id;
             if (!productId) return;
             const current = nextProductData[productId] || {};
+            current.price = ps.price_per_unit ?? ps.product?.sale_price;
             if (ps.borne_id) {
+                historicalCounters.current[ps.borne_id] = parseNumber(ps.litre_before) ??
+                    ((parseNumber(ps.litre_after) ?? 0) - (parseNumber(ps.quantity) ?? 0));
                 current.bornes = {
                     ...(current.bornes || {}),
                     [ps.borne_id]: {
                         quantity: String(ps.litre_after ?? ps.quantity ?? ''),
+                        price: ps.price_per_unit,
                         existingImage: getSaleProductAttachment(ps),
                     },
                 };
@@ -351,7 +364,7 @@ const SaleFormScreen = () => {
                             const after = parseNumber(getBorneQtyValue(bd, borne));
                             const before = getBorneBefore(borne);
                             if (after !== null && after > 0) hasEntry = true;
-                            if (after !== null && after < before) {
+                            if (after === null || after < before) {
                                 e[`borne_${p.id}_${borne.id}`] = `La valeur Apres doit etre >= ${before}`;
                             }
                         });
@@ -392,7 +405,7 @@ const SaleFormScreen = () => {
                             const bd = pd.bornes?.[borne.id] || {};
                             return {
                                 id: borne.id,
-                                quantity: parseFloat(getBorneQtyValue(bd, borne)),
+                                quantity: parseNumber(getBorneQtyValue(bd, borne)),
                                 image: bd.image,
                             };
                         })
@@ -401,7 +414,7 @@ const SaleFormScreen = () => {
 
                 return {
                     id: product.id,
-                    quantity: pd.quantity ? parseFloat(pd.quantity) : undefined,
+                    quantity: pd.quantity ? parseNumber(pd.quantity) : undefined,
                     bornes: bornesPayload,
                 };
             })
@@ -421,7 +434,7 @@ const SaleFormScreen = () => {
     };
 
     const handleSubmit = async () => {
-        if (isView) return;
+        if (isView || submittingRef.current) return;
         const productErrors = {};
         allProducts.forEach(product => {
             if (!product?.borne_active) return;
@@ -430,7 +443,7 @@ const SaleFormScreen = () => {
                 const bd = pd.bornes?.[borne.id] || {};
                 const after = parseNumber(getBorneQtyValue(bd, borne));
                 const before = getBorneBefore(borne);
-                if (after !== null && after < before) {
+                if (after === null || after < before) {
                     productErrors[`borne_${product.id}_${borne.id}`] = `La valeur Apres doit etre >= ${before}`;
                 }
             });
@@ -441,32 +454,42 @@ const SaleFormScreen = () => {
             showValidationAlert(productErrors);
             return;
         }
+        submittingRef.current = true;
         setSubmitting(true);
+        setUploadProgress(null);
+        const onUploadProgress = event => {
+            setUploadProgress(event.total > 0 ? Math.min(100, Math.round(event.loaded * 100 / event.total)) : null);
+        };
         try {
             const payload = {
                 dateDebut, dateFin,
                 userIds: selectedUserIds,
                 nbVentesTPE: parseInt(nbVentesTPE) || 0,
-                total: parseFloat(totalTPE) || 0,
+                total: parseNumber(totalTPE) || 0,
                 tpeAttachments,
                 nbCredits: credits.length,
                 credits: credits.map(c => ({
                     id: c.id,
                     client: c.client,
-                    montant: parseFloat(c.montant),
+                    montant: parseNumber(c.montant),
                     attachment: c.attachment,
                 })),
                 products: buildSaleProductsPayload(),
             };
             if (isEdit) {
-                await updateSale(saleId, payload, navigation);
+                await updateSale(saleId, payload, navigation, onUploadProgress);
             } else {
-                await createSale(payload, navigation);
+                await createSale(payload, navigation, onUploadProgress);
             }
+            submittingRef.current = false;
             navigation.goBack();
         } catch (e) {
-            showMessage(e.validationErrors ? 'Erreur de validation' : 'Erreur', e.message || 'Une erreur est survenue', e.validationErrors ? 'warning' : 'error');
+            showMessage(e.validationErrors ? 'Erreur de validation' : 'Enregistrement non confirmé',
+                (e.message || 'Une erreur est survenue') + '\n\nVotre saisie et vos pièces jointes sont conservées sur cet écran.' +
+                (!e.status ? '\nVérifiez la liste des ventes avant de réessayer : le serveur peut avoir reçu la demande.' : ''),
+                e.validationErrors ? 'warning' : 'error');
         } finally {
+            submittingRef.current = false;
             setSubmitting(false);
         }
     };
@@ -483,24 +506,31 @@ const SaleFormScreen = () => {
     }
 
     const renderStepIndicator = () => (
-        <View style={s.stepsBar}>
+        <View style={s.stepperWrap}>
+            <View style={s.stepperMeta}>
+                <Text style={s.stepperCurrent}>{STEPS[step]?.label}</Text>
+                <Text style={s.stepperCount}>Étape {step + 1} sur {STEPS.length}</Text>
+            </View>
+            <View style={s.stepsBar}>
             {STEPS.map((st, i) => {
                 const done = i < step;
                 const active = i === step;
                 return (
-                    <TouchableOpacity key={st.key} style={s.stepBtn} onPress={() => { if (isView || i < step) setStep(i); }} activeOpacity={0.7}>
+                    <TouchableOpacity key={st.key} style={s.stepBtn} onPress={() => { if (isView || i < step) setStep(i); }} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel={`${st.label}, étape ${i + 1}${active ? ', active' : done ? ', terminée' : ''}`}>
                         <View style={[s.stepDot, done && s.stepDotDone, active && s.stepDotActive]}>
-                            {done ? <Ionicons name="checkmark" size={scaleSize(12)} color="#fff" /> : <Text style={[s.stepNum, active && { color: '#fff' }]}>{i + 1}</Text>}
+                            {done ? <Ionicons name="checkmark" size={scaleSize(13)} color="#fff" /> : <Text style={[s.stepNum, active && { color: '#fff' }]}>{i + 1}</Text>}
                         </View>
                         <Text style={[s.stepLabel, (done || active) && { color: colors.primary, fontWeight: '700' }]}>{st.label}</Text>
                     </TouchableOpacity>
                 );
             })}
+            </View>
+            <View style={s.progressBarBg}><View style={[s.progressBarFill, { width: `${((step + 1) / STEPS.length) * 100}%` }]} /></View>
         </View>
     );
 
     const renderNavigation = (stepIdx) => (
-        <View style={s.navRow}>
+            <View style={s.navRow}>
             {stepIdx > 0 ? (
                 <TouchableOpacity style={s.navBtnBack} onPress={prevStep} activeOpacity={0.7}>
                     <Ionicons name="arrow-back" size={scaleSize(16)} color={colors.primary} />
@@ -521,12 +551,8 @@ const SaleFormScreen = () => {
             )}
             {!isView && stepIdx === STEPS.length - 1 && (
                 <TouchableOpacity style={s.navBtnNext} onPress={handleSubmit} disabled={submitting} activeOpacity={0.8}>
-                    {submitting ? <ActivityIndicator color="#fff" size="small" /> : (
-                        <>
-                            <Text style={s.navBtnNextTxt}>{isEdit ? 'Enregistrer la vente' : 'Confirmer la vente'}</Text>
-                            <Ionicons name="checkmark-circle" size={scaleSize(18)} color="#fff" />
-                        </>
-                    )}
+                    {submitting ? <ActivityIndicator color="#fff" size="small" /> : <Ionicons name="checkmark-circle" size={scaleSize(18)} color="#fff" />}
+                    <Text style={s.navBtnNextTxt}>{submitting ? 'Enregistrement…' : isEdit ? 'Enregistrer la vente' : 'Confirmer la vente'}</Text>
                 </TouchableOpacity>
             )}
         </View>
@@ -538,7 +564,7 @@ const SaleFormScreen = () => {
             <View style={s.card}>
                 <View style={s.cardHeader}>
                     <MaterialCommunityIcons name="calendar-text" size={scaleSize(18)} color={colors.primary} />
-                    <Text style={s.cardTitle}>Période</Text>
+                <Text style={s.cardTitle}>Période de vente</Text>
                 </View>
                 <View style={s.formRow}>
                     <View style={s.halfField}>
@@ -644,7 +670,7 @@ const SaleFormScreen = () => {
                                         style={[s.productTab, safeProductIdx === i && s.productTabActive, hasData && !(safeProductIdx === i) && s.productTabDone]}
                                         onPress={() => setActiveProductIdx(i)} disabled={false}>
                                         {getAttachmentUrl(p.image) ? (
-                                            <Image source={{ uri: getAttachmentUrl(p.image) }} style={s.productTabImage} resizeMode="cover" />
+                                            <AuthenticatedImage source={{ uri: getAttachmentUrl(p.image) }} style={s.productTabImage} resizeMode="cover" />
                                         ) : (
                                             <MaterialCommunityIcons name={hasData ? 'check-circle' : (p.borne_active ? 'gas-station' : 'package-variant')} size={scaleSize(14)} color={safeProductIdx === i ? '#fff' : (hasData ? colors.success : colors.textMuted)} />
                                         )}
@@ -655,17 +681,14 @@ const SaleFormScreen = () => {
                         </ScrollView>
 
                         {activeProduct && (
-                            <View style={s.productDetail}>
+                        <View style={s.productDetail}>
+                            <View style={s.productHeadingRow}>
                                 {activeProductImageUrl ? (
-                                    <TouchableOpacity style={s.productImageWrap} onPress={() => openAttachment(activeProduct.image)} activeOpacity={0.82}>
-                                        <Image source={{ uri: activeProductImageUrl }} style={s.productImage} resizeMode="cover" />
-                                        <View style={s.productImageShade}>
-                                            <Ionicons name="expand-outline" size={scaleSize(16)} color="#fff" />
-                                            <Text style={s.productImageText}>Consulter l'image</Text>
-                                        </View>
+                                    <TouchableOpacity style={s.productImageCompact} onPress={() => openAttachment(activeProduct.image)} activeOpacity={0.82} accessibilityRole="button" accessibilityLabel={`Consulter l'image de ${activeProduct.name}`}>
+                                        <AuthenticatedImage source={{ uri: activeProductImageUrl }} style={s.productImage} resizeMode="cover" />
+                                        <View style={s.productImageExpand}><Ionicons name="expand-outline" size={scaleSize(13)} color="#fff" /></View>
                                     </TouchableOpacity>
                                 ) : null}
-
                                 <View style={s.productDetailHeader}>
                                     <View style={{ flex: 1, minWidth: 0 }}>
                                         <Text style={s.productDetailName} numberOfLines={1}>{activeProduct.name}</Text>
@@ -684,6 +707,7 @@ const SaleFormScreen = () => {
                                         )}
                                     </View>
                                 </View>
+                            </View>
 
                                 {!isBorneProduct ? (
                                     <View style={{ marginTop: scaleSize(10) }}>
@@ -702,14 +726,16 @@ const SaleFormScreen = () => {
                                             <MaterialCommunityIcons name="gas-station" size={scaleSize(13)} color={colors.primary} />
                                             <Text style={{ fontSize: scaleFont(12), fontWeight: '700', color: colors.text }}>Bornes associées</Text>
                                         </View>
-                                        {productBornes.length > 0 ? productBornes.map(b => {
+                                        {productBornes.length > 0 ? (
+                                        <View style={s.borneList}>
+                                        {productBornes.map((b, borneIndex) => {
                                             const bd = pd.bornes?.[b.id] || {};
                                             const qty = getBorneQtyValue(bd, b);
                                             const borneError = errors[`borne_${activeProduct.id}_${b.id}`];
                                             const borneImage = bd.image || bd.existingImage;
                                             const borneImageUrl = getAttachmentUrl(borneImage);
                                             return (
-                                                <View key={b.id} style={[s.borneRow, !!qty && parseFloat(qty) > 0 && s.borneRowActive]}>
+                                                <View key={b.id} style={[s.borneRow, borneIndex < productBornes.length - 1 && s.borneRowDivider, !!qty && parseFloat(qty) > 0 && s.borneRowActive]}>
                                                     <View style={s.borneMainRow}>
                                                         <View style={s.borneInfo}>
                                                             <Text style={{ fontSize: scaleFont(13), color: colors.text, fontWeight: !!qty && parseFloat(qty) > 0 ? '700' : '500' }}>{b.name}</Text>
@@ -740,7 +766,7 @@ const SaleFormScreen = () => {
                                                     {borneError ? <Text style={s.errTxt}>{borneError}</Text> : null}
                                                     {borneImageUrl ? (
                                                         <TouchableOpacity style={s.borneAttachmentRow} onPress={() => openAttachment(borneImage)} activeOpacity={0.78}>
-                                                            <Image source={{ uri: borneImageUrl }} style={s.borneImageThumb} resizeMode="cover" />
+                                                            <AuthenticatedImage source={{ uri: borneImageUrl }} style={s.borneImageThumb} resizeMode="cover" />
                                                             <View style={{ flex: 1, minWidth: 0 }}>
                                                                 <Text style={s.borneAttachmentTitle}>Pièce jointe</Text>
                                                                 <Text style={s.borneAttachmentSub} numberOfLines={1}>Photo liée à cette borne</Text>
@@ -753,7 +779,9 @@ const SaleFormScreen = () => {
                                                     ) : null}
                                                 </View>
                                             );
-                                        }) : (
+                                        })}
+                                        </View>
+                                        ) : (
                                             <Text style={{ fontSize: scaleFont(12), color: colors.textMuted, marginTop: scaleSize(6) }}>Aucune borne liée à ce produit</Text>
                                         )}
                                     </>
@@ -936,6 +964,10 @@ const SaleFormScreen = () => {
         </View>
     );
     /* ── Step 4: Confirm ─────────────────────────────────── */
+    const soldLitres = (id, data) => {
+        const borne = bornes.find(b => String(b.id) === String(id));
+        return Math.max(0, (parseNumber(data.quantity) ?? getBorneBefore(borne)) - getBorneBefore(borne));
+    };
     const renderConfirm = () => {
         const enteredProducts = allProducts.filter(p => {
             const pd = productData[p.id] || {};
@@ -945,17 +977,17 @@ const SaleFormScreen = () => {
         });
         const totalProd = enteredProducts.reduce((sum, p) => {
             const pd = productData[p.id] || {};
-            const qty = parseFloat(pd.quantity) || 0;
-            let s = sum + qty * p.sale_price;
+            const qty = parseNumber(pd.quantity) || 0;
+            let s = sum + qty * (pd.price ?? p.sale_price);
             if (pd.bornes) {
-                Object.entries(pd.bornes).forEach(([, bd]) => {
-                    if (bd?.quantity) s += parseFloat(bd.quantity) * p.sale_price;
+                Object.entries(pd.bornes).forEach(([id, bd]) => {
+                    s += soldLitres(id, bd) * (bd.price ?? p.sale_price);
                 });
             }
             return s;
         }, 0);
-        const totalCreditsVal = credits.reduce((s, c) => s + (parseFloat(c.montant) || 0), 0);
-        const totalTPEVal = parseFloat(totalTPE) || 0;
+        const totalCreditsVal = credits.reduce((s, c) => s + (parseNumber(c.montant) || 0), 0);
+        const totalTPEVal = parseNumber(totalTPE) || 0;
         const cash = totalProd - totalCreditsVal - totalTPEVal;
 
         return (
@@ -964,6 +996,21 @@ const SaleFormScreen = () => {
                     <Ionicons name="checkmark-circle" size={scaleSize(18)} color={colors.primary} />
                     <Text style={s.cardTitle}>Récapitulatif</Text>
                 </View>
+
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: scaleSize(8), marginBottom: scaleSize(16) }}>
+                    {[
+                        ['Total ventes', totalProd, colors.text],
+                        ['Cash', cash, cash < 0 ? colors.danger : colors.success],
+                        ['Crédit', totalCreditsVal, colors.textSecondary],
+                        ['TPE', totalTPEVal, colors.primary],
+                    ].map(([label, amount, color]) => (
+                        <View key={label} style={{ flexBasis: '46%', flexGrow: 1, paddingVertical: scaleSize(8), borderBottomWidth: 1, borderBottomColor: colors.border }}>
+                            <Text style={s.summarySectionTitle}>{label}</Text>
+                            <Text style={[s.totalValue, { color }]}>{amount.toFixed(2)} MAD</Text>
+                        </View>
+                    ))}
+                </View>
+                {cash < 0 ? <Text style={s.errTxt}>Le crédit et le TPE dépassent le total des ventes. Vérifiez les montants.</Text> : null}
 
                 <View style={s.summarySection}>
                     <Text style={s.summarySectionTitle}>Shift</Text>
@@ -975,11 +1022,9 @@ const SaleFormScreen = () => {
                     <Text style={s.summarySectionTitle}>Produits ({enteredProducts.length})</Text>
                     {enteredProducts.map(p => {
                         const pd = productData[p.id] || {};
-                        const qty = parseFloat(pd.quantity) || 0;
-                        let borneQty = 0;
+                        const qty = parseNumber(pd.quantity) || 0;
                         const borneEntries = pd.bornes ? Object.entries(pd.bornes) : [];
-                        borneEntries.forEach(([, bd]) => { if (bd?.quantity) borneQty += parseFloat(bd.quantity); });
-                        const total = (qty + borneQty) * p.sale_price;
+                        const total = qty * (pd.price ?? p.sale_price) + borneEntries.reduce((sum, [id, bd]) => sum + soldLitres(id, bd) * (bd.price ?? p.sale_price), 0);
                         return (
                             <View key={p.id} style={s.summaryRow}>
                                 <View style={{ flex: 1 }}>
@@ -987,7 +1032,7 @@ const SaleFormScreen = () => {
                                     {qty > 0 && <Text style={{ fontSize: scaleFont(11), color: colors.textMuted }}>x{qty} (hors borne)</Text>}
                                     {borneEntries.map(([bid, bd]) => {
                                         const b = bornes.find(x => String(x.id) === String(bid));
-                                        return <Text key={bid} style={{ fontSize: scaleFont(11), color: colors.textMuted }}>{b?.name || 'Borne'}: {bd.quantity}L</Text>;
+                                        return <Text key={bid} style={{ fontSize: scaleFont(11), color: colors.textMuted }}>{b?.name || 'Borne'}: {soldLitres(bid, bd).toFixed(3)} L vendus ({getBorneBefore(b)} → {bd.quantity})</Text>;
                                     })}
                                 </View>
                                 <Text style={s.summaryValue}>{total.toFixed(2)} MAD</Text>
@@ -1013,11 +1058,14 @@ const SaleFormScreen = () => {
                     </View>
                 )}
 
+                <View style={[s.financialSummary, { backgroundColor: colors.primary }]}>
+                    <Text style={s.financialSummaryLabel}>Espèces encaissées</Text>
+                    <Text style={s.financialSummaryValue}>{cash.toFixed(2)} MAD</Text>
+                </View>
                 <View style={s.divider} />
                 <View style={s.summaryRow}><Text style={s.totalLabel}>Total produits</Text><Text style={s.totalValue}>{totalProd.toFixed(2)} MAD</Text></View>
                 <View style={s.summaryRow}><Text style={s.summaryLabel}>- Crédits</Text><Text style={s.summaryValue}>-{totalCreditsVal.toFixed(2)} MAD</Text></View>
                 <View style={s.summaryRow}><Text style={s.summaryLabel}>- TPE</Text><Text style={s.summaryValue}>-{totalTPEVal.toFixed(2)} MAD</Text></View>
-                <View style={[s.summaryRow, { marginTop: scaleSize(6) }]}><Text style={[s.totalLabel, { color: colors.primary }]}>Espèce encaissée</Text><Text style={[s.totalValue, { color: colors.primary }]}>{cash.toFixed(2)} MAD</Text></View>
             </View>
         );
     };
@@ -1059,7 +1107,7 @@ const SaleFormScreen = () => {
                                     </TouchableOpacity>
                                 </View>
                             ) : (
-                                <Image source={{ uri: attachmentPreview.url }} style={s.previewImage} resizeMode="contain" />
+                                <AuthenticatedImage source={{ uri: attachmentPreview.url }} style={s.previewImage} resizeMode="contain" />
                             )}
                         </View>
                     </View>
@@ -1083,6 +1131,20 @@ const SaleFormScreen = () => {
             </KeyboardAvoidingView>
             {renderNavigation(step)}
             {renderAttachmentPreviewModal()}
+            <Modal visible={submitting} transparent animationType="fade" onRequestClose={() => {}}>
+                <View style={s.previewOverlay}>
+                    <View style={[s.card, { padding: scaleSize(24) }]} accessibilityLiveRegion="polite">
+                        <ActivityIndicator color={colors.primary} />
+                        <Text style={[s.cardTitle, { flex: 0, textAlign: 'center', marginVertical: scaleSize(12) }]}>
+                            {uploadProgress === 100 ? 'Confirmation du serveur…' : 'Envoi de la vente et des pièces jointes…'}
+                        </Text>
+                        {uploadProgress !== null ? <>
+                            <View style={s.progressBarBg}><View style={[s.progressBarFill, { width: `${uploadProgress}%` }]} /></View>
+                            <Text style={[s.summaryValue, { textAlign: 'center' }]}>{uploadProgress} % transféré</Text>
+                        </> : null}
+                    </View>
+                </View>
+            </Modal>
             <ImagePickerModal visible={!!imageModal} onClose={() => setImageModal(null)} onSelect={pickImage} />
             <AppMessageModal
                 visible={messageModal.visible}
@@ -1099,29 +1161,29 @@ const makeStyles = (colors, scaleSize, scaleFont, isTablet) => StyleSheet.create
     container: { flex: 1, backgroundColor: colors.background },
     loader: { flex: 1, justifyContent: 'center', alignItems: 'center' },
 
-    /* Steps bar */
-    stepsBar: {
-        flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around',
-        paddingVertical: scaleSize(10), paddingHorizontal: scaleSize(6),
-        backgroundColor: colors.card, borderBottomWidth: 1, borderBottomColor: colors.border,
-    },
-    stepBtn: { alignItems: 'center', gap: scaleSize(3) },
+    /* Compact, persistent wizard progress */
+    stepperWrap: { backgroundColor: colors.card, paddingHorizontal: scaleSize(14), paddingTop: scaleSize(8), paddingBottom: scaleSize(9), borderBottomWidth: 1, borderBottomColor: colors.border },
+    stepperMeta: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: scaleSize(8) },
+    stepperCurrent: { color: colors.text, fontSize: scaleFont(13), fontWeight: '800' },
+    stepperCount: { color: colors.textMuted, fontSize: scaleFont(11), fontWeight: '600' },
+    stepsBar: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between' },
+    stepBtn: { flex: 1, alignItems: 'center', gap: scaleSize(3) },
     stepDot: {
-        width: scaleSize(24), height: scaleSize(24), borderRadius: scaleSize(12),
-        borderWidth: 2, borderColor: colors.border,
+        width: scaleSize(26), height: scaleSize(26), borderRadius: scaleSize(13),
+        borderWidth: 1, borderColor: colors.border,
         justifyContent: 'center', alignItems: 'center',
         backgroundColor: colors.surface2,
     },
     stepDotDone: { backgroundColor: colors.primary, borderColor: colors.primary },
     stepDotActive: { backgroundColor: colors.primary, borderColor: colors.primary },
     stepNum: { fontSize: scaleFont(10), fontWeight: '700', color: colors.textMuted },
-    stepLabel: { fontSize: scaleFont(9), color: colors.textMuted, fontWeight: '500' },
+    stepLabel: { fontSize: scaleFont(9), color: colors.textMuted, fontWeight: '500', textAlign: 'center' },
 
     /* Card */
     card: {
         backgroundColor: colors.card, borderRadius: scaleSize(14),
         borderWidth: 1, borderColor: colors.border,
-        padding: scaleSize(16), marginBottom: scaleSize(10), elevation: 1,
+        padding: scaleSize(13), marginBottom: scaleSize(10),
     },
     cardHeader: { flexDirection: 'row', alignItems: 'center', gap: scaleSize(8), marginBottom: scaleSize(12) },
     cardTitle: { fontSize: scaleFont(15), fontWeight: '700', color: colors.text, flex: 1 },
@@ -1144,11 +1206,10 @@ const makeStyles = (colors, scaleSize, scaleFont, isTablet) => StyleSheet.create
     /* Check rows (users) */
     checkRow: {
         flexDirection: 'row', alignItems: 'center', gap: scaleSize(10),
-        paddingVertical: scaleSize(10), paddingHorizontal: scaleSize(10),
-        borderRadius: scaleSize(10), marginBottom: scaleSize(4),
-        backgroundColor: colors.surface2,
+        minHeight: scaleSize(50), paddingVertical: scaleSize(6), paddingHorizontal: scaleSize(8),
+        borderBottomWidth: 1, borderBottomColor: colors.border,
     },
-    checkRowSel: { backgroundColor: colors.primarySoft, borderWidth: 1, borderColor: colors.primary + '44' },
+    checkRowSel: { backgroundColor: colors.primarySoft },
     checkBox: {
         width: scaleSize(20), height: scaleSize(20), borderRadius: scaleSize(5),
         borderWidth: 2, borderColor: colors.border,
@@ -1217,16 +1278,10 @@ const makeStyles = (colors, scaleSize, scaleFont, isTablet) => StyleSheet.create
         backgroundColor: colors.surface2,
     },
     productDetail: { marginTop: scaleSize(4) },
-    productImageWrap: {
-        height: isTablet ? scaleSize(190) : scaleSize(138),
-        borderRadius: scaleSize(14),
-        overflow: 'hidden',
-        marginBottom: scaleSize(12),
-        backgroundColor: colors.surface2,
-        borderWidth: 1,
-        borderColor: colors.border,
-    },
+    productHeadingRow: { flexDirection: 'row', alignItems: 'center', minHeight: scaleSize(50) },
+    productImageCompact: { width: scaleSize(48), height: scaleSize(48), borderRadius: scaleSize(9), overflow: 'hidden', marginRight: scaleSize(10), backgroundColor: colors.surface2, borderWidth: 1, borderColor: colors.border },
     productImage: { width: '100%', height: '100%' },
+    productImageExpand: { position: 'absolute', right: 2, bottom: 2, width: scaleSize(20), height: scaleSize(20), borderRadius: scaleSize(6), alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(15,23,42,0.65)' },
     productImageShade: {
         position: 'absolute',
         left: 0,
@@ -1253,16 +1308,14 @@ const makeStyles = (colors, scaleSize, scaleFont, isTablet) => StyleSheet.create
     dotDone: { backgroundColor: colors.success },
 
     /* Bornes */
-    borneRow: {
-        paddingVertical: scaleSize(8), paddingHorizontal: scaleSize(10),
-        borderRadius: scaleSize(8), marginBottom: scaleSize(4),
-        backgroundColor: colors.surface2,
-    },
-    borneRowActive: { backgroundColor: colors.primarySoft, borderWidth: 1, borderColor: colors.primary + '33' },
+    borneList: { borderWidth: 1, borderColor: colors.border, borderRadius: scaleSize(10), overflow: 'hidden', backgroundColor: colors.surface2 },
+    borneRow: { paddingVertical: scaleSize(7), paddingHorizontal: scaleSize(9) },
+    borneRowDivider: { borderBottomWidth: 1, borderBottomColor: colors.border },
+    borneRowActive: { backgroundColor: colors.primarySoft },
     borneMainRow: { flexDirection: 'row', alignItems: 'center' },
     borneInfo: { flex: 1 },
     borneQtyInput: {
-        width: scaleSize(98), minHeight: scaleSize(42), backgroundColor: colors.inputBg, borderRadius: scaleSize(9), borderWidth: 1, borderColor: colors.border,
+        width: scaleSize(112), minHeight: scaleSize(42), backgroundColor: colors.inputBg, borderRadius: scaleSize(9), borderWidth: 1, borderColor: colors.border,
         paddingHorizontal: scaleSize(10), paddingVertical: scaleSize(6),
          color: colors.text, textAlign: 'center',
     },
@@ -1370,7 +1423,7 @@ const makeStyles = (colors, scaleSize, scaleFont, isTablet) => StyleSheet.create
     viewFileText: { fontSize: scaleFont(11), fontWeight: '700', color: colors.primary },
     previewOverlay: {
         flex: 1,
-        backgroundColor: 'rgba(15, 23, 42, 0.58)',
+        backgroundColor: 'rgba(0,0,0,0.48)',
         justifyContent: 'center',
         padding: scaleSize(16),
     },
@@ -1469,6 +1522,9 @@ const makeStyles = (colors, scaleSize, scaleFont, isTablet) => StyleSheet.create
 
     /* Summary */
     summarySection: { marginBottom: scaleSize(10) },
+    financialSummary: { borderRadius: scaleSize(14), paddingVertical: scaleSize(13), paddingHorizontal: scaleSize(15), marginTop: scaleSize(8), marginBottom: scaleSize(8) },
+    financialSummaryLabel: { color: 'rgba(255,255,255,0.82)', fontSize: scaleFont(12), fontWeight: '600' },
+    financialSummaryValue: { color: '#fff', fontSize: scaleFont(23), fontWeight: '900', marginTop: scaleSize(3) },
     summarySectionTitle: { fontSize: scaleFont(13), fontWeight: '700', color: colors.textSecondary, marginBottom: scaleSize(4) },
     summaryRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', paddingVertical: scaleSize(4) },
     summaryLabel: { fontSize: scaleFont(13), color: colors.text, flex: 1 },
@@ -1479,17 +1535,17 @@ const makeStyles = (colors, scaleSize, scaleFont, isTablet) => StyleSheet.create
     /* Navigation */
     navRow: {
         flexDirection: 'row', alignItems: 'center',
-        paddingHorizontal: scaleSize(14), paddingVertical: scaleSize(10),
+        paddingHorizontal: scaleSize(14), paddingTop: scaleSize(10), paddingBottom: scaleSize(12),
         backgroundColor: colors.card, borderTopWidth: 1, borderTopColor: colors.border,
     },
     navBtnBack: {
         flexDirection: 'row', alignItems: 'center', gap: scaleSize(4),
-        paddingHorizontal: scaleSize(14), paddingVertical: scaleSize(10),
+        minHeight: scaleSize(48), paddingHorizontal: scaleSize(14), paddingVertical: scaleSize(9),
         borderRadius: scaleSize(10), borderWidth: 1, borderColor: colors.primary,
     },
     navBtnNext: {
         flexDirection: 'row', alignItems: 'center', gap: scaleSize(6),
-        paddingHorizontal: scaleSize(20), paddingVertical: scaleSize(12),
+        minHeight: scaleSize(48), paddingHorizontal: scaleSize(16), paddingVertical: scaleSize(9),
         borderRadius: scaleSize(10), backgroundColor: colors.primary,
     },
     navBtnNextTxt: { color: '#fff', fontSize: scaleFont(14), fontWeight: '700' },

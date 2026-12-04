@@ -1,9 +1,8 @@
-import { SafeAreaView } from 'react-native-safe-area-context';
-import React, { useState, useCallback, useRef } from 'react';
+import React, { useState, useCallback, useMemo, useRef } from 'react';
 import { View, Text, FlatList, StyleSheet, ActivityIndicator, TextInput, RefreshControl, TouchableOpacity, Alert, Animated } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
-import Header from '../../components/Header';
+import ListScreenLayout from '../../components/layout/ListScreenLayout';
 import OptionsModal from '../../components/OptionsModal';
 import ConfirmDeleteModal from '../../components/ConfirmDeleteModal';
 import FloatingActionButton from '../../components/FloatingActionButton';
@@ -37,7 +36,6 @@ const UserScreen = () => {
     const canDelete = hasPermission('users.destroy') || hasPermission('all');
 
     const [users, setUsers] = useState([]);
-    const [filtered, setFiltered] = useState([]);
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
     const [searchText, setSearchText] = useState('');
@@ -53,7 +51,6 @@ const UserScreen = () => {
             const result = await getUsers(navigation);
             const list = result?.users || [];
             setUsers(list);
-            setFiltered(list);
             // Stocker les rôles accessibles si besoin
         } catch (error) {
             Alert.alert('Erreur', error.message);
@@ -65,15 +62,14 @@ const UserScreen = () => {
 
     useFocusEffect(useCallback(() => { fetchData(); }, [fetchData]));
 
-    const handleSearch = (text) => {
-        setSearchText(text);
-        if (!text.trim()) { setFiltered(users); return; }
-        const q = text.toLowerCase();
-        setFiltered(users.filter(u =>
+    const filtered = useMemo(() => {
+        const q = searchText.trim().toLowerCase();
+        return q ? users.filter(u =>
             (u.name || '').toLowerCase().includes(q) ||
             (u.email || '').toLowerCase().includes(q)
-        ));
-    };
+        ) : users;
+    }, [users, searchText]);
+    const handleSearch = setSearchText;
 
     const openOptions = (item) => {
         // 🔥 Ne permettre l'ouverture que si l'utilisateur a la permission de voir
@@ -165,8 +161,7 @@ const UserScreen = () => {
     };
 
     return (
-        <SafeAreaView style={styles.container}>
-            <Header title="Utilisateurs" />
+        <ListScreenLayout title="Utilisateurs" style={styles.container}>
             <View style={styles.searchContainer}>
                 <Ionicons name="search-outline" size={scaleSize(20)} color="gray" style={{ marginRight: scaleSize(10) }} />
                 <TextInput
@@ -223,7 +218,7 @@ const UserScreen = () => {
                 onConfirm={handleDelete}
                 itemName={deleteItem ? deleteItem.name : ''}
             />
-        </SafeAreaView>
+        </ListScreenLayout>
     );
 };
 

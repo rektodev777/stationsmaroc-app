@@ -1,7 +1,7 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import { useNavigation } from '@react-navigation/native';
+import { NavigationProp, useNavigation } from '@react-navigation/native';
 import { useAuth } from '../context/AuthContext';
 import { useAppTheme } from '../theme/theme';
 
@@ -109,19 +109,23 @@ const Stack = createNativeStackNavigator<RootStackParamList>();
 const AppNavigator = () => {
     const { colors } = useAppTheme();
     const { isAuthenticated, loading } = useAuth();
-    const navigation = useNavigation();
+    const navigation = useNavigation<NavigationProp<RootStackParamList>>();
+    const hasInitializedRoute = useRef(false);
 
     useEffect(() => {
-        if (!loading) {
-            navigation.reset({
-                index: 0,
-                routes: [{ name: isAuthenticated ? 'Home' : 'Login' }],
-            });
+        if (loading) return;
+        if (!hasInitializedRoute.current) {
+            hasInitializedRoute.current = true;
+            return;
         }
+        navigation.reset({
+            index: 0,
+            routes: [{ name: isAuthenticated ? 'Home' : 'Login' }],
+        });
     }, [loading, isAuthenticated, navigation]);
 
     return (
-        <Stack.Navigator screenOptions={{ headerShown: false, animation: 'slide_from_right' }}>
+        <Stack.Navigator initialRouteName={isAuthenticated ? 'Home' : 'Login'} screenOptions={{ headerShown: false, animation: 'slide_from_right' }}>
             <Stack.Screen name="Login" component={LoginScreen} />
             <Stack.Screen name="Home" component={HomeScreen} />
             <Stack.Screen name="Settings" component={SettingScreen}

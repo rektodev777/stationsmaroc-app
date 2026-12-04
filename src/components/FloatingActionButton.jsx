@@ -4,7 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppTheme } from '../theme/theme';
 
-const FloatingActionButton = ({ onPress, icon = 'add', size, visible = true, color }) => {
+const FloatingActionButton = ({ onPress, icon = 'add', size, visible = true, color, accessibilityLabel = 'Ajouter' }) => {
     const { colors } = useAppTheme();
     const insets = useSafeAreaInsets();
     const entrance = useRef(new Animated.Value(0)).current;
@@ -24,7 +24,7 @@ const FloatingActionButton = ({ onPress, icon = 'add', size, visible = true, col
 
     if (!visible) return null;
 
-    const fabSize = size || 56;
+    const fabSize = size || 52;
     const iconSize = fabSize * 0.5;
 
     const animatedStyle = {
@@ -67,14 +67,16 @@ const FloatingActionButton = ({ onPress, icon = 'add', size, visible = true, col
             ]}
         >
             <TouchableOpacity
+                accessibilityRole="button"
+                accessibilityLabel={accessibilityLabel}
                 style={[
                     styles.fab,
                     {
                         width: fabSize,
                         height: fabSize,
-                        borderRadius: fabSize / 2,
+                        borderRadius: Math.min(16, fabSize / 2),
                         backgroundColor: color || colors.primary,
-                        elevation: 10,
+                        elevation: 4,
                         shadowColor: color || colors.primary,
                     },
                 ]}
@@ -97,9 +99,9 @@ const styles = StyleSheet.create({
     fab: {
         justifyContent: 'center',
         alignItems: 'center',
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.3,
-        shadowRadius: 8,
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.18,
+        shadowRadius: 4,
         zIndex: 100,
     },
 });

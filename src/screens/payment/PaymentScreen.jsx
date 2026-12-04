@@ -1,4 +1,3 @@
-import { SafeAreaView } from 'react-native-safe-area-context';
 import React, { useState, useCallback, useMemo } from 'react';
 import { View, Text, FlatList, TouchableOpacity, ActivityIndicator, TextInput, RefreshControl, Alert, StyleSheet } from 'react-native';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
@@ -7,7 +6,7 @@ import { getPayments, deletePayment } from '../../services/paymentService';
 import { useAuth } from '../../context/AuthContext';
 import { PAYMENT_MODES } from '../../constants';
 import { useAppTheme, scaleSize, scaleFont } from '../../theme/theme';
-import Header from '../../components/Header';
+import ListScreenLayout from '../../components/layout/ListScreenLayout';
 import OptionsModal from '../../components/OptionsModal';
 import FloatingActionButton from '../../components/FloatingActionButton';
 import ListSkeleton from '../../components/ListSkeleton';
@@ -136,8 +135,7 @@ const PaymentScreen = () => {
     };
 
     return (
-        <SafeAreaView style={s.container}>
-            <Header title="Paiements" showBackButton />
+        <ListScreenLayout title="Paiements" style={s.container}>
 
             <View style={s.statsBar}>
                 {[
@@ -216,7 +214,7 @@ const PaymentScreen = () => {
                 onEdit={null}
                 onDelete={null}
             />
-        </SafeAreaView>
+        </ListScreenLayout>
     );
 };
 

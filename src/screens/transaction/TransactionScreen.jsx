@@ -1,4 +1,3 @@
-import { SafeAreaView } from 'react-native-safe-area-context';
 import React, { useState, useCallback, useMemo } from 'react';
 import { View, Text, FlatList, TouchableOpacity, ActivityIndicator, TextInput, RefreshControl, Alert, StyleSheet } from 'react-native';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
@@ -6,7 +5,7 @@ import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { getTransactions, deleteTransaction } from '../../services/transactionService';
 import { useAuth } from '../../context/AuthContext';
 import { useAppTheme, scaleSize, scaleFont } from '../../theme/theme';
-import Header from '../../components/Header';
+import ListScreenLayout from '../../components/layout/ListScreenLayout';
 import OptionsModal from '../../components/OptionsModal';
 import ConfirmDeleteModal from '../../components/ConfirmDeleteModal';
 import FloatingActionButton from '../../components/FloatingActionButton';
@@ -155,8 +154,7 @@ const TransactionScreen = () => {
     };
 
     return (
-        <SafeAreaView style={s.container}>
-            <Header title="Crédits" showBackButton />
+        <ListScreenLayout title="Crédits" style={s.container}>
 
             {/* Stats compactes */}
             <View style={s.statsBar}>
@@ -243,7 +241,7 @@ const TransactionScreen = () => {
                 onConfirm={handleDelete}
                 itemName={deleteItem && deleteItem.customer ? deleteItem.customer.name : ''}
             />
-        </SafeAreaView>
+        </ListScreenLayout>
     );
 };
 

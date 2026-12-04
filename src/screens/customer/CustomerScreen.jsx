@@ -1,9 +1,8 @@
-import { SafeAreaView } from 'react-native-safe-area-context';
-import React, { useState, useCallback, useRef } from 'react';
+import React, { useState, useCallback, useMemo, useRef } from 'react';
 import { View, Text, FlatList, StyleSheet, ActivityIndicator, TextInput, RefreshControl, TouchableOpacity, Alert, Animated } from 'react-native';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
-import Header from '../../components/Header';
+import ListScreenLayout from '../../components/layout/ListScreenLayout';
 import OptionsModal from '../../components/OptionsModal';
 import ConfirmDeleteModal from '../../components/ConfirmDeleteModal';
 import FloatingActionButton from '../../components/FloatingActionButton';
@@ -38,7 +37,6 @@ const CustomerScreen = () => {
     const canDelete = hasPermission('customers.destroy') || hasPermission('all');
 
     const [customers, setCustomers] = useState([]);
-    const [filtered, setFiltered] = useState([]);
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
     const [searchText, setSearchText] = useState('');
@@ -53,24 +51,22 @@ const CustomerScreen = () => {
             const data = await getCustomers(navigation);
             const list = data || [];
             setCustomers(list);
-            setFiltered(list);
         } catch (e) { Alert.alert('Erreur', e.message); }
         finally { setLoading(false); setRefreshing(false); }
     }, [navigation]);
 
     useFocusEffect(useCallback(() => { fetchData(); }, [fetchData]));
 
-    const handleSearch = (text) => {
-        setSearchText(text);
-        if (!text.trim()) { setFiltered(customers); return; }
-        const q = text.toLowerCase();
-        setFiltered(customers.filter(c =>
+    const filtered = useMemo(() => {
+        const q = searchText.trim().toLowerCase();
+        return q ? customers.filter(c =>
             (c.name || '').toLowerCase().includes(q) ||
             (c.phone || '').toLowerCase().includes(q) ||
             (c.email || '').toLowerCase().includes(q) ||
             (c.company || '').toLowerCase().includes(q)
-        ));
-    };
+        ) : customers;
+    }, [customers, searchText]);
+    const handleSearch = setSearchText;
 
     const goToForm = (mode, customer) => {
         setOptionsVisible(false);
@@ -184,8 +180,7 @@ const CustomerScreen = () => {
     };
 
     return (
-        <SafeAreaView style={s.container}>
-            <Header title="Clients" showBackButton />
+        <ListScreenLayout title="Clients" style={s.container}>
 
             <View style={s.statsBar}>
                 <View style={[s.statChip, { backgroundColor: colors.primarySoft }]}>
@@ -273,7 +268,7 @@ const CustomerScreen = () => {
                 onConfirm={handleDelete}
                 itemName={deleteItem ? deleteItem.name : ''}
             />
-        </SafeAreaView>
+        </ListScreenLayout>
     );
 };
 

@@ -1,9 +1,9 @@
-import { SafeAreaView } from 'react-native-safe-area-context';
-import React, { useState, useCallback, useRef } from 'react';
+import AuthenticatedImage from '../../components/AuthenticatedImage';
+import React, { useState, useCallback, useMemo, useRef } from 'react';
 import { View, Text, FlatList, StyleSheet, ActivityIndicator, TextInput, RefreshControl, TouchableOpacity, Alert, Animated, Image } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute, useFocusEffect } from '@react-navigation/native';
-import Header from '../../components/Header';
+import ListScreenLayout from '../../components/layout/ListScreenLayout';
 import OptionsModal from '../../components/OptionsModal';
 import ConfirmDeleteModal from '../../components/ConfirmDeleteModal';
 import FloatingActionButton from '../../components/FloatingActionButton';
@@ -28,7 +28,6 @@ const SubCategoryScreen = () => {
     const { categoryId, categoryName } = route.params || {};
 
     const [subCategories, setSubCategories] = useState([]);
-    const [filtered, setFiltered] = useState([]);
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
     const [searchText, setSearchText] = useState('');
@@ -46,24 +45,21 @@ const SubCategoryScreen = () => {
             if (result.success === false) {
                 setFetchError(result.message || 'Impossible de charger les sous-catégories');
                 setSubCategories([]);
-                setFiltered([]);
                 return;
             }
             const list = Array.isArray(result.subCategories) ? result.subCategories : [];
             setSubCategories(list);
-            setFiltered(list);
         } catch (e) { Alert.alert('Erreur', e.message || 'Impossible de charger les sous-catégories'); }
         finally { setLoading(false); setRefreshing(false); }
     }, []);
 
     useFocusEffect(useCallback(() => { fetchData(); }, [fetchData]));
 
-    const handleSearch = (text) => {
-        setSearchText(text);
-        if (!text.trim()) { setFiltered(subCategories); return; }
-        const q = text.toLowerCase();
-        setFiltered(subCategories.filter(s => (s.name || '').toLowerCase().includes(q)));
-    };
+    const filtered = useMemo(() => {
+        const q = searchText.trim().toLowerCase();
+        return q ? subCategories.filter(s => (s.name || '').toLowerCase().includes(q)) : subCategories;
+    }, [subCategories, searchText]);
+    const handleSearch = setSearchText;
 
     const navigateToForm = (mode, subCategory = null) => {
         setOptionsVisible(false);
@@ -119,7 +115,7 @@ const SubCategoryScreen = () => {
             >
                 {/* Avatar / Image */}
                 {imageUri ? (
-                    <Image source={{ uri: imageUri }} style={s.avatarImage} resizeMode="cover" />
+                    <AuthenticatedImage source={{ uri: imageUri }} style={s.avatarImage} resizeMode="cover" />
                 ) : (
                     <View style={[s.avatar, { backgroundColor: colors.primarySoft }]}>
                         <Text style={[s.avatarTxt, { color: colors.primary }]}>{initials}</Text>
@@ -159,8 +155,7 @@ const SubCategoryScreen = () => {
     const headerTitle = categoryName ? `Sous-catégories — ${categoryName}` : 'Sous-catégories';
 
     return (
-        <SafeAreaView style={s.container}>
-            <Header title={headerTitle} showBackButton />
+        <ListScreenLayout title={headerTitle} style={s.container}>
 
             {/* ── Stats bar ── */}
             <View style={s.statsBar}>
@@ -260,7 +255,7 @@ const SubCategoryScreen = () => {
                 onConfirm={handleDelete}
                 itemName={deleteItem ? deleteItem.name : ''}
             />
-        </SafeAreaView>
+        </ListScreenLayout>
     );
 };
 

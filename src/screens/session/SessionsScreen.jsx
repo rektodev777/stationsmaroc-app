@@ -1,4 +1,3 @@
-import { SafeAreaView } from 'react-native-safe-area-context';
 import React, { useState, useCallback } from 'react';
 import { View, Text, FlatList, TouchableOpacity, ActivityIndicator, RefreshControl, Alert, StyleSheet,  } from 'react-native';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
@@ -6,7 +5,7 @@ import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { getSessions, terminateSession } from '../../services/sessionService';
 import { useAuth } from '../../context/AuthContext';
 import { useAppTheme, scaleSize, scaleFont } from '../../theme/theme';
-import Header from '../../components/Header';
+import ListScreenLayout from '../../components/layout/ListScreenLayout';
 import ListSkeleton from '../../components/ListSkeleton';
 
 const formatDate = (d) => {
@@ -118,8 +117,7 @@ const SessionsScreen = () => {
     };
 
     return (
-        <SafeAreaView style={s.container}>
-            <Header title="Sessions actives" showBackButton />
+        <ListScreenLayout title="Sessions actives" style={s.container}>
 
             <View style={s.statsBar}>
                 <View style={s.statItem}>
@@ -157,7 +155,7 @@ const SessionsScreen = () => {
                     ]}
                 />
             )}
-        </SafeAreaView>
+        </ListScreenLayout>
     );
 };
 

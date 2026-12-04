@@ -1,4 +1,3 @@
-import { SafeAreaView } from 'react-native-safe-area-context';
 import React, { useState, useCallback, useMemo } from 'react';
 import { View, Text, FlatList, TouchableOpacity, ActivityIndicator, TextInput, RefreshControl, Alert, StyleSheet } from 'react-native';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
@@ -6,7 +5,7 @@ import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { getTransfers, deleteTransfer } from '../../services/transferService';
 import { useAuth } from '../../context/AuthContext';
 import { useAppTheme, scaleSize, scaleFont } from '../../theme/theme';
-import Header from '../../components/Header';
+import ListScreenLayout from '../../components/layout/ListScreenLayout';
 import OptionsModal from '../../components/OptionsModal';
 import ConfirmDeleteModal from '../../components/ConfirmDeleteModal';
 import FloatingActionButton from '../../components/FloatingActionButton';
@@ -168,8 +167,7 @@ const TransferScreen = () => {
     };
 
     return (
-        <SafeAreaView style={s.container}>
-            <Header title="Transferts" showBackButton />
+        <ListScreenLayout title="Transferts" style={s.container}>
 
             <View style={s.statsBar}>
                 <View style={s.statItem}>
@@ -254,7 +252,7 @@ const TransferScreen = () => {
                 onConfirm={handleDelete}
                 itemName={deleteItem ? `Transfert du ${formatDate(deleteItem.date)}` : ''}
             />
-        </SafeAreaView>
+        </ListScreenLayout>
     );
 };
 

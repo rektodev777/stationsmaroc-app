@@ -1,9 +1,8 @@
-import { SafeAreaView } from 'react-native-safe-area-context';
-import React, { useState, useCallback, useRef } from 'react';
+import React, { useState, useCallback, useMemo, useRef } from 'react';
 import { View, Text, FlatList, StyleSheet, ActivityIndicator, TextInput, RefreshControl, TouchableOpacity, Alert, Animated } from 'react-native';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
-import Header from '../../components/Header';
+import ListScreenLayout from '../../components/layout/ListScreenLayout';
 import OptionsModal from '../../components/OptionsModal';
 import ConfirmDeleteModal from '../../components/ConfirmDeleteModal';
 import FloatingActionButton from '../../components/FloatingActionButton';
@@ -24,7 +23,6 @@ const BorneScreen = () => {
     const canDelete = hasPermission('bornes.destroy') || hasPermission('all');
 
     const [bornes, setBornes] = useState([]);
-    const [filtered, setFiltered] = useState([]);
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
     const [searchText, setSearchText] = useState('');
@@ -39,21 +37,17 @@ const BorneScreen = () => {
             const data = await getBornes(navigation);
             const list = data || [];
             setBornes(list);
-            setFiltered(list);
         } catch (e) { Alert.alert('Erreur', e.message); }
         finally { setLoading(false); setRefreshing(false); }
     }, [navigation]);
 
     useFocusEffect(useCallback(() => { fetchData(); }, [fetchData]));
 
-    const handleSearch = (text) => {
-        setSearchText(text);
-        if (!text.trim()) { setFiltered(bornes); return; }
-        const q = text.toLowerCase();
-        setFiltered(bornes.filter(b =>
-            (b.name || '').toLowerCase().includes(q)
-        ));
-    };
+    const filtered = useMemo(() => {
+        const q = searchText.trim().toLowerCase();
+        return q ? bornes.filter(b => (b.name || '').toLowerCase().includes(q)) : bornes;
+    }, [bornes, searchText]);
+    const handleSearch = setSearchText;
 
     const openOptions = (item) => {
         // 🔥 Ne permettre l'ouverture que si l'utilisateur a la permission de voir
@@ -135,8 +129,7 @@ const BorneScreen = () => {
     };
 
     return (
-        <SafeAreaView style={s.container}>
-            <Header title="Bornes" showBackButton />
+        <ListScreenLayout title="Bornes" style={s.container}>
 
             {/* ── Stats bar ── */}
             <View style={s.statsBar}>
@@ -229,7 +222,7 @@ const BorneScreen = () => {
                 onConfirm={handleDelete}
                 itemName={deleteItem ? deleteItem.name : ''}
             />
-        </SafeAreaView>
+        </ListScreenLayout>
     );
 };
 

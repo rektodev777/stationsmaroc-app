@@ -1,4 +1,4 @@
-import { SafeAreaView } from 'react-native-safe-area-context';
+import AuthenticatedImage from '../../components/AuthenticatedImage';
 import React, { useState, useCallback, useMemo } from 'react';
 import { View, Text, FlatList, TouchableOpacity, ActivityIndicator, TextInput, RefreshControl, Alert, StyleSheet, Image,  } from 'react-native';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
@@ -6,7 +6,7 @@ import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { getPartners, deletePartner } from '../../services/partnerService';
 import { useAuth } from '../../context/AuthContext';
 import { useAppTheme, scaleSize, scaleFont } from '../../theme/theme';
-import Header from '../../components/Header';
+import ListScreenLayout from '../../components/layout/ListScreenLayout';
 import OptionsModal from '../../components/OptionsModal';
 import ConfirmDeleteModal from '../../components/ConfirmDeleteModal';
 import FloatingActionButton from '../../components/FloatingActionButton';
@@ -112,7 +112,7 @@ const PartnersScreen = () => {
             >
                 <View style={s.cardRow}>
                     {logoUri ? (
-                        <Image source={logoUri} style={s.logo} />
+                        <AuthenticatedImage source={logoUri} style={s.logo} />
                     ) : (
                         <View style={[s.logoPlaceholder, { backgroundColor: colors.primary + '18' }]}>
                             <Text style={[s.logoLetter, { color: colors.primary }]}>
@@ -163,8 +163,7 @@ const PartnersScreen = () => {
     };
 
     return (
-        <SafeAreaView style={s.container}>
-            <Header title="Partenaires" showBackButton />
+        <ListScreenLayout title="Partenaires" style={s.container}>
 
             <View style={s.statsBar}>
                 <View style={s.statItem}>
@@ -245,7 +244,7 @@ const PartnersScreen = () => {
                 onConfirm={handleDelete}
                 itemName={deleteItem ? deleteItem.name : ''}
             />
-        </SafeAreaView>
+        </ListScreenLayout>
     );
 };
 

@@ -1,5 +1,6 @@
 import React, { useContext, createContext, useState, useCallback } from 'react';
 import { useColorScheme, Dimensions, PixelRatio } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 const { width: W, height: H } = Dimensions.get('window');
 
@@ -23,16 +24,17 @@ export const SCREEN_W = W;
 export const SCREEN_H = H;
 
 // ── Brand ─────────────────────────────────────────────────────────────────────
-const BRAND      = '#155EEF';
-const BRAND_DARK = '#0B3B82';
+const BRAND      = '#2563EB';
+const BRAND_DARK = '#1D4ED8';
 
 // ── Light ─────────────────────────────────────────────────────────────────────
 const lightColors = {
-    background:   '#F6F8FC',
+    background:   '#F5F7FB',
     card:         '#FFFFFF',
     cardElevated: '#FBFDFF',
     primary:      BRAND,
-    primarySoft:  '#EAF2FF',
+    secondary:    '#475569',
+    primarySoft:  '#EFF6FF',
     primaryDark:  BRAND_DARK,
     // Semantic — utilisés uniquement pour les montants débit/crédit
     success:      '#16A34A',
@@ -42,13 +44,16 @@ const lightColors = {
     warning:      '#D97706',
     warningSoft:  '#FFFBEB',
     // Text
-    text:         '#111827',
-    textSecondary:'#4B5563',
-    textMuted:    '#8A94A6',
+    text:         '#0F172A',
+    textSecondary:'#475569',
+    textMuted:    '#94A3B8',
     // UI
-    border:       '#E5EAF3',
+    border:       '#E2E8F0',
     borderStrong: '#CBD5E1',
-    surface2:     '#F3F6FB',
+    surface2:     '#F1F5F9',
+    surfacePressed: '#E2E8F0',
+    skeletonBase: '#E2E8F0',
+    skeletonHighlight: '#F1F5F9',
     inputBg:      '#FFFFFF',
     divider:      '#E8EEF7',
     shadow:       '#111827',
@@ -61,10 +66,11 @@ const lightColors = {
 
 // ── Dark ──────────────────────────────────────────────────────────────────────
 const darkColors = {
-    background:   '#090D14',
-    card:         '#121823',
-    cardElevated: '#192234',
+    background:   '#080F1E',
+    card:         '#131E30',
+    cardElevated: '#18263B',
     primary:      '#6BA6FF',
+    secondary:    '#CBD5E1',
     primarySoft:  '#172A46',
     primaryDark:  '#0B1D40',
     success:      '#34D399',
@@ -78,8 +84,11 @@ const darkColors = {
     textMuted:    '#7D8798',
     border:       '#253044',
     borderStrong: '#36445C',
-    surface2:     '#182133',
-    inputBg:      '#151E2D',
+    surface2:     '#1E293B',
+    surfacePressed: '#334155',
+    skeletonBase: '#253247',
+    skeletonHighlight: '#334155',
+    inputBg:      '#0C1525',
     divider:      '#253044',
     shadow:       '#000000',
     whiteColor:   '#FFFFFF',
@@ -92,13 +101,19 @@ const darkColors = {
 const layout = {
     spacing: { xs: scaleSize(4), sm: scaleSize(8), md: scaleSize(16), lg: scaleSize(24), xl: scaleSize(32), xxl: scaleSize(48) },
     radius:  { xs: scaleSize(4), sm: scaleSize(8), md: scaleSize(12), lg: scaleSize(16), xl: scaleSize(20), xxl: scaleSize(28), full: 9999 },
+    borderWidth: 1,
+    componentSize: { compact: scaleSize(40), standard: scaleSize(48), large: scaleSize(56) },
+    animationDuration: { fast: 160, normal: 240, slow: 320 },
 };
 const typography = {
     fontSizes:   { h1: scaleFont(30), h2: scaleFont(22), h3: scaleFont(18), h4: scaleFont(16), body: scaleFont(14), sm: scaleFont(13), xs: scaleFont(11), xxs: scaleFont(10) },
     fontWeights: { regular: '400' as const, medium: '500' as const, semibold: '600' as const, bold: '700' as const, heavy: '800' as const },
+    lineHeights: { heading: scaleSize(28), body: scaleSize(21), compact: scaleSize(18) },
 };
 
-const makeGlobalStyles = (colors: typeof lightColors) => ({
+export type AppColors = Omit<typeof lightColors, 'statusBar'> & { statusBar: 'dark-content' | 'light-content' };
+
+const makeGlobalStyles = (colors: AppColors) => ({
     container:  { flex: 1, backgroundColor: colors.background },
     card:       { backgroundColor: colors.card, borderRadius: layout.radius.md, borderWidth: 1, borderColor: colors.border },
     shadow:     { shadowColor: colors.shadow, shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.08, shadowRadius: 14, elevation: 4 },
@@ -110,12 +125,10 @@ const makeGlobalStyles = (colors: typeof lightColors) => ({
     center:     { justifyContent: 'center' as const, alignItems: 'center' as const },
 });
 
-export type AppColors = typeof lightColors;
-
 type ThemeContextType = {
     colors: AppColors; globalStyles: ReturnType<typeof makeGlobalStyles>;
     layout: typeof layout; typography: typeof typography;
-    isDarkMode: boolean; toggleTheme: () => void;
+    isDarkMode: boolean; toggleTheme: () => void; isReady: boolean;
     scaleSize: (n: number) => number; scaleFont: (n: number) => number;
     isTablet: boolean; isLargeTablet: boolean; cols: number; SCREEN_W: number;
 };
@@ -125,12 +138,35 @@ const ThemeContext = createContext<ThemeContextType | null>(null);
 export const ThemeProvider = ({ children }: { children: React.ReactNode }) => {
     const systemScheme = useColorScheme();
     const [manualDark, setManualDark] = useState<boolean | null>(null);
+    const [isReady, setIsReady] = useState(false);
     const isDarkMode   = manualDark !== null ? manualDark : systemScheme === 'dark';
     const colors       = isDarkMode ? darkColors : lightColors;
     const globalStyles = makeGlobalStyles(colors);
-    const toggleTheme  = useCallback(() => setManualDark(p => p === null ? !isDarkMode : !p), [isDarkMode]);
+    React.useEffect(() => {
+        let timeout: ReturnType<typeof setTimeout> | undefined;
+        Promise.race([
+            AsyncStorage.getItem('stationmaroc-theme'),
+            new Promise<null>(resolve => {
+                timeout = setTimeout(() => resolve(null), 1200);
+            }),
+        ])
+            .then(value => {
+                if (value === 'dark') setManualDark(true);
+                else if (value === 'light') setManualDark(false);
+            })
+            .catch(() => undefined)
+            .finally(() => {
+                if (timeout) clearTimeout(timeout);
+                setIsReady(true);
+            });
+    }, []);
+    const toggleTheme = useCallback(() => {
+        const nextDark = !isDarkMode;
+        setManualDark(nextDark);
+        AsyncStorage.setItem('stationmaroc-theme', nextDark ? 'dark' : 'light').catch(() => undefined);
+    }, [isDarkMode]);
     return (
-        <ThemeContext.Provider value={{ colors, globalStyles, layout, typography, isDarkMode, toggleTheme, scaleSize, scaleFont, isTablet, isLargeTablet, cols, SCREEN_W }}>
+        <ThemeContext.Provider value={{ colors, globalStyles, layout, typography, isDarkMode, toggleTheme, isReady, scaleSize, scaleFont, isTablet, isLargeTablet, cols, SCREEN_W }}>
             {children}
         </ThemeContext.Provider>
     );
@@ -141,3 +177,8 @@ export const useAppTheme = (): ThemeContextType => {
     if (!ctx) throw new Error('useAppTheme must be used inside ThemeProvider');
     return ctx;
 };
+
+// Compatibility for the older ThemedCard context while screens migrate to useAppTheme.
+export type AppTheme = { colors: AppColors };
+export const lightTheme: AppTheme = { colors: lightColors as AppColors };
+export const darkTheme: AppTheme = { colors: darkColors as AppColors };

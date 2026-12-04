@@ -7,7 +7,7 @@ const FormLabel = ({ label, error }) => {
 
     return (
         <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: scaleSize(6) }}>
-            <Text style={{ fontSize: scaleFont(12), fontWeight: '600', color: error ? colors.danger : colors.textSecondary }}>
+            <Text style={{ fontSize: scaleFont(13), fontWeight: '500', color: error ? colors.danger : colors.textSecondary }}>
                 {label}
             </Text>
             {error ? <Text style={{ fontSize: scaleFont(11), color: colors.danger, marginLeft: 6 }}>{error}</Text> : null}

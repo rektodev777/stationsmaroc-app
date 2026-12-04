@@ -1,4 +1,3 @@
-import { SafeAreaView } from 'react-native-safe-area-context';
 import React, { useState, useCallback, useMemo } from 'react';
 import { View, Text, FlatList, TouchableOpacity, ActivityIndicator, TextInput, RefreshControl, Alert, StyleSheet } from 'react-native';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
@@ -6,7 +5,7 @@ import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import { getPurchases, deletePurchase } from '../../services/purchaseService';
 import { useAuth } from '../../context/AuthContext';
 import { useAppTheme, scaleSize, scaleFont } from '../../theme/theme';
-import Header from '../../components/Header';
+import ListScreenLayout from '../../components/layout/ListScreenLayout';
 import OptionsModal from '../../components/OptionsModal';
 import ConfirmDeleteModal from '../../components/ConfirmDeleteModal';
 import FloatingActionButton from '../../components/FloatingActionButton';
@@ -164,8 +163,7 @@ const PurchaseScreen = () => {
     };
 
     return (
-        <SafeAreaView style={s.container}>
-            <Header title="Achats" showBackButton />
+        <ListScreenLayout title="Achats" style={s.container}>
 
             {/* Stats bar - compact */}
             <View style={s.statsBar}>
@@ -253,7 +251,7 @@ const PurchaseScreen = () => {
                 onConfirm={handleDelete}
                 itemName={deleteItem && deleteItem.supplier ? deleteItem.supplier.name : ''}
             />
-        </SafeAreaView>
+        </ListScreenLayout>
     );
 };
 

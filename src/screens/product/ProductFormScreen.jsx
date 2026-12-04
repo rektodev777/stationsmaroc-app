@@ -1,10 +1,11 @@
 import { SafeAreaView } from 'react-native-safe-area-context';
 import React, { useState, useEffect } from 'react';
-import { View, Text, TextInput, TouchableOpacity, StyleSheet, ScrollView, ActivityIndicator, Alert, Switch, Image, KeyboardAvoidingView, Platform } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, StyleSheet, ScrollView, ActivityIndicator, Alert, Switch, KeyboardAvoidingView, Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import * as ImagePicker from 'expo-image-picker';
 import Header from '../../components/Header';
+import AuthenticatedImage from '../../components/AuthenticatedImage';
 import FormSection from '../../components/FormSection';
 import FormLabel from '../../components/FormLabel';
 import ReadOnlyField from '../../components/ReadOnlyField';
@@ -435,7 +436,7 @@ const ProductFormScreen = () => {
                         <FormLabel label="Image" />
                         {form.image ? (
                             <View style={s.imagePreviewWrap}>
-                                <Image source={{ uri: form.image.uri }} style={s.imagePreview} resizeMode="cover" />
+                                <AuthenticatedImage source={{ uri: form.image.uri }} style={s.imagePreview} resizeMode="cover" />
                                 {!isView && (
                                     <TouchableOpacity style={s.imageRemoveBtn} onPress={removeImage}>
                                         <Ionicons name="close-circle" size={scaleSize(22)} color={colors.danger} />

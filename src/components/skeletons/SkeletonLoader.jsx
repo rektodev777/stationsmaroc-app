@@ -1,32 +1,18 @@
-import React, { useEffect, useState, useCallback } from 'react';
-import { View, Animated, Dimensions, StyleSheet } from 'react-native';
+import React, { useCallback } from 'react';
+import { View, Dimensions, StyleSheet } from 'react-native';
 import { useAppTheme, scaleSize } from '../../theme/theme';
+import SkeletonBlock from './SkeletonBlock';
+import useSkeletonPulse from './useSkeletonPulse';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
 const SkeletonLoader = () => {
     const { colors } = useAppTheme();
-    const [opacity] = useState(new Animated.Value(0.4));
-
-    useEffect(() => {
-        const anim = Animated.loop(
-            Animated.sequence([
-                Animated.timing(opacity, { toValue: 1, duration: 750, useNativeDriver: true }),
-                Animated.timing(opacity, { toValue: 0.4, duration: 750, useNativeDriver: true }),
-            ])
-        );
-        anim.start();
-        return () => anim.stop();
-    }, [opacity]);
+    const opacity = useSkeletonPulse();
 
     const Box = useCallback(({ w, h, radius = 8, style }) => (
-        <Animated.View style={[{
-            width: w, height: h,
-            borderRadius: scaleSize(radius),
-            backgroundColor: colors.border,
-            opacity,
-        }, style]} />
-    ), [opacity, colors, scaleSize]);
+        <SkeletonBlock width={w} height={h} radius={radius} opacity={opacity} style={style} />
+    ), [opacity]);
 
     const cols = SCREEN_WIDTH >= 1024 ? 4 : SCREEN_WIDTH >= 768 ? 3 : 2;
     const gutter = scaleSize(16) * (cols + 1);

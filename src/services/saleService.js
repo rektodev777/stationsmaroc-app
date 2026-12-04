@@ -197,10 +197,12 @@ export const getSaleById = async (id, navigation) => {
     }
 };
 
-export const createSale = async (saleData, navigation) => {
+export const createSale = async (saleData, navigation, onUploadProgress) => {
     try {
         const formData = createSaleFormData(saleData);
         const response = await apiClient.post('/sales', formData, {
+            onUploadProgress,
+            timeout: 120000,
             headers: { 'Content-Type': 'multipart/form-data' },
         });
         if (!response.data?.success) throw new Error(response.data?.message);
@@ -210,10 +212,12 @@ export const createSale = async (saleData, navigation) => {
     }
 };
 
-export const updateSale = async (id, saleData, navigation) => {
+export const updateSale = async (id, saleData, navigation, onUploadProgress) => {
     try {
         const formData = createSaleFormData(saleData);
         const response = await apiClient.post(`/sales/${id}`, formData, {
+            onUploadProgress,
+            timeout: 120000,
             headers: { 'Content-Type': 'multipart/form-data' },
         });
         if (!response.data?.success) throw new Error(response.data?.message);

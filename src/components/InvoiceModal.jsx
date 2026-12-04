@@ -207,7 +207,7 @@ const InvoiceModal = ({ visible, onClose, customerId, customerName }) => {
 const makeStyles = (colors, scaleSize, scaleFont) => StyleSheet.create({
     overlay: {
         flex: 1,
-        backgroundColor: 'rgba(0,0,0,0.5)',
+        backgroundColor: 'rgba(0,0,0,0.48)',
         justifyContent: 'center',
         alignItems: 'center',
         padding: scaleSize(16),

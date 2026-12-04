@@ -1,16 +1,16 @@
-import { SafeAreaView } from 'react-native-safe-area-context';
+import AuthenticatedImage from '../../components/AuthenticatedImage';
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, ActivityIndicator, TextInput, KeyboardAvoidingView, Platform, Alert, Image, } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, ActivityIndicator, TextInput, Alert } from 'react-native';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import * as ImagePicker from 'expo-image-picker';
 import { getTransferById, createTransfer, updateTransfer } from '../../services/transferService';
 import { useAppTheme, scaleSize, scaleFont } from '../../theme/theme';
-import FormSkeleton from '../../components/FormSkeleton'
-import Header from '../../components/Header';
+import FormScreenLayout from '../../components/layout/FormScreenLayout';
 import ImagePickerModal from '../../components/ImagePickerModal';
 import { PAYMENT_MODES, BASE_URL } from '../../constants';
 import FormSection from '../../components/FormSection';
+import FormFooter from '../../components/FormFooter';
 import FormLabel from '../../components/FormLabel';
 import ReadOnlyField from '../../components/ReadOnlyField';
 import DatePickerField from '../../components/DatePickerField';
@@ -156,29 +156,36 @@ const TransferFormScreen = () => {
     };
 
     const s = makeStyles(colors, scaleSize, scaleFont, isTablet);
-
-    if (loading) return (
-        <SafeAreaView style={s.container}>
-            <Header title="" showBackButton />
-            <FormSkeleton />
-        </SafeAreaView>
-    );
+    const title = isView ? 'Détail transfert' : isEdit ? 'Modifier transfert' : 'Nouveau transfert';
+    const formFooter = !isView ? (
+        <FormFooter>
+            <TouchableOpacity
+                style={[s.submitBtn, { backgroundColor: colors.primary }, submitting && { opacity: 0.75 }]}
+                onPress={handleSubmit}
+                disabled={submitting}
+                accessibilityRole="button"
+            >
+                {submitting ? <ActivityIndicator color="#fff" size="small" /> : (
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: scaleSize(8) }}>
+                        <Ionicons name={isEdit ? 'save-outline' : 'checkmark-circle-outline'} size={scaleSize(19)} color="#fff" />
+                        <Text style={s.submitText}>{isEdit ? 'Enregistrer les modifications' : 'Créer le transfert'}</Text>
+                    </View>
+                )}
+            </TouchableOpacity>
+        </FormFooter>
+    ) : null;
 
     return (
-        <SafeAreaView style={s.container}>
-            <Header
-                title={isView ? 'Détail transfert' : isEdit ? 'Modifier transfert' : 'Nouveau transfert'}
-                showBackButton
-            />
-            <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-                <ScrollView
-                    showsVerticalScrollIndicator={false}
-                    keyboardShouldPersistTaps="handled"
-                    contentContainerStyle={{ padding: scaleSize(16), paddingBottom: scaleSize(60) }}
-                >
+        <FormScreenLayout
+            title={title}
+            loading={loading}
+            contentContainerStyle={{ paddingBottom: scaleSize(24) }}
+            footer={formFooter}
+            overlays={<ImagePickerModal visible={showPicker} onClose={() => setShowPicker(false)} onSelect={handleImageSelect} />}
+        >
 
                     {/* ── Informations ── */}
-                    <FormSection title="INFORMATIONS" icon="information-outline">
+                    <FormSection title="Informations générales">
 
                         <FormLabel label="Montant *" error={errors.amount} />
                         {isView ? (
@@ -227,14 +234,22 @@ const TransferFormScreen = () => {
                                         key={pm.value}
                                         style={[
                                             s.statusChip,
-                                            { borderColor: colors.primary },
-                                            form.payment_mode === pm.value && { backgroundColor: colors.primary },
+                                            {
+                                                borderColor: form.payment_mode === pm.value ? colors.primary : colors.border,
+                                                backgroundColor: form.payment_mode === pm.value ? colors.primarySoft : colors.surface2,
+                                            },
                                         ]}
                                         onPress={() => setField('payment_mode', pm.value)}
+                                        activeOpacity={0.8}
                                     >
+                                        <Ionicons
+                                            name={pm.value === 'espece' ? 'cash-outline' : pm.value === 'cheque' ? 'document-text-outline' : 'card-outline'}
+                                            size={scaleSize(18)}
+                                            color={form.payment_mode === pm.value ? colors.primary : colors.textSecondary}
+                                        />
                                         <Text style={[
                                             s.statusChipText,
-                                            { color: form.payment_mode === pm.value ? '#fff' : colors.primary }
+                                            { color: form.payment_mode === pm.value ? colors.primary : colors.text }
                                         ]}>
                                             {pm.label}
                                         </Text>
@@ -245,10 +260,10 @@ const TransferFormScreen = () => {
                     </FormSection>
 
                     {/* ── Pièce jointe ── */}
-                    <FormSection title="PIÈCE JOINTE" icon="attach-outline">
+                    <FormSection title="Pièces jointes">
                         {existingAttachment ? (
                             <View style={s.attachPreview}>
-                                <Image source={{ uri: existingAttachment }} style={s.attachImage} />
+                                <AuthenticatedImage source={{ uri: existingAttachment }} style={s.attachImage} />
                                 {!isView && (
                                     <TouchableOpacity style={s.removeAttachBtn} onPress={removeAttachment}>
                                         <Ionicons name="close-circle" size={scaleSize(22)} color={colors.danger} />
@@ -257,7 +272,7 @@ const TransferFormScreen = () => {
                             </View>
                         ) : attachment ? (
                             <View style={s.attachPreview}>
-                                <Image source={{ uri: attachment.uri }} style={s.attachImage} />
+                                <AuthenticatedImage source={{ uri: attachment.uri }} style={s.attachImage} />
                                 {!isView && (
                                     <TouchableOpacity style={s.removeAttachBtn} onPress={removeAttachment}>
                                         <Ionicons name="close-circle" size={scaleSize(22)} color={colors.danger} />
@@ -266,9 +281,15 @@ const TransferFormScreen = () => {
                             </View>
                         ) : (
                             !isView && (
-                                <TouchableOpacity style={[s.attachBtn, { borderColor: colors.primary }]} onPress={() => setShowPicker(true)}>
-                                    <Ionicons name="camera-outline" size={scaleSize(22)} color={colors.primary} />
-                                    <Text style={[s.attachBtnText, { color: colors.primary }]}>Ajouter une pièce jointe</Text>
+                                <TouchableOpacity style={s.attachBtn} onPress={() => setShowPicker(true)} activeOpacity={0.78}>
+                                    <View style={[s.attachIcon, { backgroundColor: colors.primarySoft }]}>
+                                        <Ionicons name="attach-outline" size={scaleSize(20)} color={colors.primary} />
+                                    </View>
+                                    <View style={{ flex: 1 }}>
+                                        <Text style={[s.attachBtnText, { color: colors.text }]}>Ajouter une pièce jointe</Text>
+                                        <Text style={s.attachSub}>Photo ou document justificatif</Text>
+                                    </View>
+                                    <Ionicons name="chevron-forward" size={scaleSize(17)} color={colors.textMuted} />
                                 </TouchableOpacity>
                             )
                         )}
@@ -277,27 +298,7 @@ const TransferFormScreen = () => {
                         )}
                     </FormSection>
 
-                    {/* ── Submit ── */}
-                    {!isView && (
-                        <TouchableOpacity
-                            style={[s.submitBtn, { backgroundColor: colors.primary }, submitting && { opacity: 0.75 }]}
-                            onPress={handleSubmit}
-                            disabled={submitting}
-                        >
-                            {submitting ? (
-                                <ActivityIndicator color="#fff" />
-                            ) : (
-                                <View style={{ flexDirection: 'row', alignItems: 'center', gap: scaleSize(8) }}>
-                                    <Ionicons name={isEdit ? 'save-outline' : 'checkmark-circle-outline'} size={scaleSize(20)} color="#fff" />
-                                    <Text style={s.submitText}>{isEdit ? 'Enregistrer les modifications' : 'Créer le transfert'}</Text>
-                                </View>
-                            )}
-                        </TouchableOpacity>
-                    )}
-                </ScrollView>
-            </KeyboardAvoidingView>
-            <ImagePickerModal visible={showPicker} onClose={() => setShowPicker(false)} onSelect={handleImageSelect} />
-        </SafeAreaView>
+        </FormScreenLayout>
     );
 };
 
@@ -305,26 +306,28 @@ const makeStyles = (colors, scaleSize, scaleFont, isTablet) => StyleSheet.create
     container: { flex: 1, backgroundColor: colors.background },
     loader: { flex: 1, justifyContent: 'center', alignItems: 'center' },
     inputRow: {
-        flexDirection: 'row', alignItems: 'center',
+        minHeight: scaleSize(48), flexDirection: 'row', alignItems: 'center',
         backgroundColor: colors.inputBg, borderRadius: scaleSize(12),
         borderWidth: 1, borderColor: colors.border,
-        paddingHorizontal: scaleSize(14), paddingVertical: scaleSize(12),
-        marginBottom: scaleSize(14),
+        paddingHorizontal: scaleSize(12), paddingVertical: scaleSize(8),
+        marginBottom: scaleSize(12),
     },
-    input: { flex: 1, fontSize: scaleFont(14) },
+    input: { flex: 1, minHeight: scaleSize(48), fontSize: scaleFont(14) },
     currencyPrefix: { fontSize: scaleFont(14), fontWeight: '700', marginRight: scaleSize(8) },
-    statusRow: { flexDirection: 'row', gap: scaleSize(8), marginBottom: scaleSize(14) },
+    statusRow: { flexDirection: 'row', gap: scaleSize(8), marginBottom: scaleSize(12) },
     statusChip: {
-        flex: 1, borderRadius: scaleSize(10), borderWidth: 1.5,
-        paddingVertical: scaleSize(10), alignItems: 'center',
+        flex: 1, minHeight: scaleSize(58), borderRadius: scaleSize(10), borderWidth: 1,
+        paddingHorizontal: scaleSize(4), paddingVertical: scaleSize(7), alignItems: 'center', justifyContent: 'center', gap: scaleSize(4),
     },
-    statusChipText: { fontSize: scaleFont(12), fontWeight: '700' },
+    statusChipText: { fontSize: scaleFont(11), fontWeight: '500', textAlign: 'center' },
     attachBtn: {
-        flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
-        borderRadius: scaleSize(12), borderWidth: 1.5, borderStyle: 'dashed',
-        paddingVertical: scaleSize(14), gap: scaleSize(8),
+        minHeight: scaleSize(64), flexDirection: 'row', alignItems: 'center',
+        borderRadius: scaleSize(12), borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border,
+        backgroundColor: colors.surface2, paddingHorizontal: scaleSize(12), paddingVertical: scaleSize(8), gap: scaleSize(10),
     },
-    attachBtnText: { fontSize: scaleFont(14), fontWeight: '600' },
+    attachIcon: { width: scaleSize(40), height: scaleSize(40), borderRadius: scaleSize(10), alignItems: 'center', justifyContent: 'center' },
+    attachBtnText: { fontSize: scaleFont(14), fontWeight: '500' },
+    attachSub: { fontSize: scaleFont(11), color: colors.textMuted, marginTop: scaleSize(2) },
     attachPreview: {
         borderRadius: scaleSize(12), overflow: 'hidden',
         position: 'relative',
@@ -337,13 +340,8 @@ const makeStyles = (colors, scaleSize, scaleFont, isTablet) => StyleSheet.create
         position: 'absolute', top: scaleSize(8), right: scaleSize(8),
         backgroundColor: colors.card, borderRadius: scaleSize(14),
     },
-    submitBtn: {
-        borderRadius: scaleSize(14), paddingVertical: scaleSize(16),
-        alignItems: 'center', marginTop: scaleSize(6),
-        shadowColor: colors.primary, shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.3, shadowRadius: 8, elevation: 4,
-    },
-    submitText: { color: '#fff', fontSize: scaleFont(16), fontWeight: '700' },
+    submitBtn: { minHeight: scaleSize(50), borderRadius: scaleSize(12), alignItems: 'center', justifyContent: 'center' },
+    submitText: { color: '#fff', fontSize: scaleFont(15), fontWeight: '600' },
 });
 
 export default TransferFormScreen;

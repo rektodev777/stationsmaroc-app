@@ -1,22 +1,25 @@
-import { SafeAreaView } from 'react-native-safe-area-context';
-import React, { useState, useCallback, useRef } from 'react';
-import { View, Text, FlatList, StyleSheet, ActivityIndicator, TextInput, RefreshControl, TouchableOpacity, Alert, Animated, Image } from 'react-native';
+import React, { useState, useCallback, useDeferredValue, useMemo, useRef } from 'react';
+import { View, Text, FlatList, StyleSheet, TextInput, RefreshControl, TouchableOpacity, Platform } from 'react-native';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
-import Header from '../../components/Header';
+import ListScreenLayout from '../../components/layout/ListScreenLayout';
+import AuthenticatedImage from '../../components/AuthenticatedImage';
 import OptionsModal from '../../components/OptionsModal';
 import ConfirmDeleteModal from '../../components/ConfirmDeleteModal';
 import FloatingActionButton from '../../components/FloatingActionButton';
+import AppMessageModal from '../../components/AppMessageModal';
 import { getProducts, deleteProduct } from '../../services/productService';
 import { useAuth } from '../../context/AuthContext';
 import { useAppTheme, scaleSize, scaleFont } from '../../theme/theme';
 import ListSkeleton from '../../components/ListSkeleton';
 import { BASE_URL } from '../../constants';
 
+const formatCurrency = value => Number.parseFloat(value || 0).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+
 const ProductScreen = () => {
     const navigation = useNavigation();
     const { colors, isTablet } = useAppTheme();
-    const { user: currentUser, hasPermission } = useAuth();
+    const { hasPermission } = useAuth();
 
     // 🔥 Permissions spécifiques
     const canCreate = hasPermission('products.create') || hasPermission('all');
@@ -25,39 +28,39 @@ const ProductScreen = () => {
     const canDelete = hasPermission('products.destroy') || hasPermission('all');
 
     const [products, setProducts] = useState([]);
-    const [filtered, setFiltered] = useState([]);
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
     const [searchText, setSearchText] = useState('');
     const [deleteItem, setDeleteItem] = useState(null);
     const [selectedItem, setSelectedItem] = useState(null);
     const [optionsVisible, setOptionsVisible] = useState(false);
-    const scrollY = useRef(new Animated.Value(0)).current;
+    const [messageModal, setMessageModal] = useState({ visible: false, title: '', message: '', type: 'error' });
+    const hasLoadedRef = useRef(false);
+    const deferredSearchText = useDeferredValue(searchText);
 
     const fetchData = useCallback(async () => {
         try {
-            setLoading(true);
-            const [prodData] = await Promise.all([
-                getProducts(navigation),
-            ]);
-            const sorted = (prodData || []).sort((a, b) => a.name.localeCompare(b.name));
+            if (!hasLoadedRef.current) setLoading(true);
+            const prodData = await getProducts(navigation);
+            const sorted = [...(prodData || [])].sort((a, b) => (a.name || '').localeCompare(b.name || ''));
             setProducts(sorted);
-            setFiltered(sorted);
-        } catch (e) { Alert.alert('Erreur', e.message); }
+            hasLoadedRef.current = true;
+        } catch (e) {
+            setMessageModal({ visible: true, title: 'Chargement impossible', message: e.message || 'Impossible de charger les produits.', type: 'error' });
+        }
         finally { setLoading(false); setRefreshing(false); }
     }, [navigation]);
 
     useFocusEffect(useCallback(() => { fetchData(); }, [fetchData]));
 
-    const handleSearch = (text) => {
-        setSearchText(text);
-        if (!text.trim()) { setFiltered(products); return; }
-        const q = text.toLowerCase();
-        setFiltered(products.filter(p =>
-            (p.name || '').toLowerCase().includes(q) ||
-            (p.sub_category?.name || '').toLowerCase().includes(q)
-        ));
-    };
+    const filtered = useMemo(() => {
+        const term = deferredSearchText.trim().toLocaleLowerCase('fr');
+        if (!term) return products;
+        return products.filter(product =>
+            (product.name || '').toLocaleLowerCase('fr').includes(term) ||
+            (product.sub_category?.name || '').toLocaleLowerCase('fr').includes(term)
+        );
+    }, [deferredSearchText, products]);
 
     const navigateToForm = (mode, product = null) => {
         setOptionsVisible(false);
@@ -65,13 +68,13 @@ const ProductScreen = () => {
         navigation.navigate('ProductForm', { mode, product: product || null });
     };
 
-    const openOptions = (item) => {
+    const openOptions = useCallback((item) => {
         // 🔥 Ne permettre l'ouverture que si l'utilisateur a la permission de voir
         if (canView) {
             setSelectedItem(item);
             setOptionsVisible(true);
         }
-    };
+    }, [canView]);
 
     const handleDeleteRequest = (item) => {
         setOptionsVisible(false);
@@ -85,15 +88,18 @@ const ProductScreen = () => {
             setSelectedItem(null);
             fetchData();
         } catch (e) {
-            Alert.alert('Erreur', e.message);
+            setMessageModal({ visible: true, title: 'Suppression impossible', message: e.message || 'Impossible de supprimer ce produit.', type: 'error' });
         }
     };
 
-    const formatCurrency = (v) => parseFloat(v || 0).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+    const onRefresh = useCallback(() => {
+        setRefreshing(true);
+        fetchData();
+    }, [fetchData]);
 
-    const s = makeStyles(colors, scaleSize, scaleFont, isTablet);
+    const s = useMemo(() => makeStyles(colors, scaleSize, scaleFont, isTablet), [colors, isTablet]);
 
-    const renderItem = ({ item }) => {
+    const renderItem = useCallback(({ item }) => {
         const initials = (item.name || 'P').charAt(0).toUpperCase();
 
         return (
@@ -105,7 +111,7 @@ const ProductScreen = () => {
             >
                 {/* Avatar / Image */}
                 {item.image ? (
-                    <Image
+                    <AuthenticatedImage
                         source={{ uri: `${BASE_URL}${item.image.startsWith('/') ? '' : '/'}${item.image}` }}
                         style={s.avatarImage}
                     />
@@ -151,11 +157,10 @@ const ProductScreen = () => {
                 <Ionicons name="chevron-forward" size={scaleSize(16)} color={colors.textMuted} />
             </TouchableOpacity>
         );
-    };
+    }, [canView, colors, openOptions, s]);
 
     return (
-        <SafeAreaView style={s.container}>
-            <Header title="Produits" showBackButton />
+        <ListScreenLayout title="Produits" style={s.container}>
 
             {/* ── Stats bar ── */}
             <View style={s.statsBar}>
@@ -181,10 +186,12 @@ const ProductScreen = () => {
                     placeholder="Rechercher un produit..."
                     placeholderTextColor={colors.textMuted}
                     value={searchText}
-                    onChangeText={handleSearch}
+                    onChangeText={setSearchText}
+                    autoCorrect={false}
+                    returnKeyType="search"
                 />
                 {searchText.length > 0 && (
-                    <TouchableOpacity onPress={() => handleSearch('')}>
+                    <TouchableOpacity onPress={() => setSearchText('')} accessibilityLabel="Effacer la recherche">
                         <Ionicons name="close-circle" size={scaleSize(17)} color={colors.textMuted} />
                     </TouchableOpacity>
                 )}
@@ -194,23 +201,25 @@ const ProductScreen = () => {
             {loading ? (
                 <ListSkeleton />
             ) : (
-                <Animated.FlatList
+                <FlatList
                     data={filtered}
                     keyExtractor={item => item.id?.toString()}
                     renderItem={renderItem}
-                    onScroll={Animated.event(
-                        [{ nativeEvent: { contentOffset: { y: scrollY } } }],
-                        { useNativeDriver: false }
-                    )}
-                    scrollEventThrottle={16}
                     refreshControl={
                         <RefreshControl
                             refreshing={refreshing}
-                            onRefresh={() => { setRefreshing(true); fetchData(); }}
+                            onRefresh={onRefresh}
                             colors={[colors.primary]}
                             tintColor={colors.primary}
                         />
                     }
+                    initialNumToRender={12}
+                    maxToRenderPerBatch={10}
+                    updateCellsBatchingPeriod={40}
+                    windowSize={7}
+                    removeClippedSubviews={Platform.OS === 'android'}
+                    keyboardDismissMode="on-drag"
+                    keyboardShouldPersistTaps="handled"
                     ListEmptyComponent={() => (
                         <View style={s.empty}>
                             <View style={[s.emptyIcon, { backgroundColor: colors.primarySoft }]}>
@@ -248,7 +257,15 @@ const ProductScreen = () => {
                 onConfirm={handleDelete}
                 itemName={deleteItem ? deleteItem.name : ''}
             />
-        </SafeAreaView>
+
+            <AppMessageModal
+                visible={messageModal.visible}
+                title={messageModal.title}
+                message={messageModal.message}
+                type={messageModal.type}
+                onClose={() => setMessageModal(prev => ({ ...prev, visible: false }))}
+            />
+        </ListScreenLayout>
     );
 };
 

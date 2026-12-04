@@ -115,13 +115,13 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   }, [user, getUserRoles]);
 
   const hasPermission = useCallback((permission: string) => {
-    if (!user?.permissions) return false;
-    if (user.permissions.includes('all')) return true;
-    if (user.permissions.includes(permission)) return true;
+    const permissions = user?.permissions ?? [];
+    if (permissions.includes('all')) return true;
+    if (permissions.includes(permission)) return true;
 
     const candidates = [`${permission}.index`, permission];
 
-    return candidates.some(n => user.permissions.includes(n));
+    return candidates.some(n => permissions.includes(n));
   }, [user]);
 
   return (
