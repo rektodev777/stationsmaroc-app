@@ -51,7 +51,9 @@ export const touchSession = async () => {
 
 apiClient.interceptors.response.use(
   (response) => {
-    if (!AUTH_ROUTES.some(r => response.config?.url?.endsWith(r))) touchSession();
+    const url = response.config?.url || '';
+    const authenticated = !!response.config?.headers?.Authorization;
+    if (authenticated && !AUTH_ROUTES.some(r => url.endsWith(r))) touchSession();
     return response;
   },
   async (error) => {
