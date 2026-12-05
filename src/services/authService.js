@@ -1,11 +1,12 @@
 import axios from 'axios';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { API_ENDPOINT } from '../constants';
-import { deleteAuthToken, getAuthToken, saveAuthToken } from './tokenStorage';
+import { clearAuthToken, getAuthToken, setAuthToken } from './tokenStorage';
 
 const AUTH_TIMEOUT = 15000;
 const SESSION_DURATION = 30 * 60 * 1000; // 30 min en ms
 const LOGIN_TIMESTAMP_KEY = 'loginTimestamp';
+let authRequestVersion = 0;
 
 const apiClient = axios.create({
   baseURL: API_ENDPOINT,
@@ -66,6 +67,7 @@ apiClient.interceptors.response.use(
 );
 
 export const loginUser = async (email, password) => {
+  const requestVersion = ++authRequestVersion;
   try {
     if (!email || !password) {
       throw new Error('Email et mot de passe sont requis');
@@ -83,14 +85,21 @@ export const loginUser = async (email, password) => {
     }
 
     const { token, user } = response.data;
+    if (requestVersion !== authRequestVersion) {
+      throw new Error('Cette tentative de connexion a été annulée.');
+    }
 
     const now = Date.now().toString();
-    await saveAuthToken(token);
     await AsyncStorage.multiSet([
       ['userData', JSON.stringify(user)],
       ['userId', String(user.id ?? '')],
       [LOGIN_TIMESTAMP_KEY, now]
     ]);
+
+    if (requestVersion !== authRequestVersion) {
+      throw new Error('Cette tentative de connexion a été annulée.');
+    }
+    await setAuthToken(token);
     lastActivityWrite = Date.now();
     return { token, user };
 
@@ -142,13 +151,14 @@ export const getCurrentUser = async () => {
 };
 
 export const logoutUser = async () => {
+  authRequestVersion += 1;
   try {
     // Révoque le jeton côté serveur (au mieux) avant d'effacer les données locales.
     const token = await getAuthToken();
     if (token) {
       await apiClient.post('/logout', null, { timeout: 5000 }).catch(() => undefined);
     }
-    await deleteAuthToken();
+    await clearAuthToken();
     await AsyncStorage.multiRemove(['userData', 'userId', LOGIN_TIMESTAMP_KEY]);
   } catch (error) {
     console.error('Logout error:', error?.message);
@@ -156,4 +166,4 @@ export const logoutUser = async () => {
   }
 };
 
-export { apiClient };
+export { apiClient, getAuthToken };

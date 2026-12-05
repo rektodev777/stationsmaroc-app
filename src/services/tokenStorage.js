@@ -1,65 +1,86 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SecureStore from 'expo-secure-store';
+import { Platform } from 'react-native';
 
-// Le jeton est stocké dans le Keychain (iOS) / Keystore (Android), jamais en clair.
 const TOKEN_KEY = 'userToken';
-const SECURE_OPTIONS = { keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY };
 
 let cachedToken;
 let pendingRead = null;
+let tokenGeneration = 0;
+let storageQueue = Promise.resolve();
+const readStoredToken = () => Platform.OS === 'web'
+    ? AsyncStorage.getItem(TOKEN_KEY)
+    : SecureStore.getItemAsync(TOKEN_KEY);
+const writeStoredToken = token => Platform.OS === 'web'
+    ? AsyncStorage.setItem(TOKEN_KEY, token)
+    : SecureStore.setItemAsync(TOKEN_KEY, token);
+const deleteStoredToken = () => Platform.OS === 'web'
+    ? AsyncStorage.removeItem(TOKEN_KEY)
+    : SecureStore.deleteItemAsync(TOKEN_KEY);
 
-const readToken = async () => {
-    let token = await SecureStore.getItemAsync(TOKEN_KEY, SECURE_OPTIONS);
-    if (token) return token;
-
-    // Migration des anciennes versions qui stockaient le jeton dans AsyncStorage.
-    const legacy = await AsyncStorage.getItem(TOKEN_KEY);
-    if (legacy) {
-        await SecureStore.setItemAsync(TOKEN_KEY, legacy, SECURE_OPTIONS);
-        await AsyncStorage.removeItem(TOKEN_KEY);
-        token = legacy;
-    }
-    return token || null;
+const enqueueStorageOperation = operation => {
+    const next = storageQueue.then(operation, operation);
+    storageQueue = next.catch(() => undefined);
+    return next;
 };
 
 export const getAuthToken = async () => {
     if (cachedToken !== undefined) return cachedToken;
+    if (pendingRead) return pendingRead;
 
-    if (!pendingRead) {
-        pendingRead = readToken()
-            .catch(() => null)
-            .then(token => {
-                cachedToken = token;
-                return token;
-            })
-            .finally(() => {
-                pendingRead = null;
-            });
+    const generation = tokenGeneration;
+    const read = (async () => {
+        let token = await readStoredToken();
+
+        if (!token && Platform.OS !== 'web') {
+            const legacyToken = await AsyncStorage.getItem(TOKEN_KEY);
+            if (legacyToken) {
+                token = legacyToken;
+                await enqueueStorageOperation(async () => {
+                    if (generation !== tokenGeneration) return;
+                    await writeStoredToken(legacyToken);
+                    await AsyncStorage.removeItem(TOKEN_KEY);
+                });
+            }
+        }
+
+        if (generation === tokenGeneration) {
+            cachedToken = token || null;
+        }
+        return generation === tokenGeneration ? cachedToken : (cachedToken ?? null);
+    })();
+
+    pendingRead = read;
+    try {
+        return await read;
+    } finally {
+        if (pendingRead === read) pendingRead = null;
     }
-
-    return pendingRead;
 };
 
-export const saveAuthToken = async token => {
-    await SecureStore.setItemAsync(TOKEN_KEY, token, SECURE_OPTIONS);
+export const setAuthToken = async token => {
+    const generation = ++tokenGeneration;
     cachedToken = token || null;
+    pendingRead = null;
+
+    await enqueueStorageOperation(async () => {
+        if (generation !== tokenGeneration) return;
+        if (token) {
+            await writeStoredToken(token);
+        } else {
+            await deleteStoredToken();
+        }
+        if (Platform.OS !== 'web') await AsyncStorage.removeItem(TOKEN_KEY);
+    });
 };
 
-export const deleteAuthToken = async () => {
+export const clearAuthToken = async () => {
+    const generation = ++tokenGeneration;
     cachedToken = null;
     pendingRead = null;
-    await Promise.all([
-        SecureStore.deleteItemAsync(TOKEN_KEY, SECURE_OPTIONS).catch(() => undefined),
-        AsyncStorage.removeItem(TOKEN_KEY).catch(() => undefined),
-    ]);
-};
-
-// Conservés pour compatibilité avec le code existant.
-export const cacheAuthToken = token => {
-    cachedToken = token || null;
-};
-
-export const clearAuthTokenCache = () => {
-    cachedToken = null;
-    pendingRead = null;
+    await enqueueStorageOperation(async () => {
+        if (generation !== tokenGeneration) return;
+        await deleteStoredToken();
+        if (Platform.OS !== 'web') await AsyncStorage.removeItem(TOKEN_KEY);
+    });
 };

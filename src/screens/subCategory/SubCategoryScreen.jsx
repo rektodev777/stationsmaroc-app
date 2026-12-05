@@ -12,12 +12,14 @@ import { useAuth } from '../../context/AuthContext';
 import { useAppTheme, scaleSize, scaleFont } from '../../theme/theme';
 import ListSkeleton from '../../components/ListSkeleton';
 import { BASE_URL } from '../../constants';
+import PartnerBadge from '../../components/PartnerBadge';
 
 const SubCategoryScreen = () => {
     const navigation = useNavigation();
     const route = useRoute();
     const { colors, isTablet } = useAppTheme();
     const { hasPermission } = useAuth();
+    const canViewAll = hasPermission('all');
 
     // 🔥 Permissions spécifiques
     const canCreate = hasPermission('subcategories.store') || hasPermission('all');
@@ -132,6 +134,7 @@ const SubCategoryScreen = () => {
                                 <Text style={s.tagTxt}>{item.category.name}</Text>
                             </View>
                         ) : null}
+                        {canViewAll && (item.partner?.name || item.category?.partner?.name) ? <PartnerBadge name={item.partner?.name || item.category.partner.name} /> : null}
                         <View style={[
                             s.tag,
                             { backgroundColor: item.active ? colors.successSoft ?? '#e6f9f0' : colors.dangerSoft },

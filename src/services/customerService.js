@@ -1,5 +1,5 @@
 import { apiClient } from './authService';
-import { getAuthToken } from './tokenStorage';
+import { getAuthToken } from './authService';
 import { API_ENDPOINT } from '../constants';
 
 const handleApiError = (error, defaultMessage) => {
@@ -85,6 +85,7 @@ const extractInvoiceError = async (response) => {
 export const generateInvoice = async (customerId, month, year) => {
     try {
         const token = await getAuthToken();
+        if (!token) throw new Error("Session expirée. Veuillez vous reconnecter.");
         const url = `${API_ENDPOINT}/customers/${customerId}/invoice?month=${month}&year=${year}`;
 
         const response = await fetch(url, {

@@ -12,11 +12,13 @@ import { useAppTheme, scaleSize, scaleFont } from '../../theme/theme';
 import ListSkeleton from '../../components/ListSkeleton';
 import { BASE_URL } from '../../constants';
 import AuthenticatedImage from '../../components/AuthenticatedImage';
+import PartnerBadge from '../../components/PartnerBadge';
 
 const CategoryScreen = () => {
     const navigation = useNavigation();
     const { colors } = useAppTheme();
     const { user: currentUser, hasPermission } = useAuth();
+    const canViewAll = hasPermission('all');
 
     // 🔥 Permissions spécifiques
     const canCreate = hasPermission('categories.create') || hasPermission('all');
@@ -126,6 +128,7 @@ const CategoryScreen = () => {
                             {isActive ? 'Actif' : 'Inactif'}
                         </Text>
                     </View>
+                    {canViewAll && item.partner?.name ? <PartnerBadge name={item.partner.name} /> : null}
                 </View>
 
                 {/* Chevron */}

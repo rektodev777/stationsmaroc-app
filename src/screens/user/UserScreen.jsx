@@ -10,6 +10,7 @@ import { getUsers, deleteUser } from '../../services/userService';
 import { useAuth } from '../../context/AuthContext';
 import { useAppTheme, scaleSize } from '../../theme/theme';
 import ListSkeleton from '../../components/ListSkeleton';
+import PartnerBadge from '../../components/PartnerBadge';
 
 const ROLE_COLORS = [
     '#7C3AED', '#DC2626', '#2563EB', '#059669',
@@ -34,6 +35,7 @@ const UserScreen = () => {
     const canView = hasPermission('users.show') || hasPermission('all');
     const canEdit = hasPermission('users.edit') || hasPermission('all');
     const canDelete = hasPermission('users.destroy') || hasPermission('all');
+    const canViewAll = hasPermission('all');
 
     const [users, setUsers] = useState([]);
     const [loading, setLoading] = useState(true);
@@ -134,6 +136,7 @@ const UserScreen = () => {
                     <View style={styles.nameRow}>
                         <Text style={styles.name} numberOfLines={1}>{item.name}</Text>
                     </View>
+                    {canViewAll && item.partner?.name ? <PartnerBadge name={item.partner.name} /> : null}
                     <View style={styles.metaRow}>
                         <Text style={styles.email} numberOfLines={1}>{item.email}</Text>
                         <View style={[styles.statusBadge, { backgroundColor: (isActive ? colors.success : colors.danger) + '14' }]}>

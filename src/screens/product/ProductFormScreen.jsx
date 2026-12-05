@@ -74,6 +74,7 @@ const ProductFormScreen = () => {
     const [modalVisible, setModalVisible] = useState(false);
     const [showSubCatPicker, setShowSubCatPicker] = useState(false);
     const [showBornePicker, setShowBornePicker] = useState(false);
+    const [borneSearch, setBorneSearch] = useState('');
     const [showPartnerPicker, setShowPartnerPicker] = useState(false);
 
     useEffect(() => {
@@ -104,9 +105,11 @@ const ProductFormScreen = () => {
         ? subCategories.filter(sc => sc.partner_id === form.partner_id)
         : subCategories;
 
-    const filteredBornes = canViewAll && form.partner_id
-        ? allBornes.filter(b => b.partner_id === form.partner_id)
-        : allBornes;
+    const filteredBornes = (canViewAll && form.partner_id
+        ? allBornes.filter(b => String(b.partner_id) === String(form.partner_id))
+        : allBornes)
+        .slice()
+        .sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'fr', { sensitivity: 'base', numeric: true }));
 
     useEffect(() => {
         if (!existing?.id || (existing?.name && existing?.sub_category_id)) return;
@@ -229,7 +232,9 @@ const ProductFormScreen = () => {
     const s = makeStyles(colors, scaleSize, scaleFont, isTablet);
 
     const selectedSub = subCategories.find(c => c.id?.toString() === form.sub_category_id?.toString());
-    const selectedBornes = allBornes.filter(b => form.bornes.includes(b.id));
+    const selectedBornes = allBornes.filter(b => form.bornes.some(id => String(id) === String(b.id)))
+        .sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'fr', { sensitivity: 'base', numeric: true }));
+    const visibleBornes = filteredBornes.filter(b => String(b.name || '').toLocaleLowerCase().includes(borneSearch.trim().toLocaleLowerCase()));
 
     // Valeurs booléennes pour l'affichage
     const isActive = toBoolean(form.active);
@@ -518,9 +523,27 @@ const ProductFormScreen = () => {
                                         </TouchableOpacity>
                                         {showBornePicker && (
                                             <View style={[s.dropdown, { backgroundColor: colors.card, borderColor: colors.border }]}>
+                                                <View style={s.borneSearchWrap}>
+                                                    <Ionicons name="search-outline" size={scaleSize(17)} color={colors.textMuted} />
+                                                    <TextInput
+                                                        value={borneSearch}
+                                                        onChangeText={setBorneSearch}
+                                                        placeholder="Rechercher une borne"
+                                                        placeholderTextColor={colors.textMuted}
+                                                        style={[s.borneSearchInput, { color: colors.text }]}
+                                                        autoCapitalize="none"
+                                                    />
+                                                    {borneSearch ? <TouchableOpacity onPress={() => setBorneSearch('')}><Ionicons name="close-circle" size={scaleSize(17)} color={colors.textMuted} /></TouchableOpacity> : null}
+                                                </View>
+                                                {selectedBornes.length > 0 ? (
+                                                    <TouchableOpacity style={s.clearBornesBtn} onPress={() => setField('bornes', [])}>
+                                                        <Ionicons name="close-circle-outline" size={scaleSize(15)} color={colors.danger} />
+                                                        <Text style={[s.clearBornesText, { color: colors.danger }]}>Tout désélectionner</Text>
+                                                    </TouchableOpacity>
+                                                ) : null}
                                                 <ScrollView style={{ maxHeight: scaleSize(200) }} nestedScrollEnabled>
-                                                    {(filteredBornes.length > 0 ? filteredBornes : allBornes).map(b => {
-                                                        const selected = form.bornes.includes(b.id);
+                                                    {visibleBornes.map(b => {
+                                                        const selected = form.bornes.some(id => String(id) === String(b.id));
                                                         return (
                                                             <TouchableOpacity
                                                                 key={b.id}
@@ -542,6 +565,7 @@ const ProductFormScreen = () => {
                                                             </TouchableOpacity>
                                                         );
                                                     })}
+                                                    {visibleBornes.length === 0 ? <Text style={[s.emptyBornesText, { color: colors.textMuted }]}>{filteredBornes.length ? 'Aucune borne trouvée' : 'Aucune borne disponible pour ce partenaire'}</Text> : null}
                                                 </ScrollView>
                                             </View>
                                         )}
@@ -609,6 +633,11 @@ const makeStyles = (colors, scaleSize, scaleFont, isTablet) => StyleSheet.create
         borderRadius: scaleSize(12), borderWidth: 1,
         marginBottom: scaleSize(14), overflow: 'hidden',
     },
+    borneSearchWrap: { flexDirection: 'row', alignItems: 'center', gap: scaleSize(8), paddingHorizontal: scaleSize(12), borderBottomWidth: 1, borderBottomColor: colors.border },
+    borneSearchInput: { flex: 1, minHeight: scaleSize(44), fontSize: scaleFont(13), paddingVertical: 0 },
+    clearBornesBtn: { flexDirection: 'row', alignItems: 'center', gap: scaleSize(6), alignSelf: 'flex-start', paddingHorizontal: scaleSize(12), paddingVertical: scaleSize(8) },
+    clearBornesText: { fontSize: scaleFont(12), fontWeight: '700' },
+    emptyBornesText: { textAlign: 'center', padding: scaleSize(14), fontSize: scaleFont(12) },
     dropdownItem: {
         flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
         paddingHorizontal: scaleSize(16), paddingVertical: scaleSize(12),
