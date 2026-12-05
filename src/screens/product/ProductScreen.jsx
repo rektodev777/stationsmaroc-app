@@ -13,6 +13,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useAppTheme, scaleSize, scaleFont } from '../../theme/theme';
 import ListSkeleton from '../../components/ListSkeleton';
 import { BASE_URL } from '../../constants';
+import PartnerBadge from '../../components/PartnerBadge';
 
 const formatCurrency = value => Number.parseFloat(value || 0).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
 
@@ -20,6 +21,7 @@ const ProductScreen = () => {
     const navigation = useNavigation();
     const { colors, isTablet } = useAppTheme();
     const { hasPermission } = useAuth();
+    const canViewAll = hasPermission('all');
 
     // 🔥 Permissions spécifiques
     const canCreate = hasPermission('products.create') || hasPermission('all');
@@ -132,6 +134,7 @@ const ProductScreen = () => {
                                 <Text style={s.tagTxt}>{item.sub_category.name}</Text>
                             </View>
                         ) : null}
+                        {canViewAll && item.partner?.name ? <PartnerBadge name={item.partner.name} /> : null}
 
                         <Text style={[s.price, { color: colors.textMuted }]}>
                             {formatCurrency(item.sale_price || item.price)} MAD
@@ -157,7 +160,7 @@ const ProductScreen = () => {
                 <Ionicons name="chevron-forward" size={scaleSize(16)} color={colors.textMuted} />
             </TouchableOpacity>
         );
-    }, [canView, colors, openOptions, s]);
+    }, [canView, canViewAll, colors, openOptions, s]);
 
     return (
         <ListScreenLayout title="Produits" style={s.container}>

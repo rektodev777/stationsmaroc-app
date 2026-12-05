@@ -10,6 +10,7 @@ import { getRoles, deleteRole } from '../../services/roleService';
 import { useAuth } from '../../context/AuthContext';
 import { useAppTheme, scaleSize } from '../../theme/theme';
 import ListSkeleton from '../../components/ListSkeleton';
+import PartnerBadge from '../../components/PartnerBadge';
 
 const ROLE_COLORS = ['#7C3AED', '#DC2626', '#2563EB', '#059669', '#D97706', '#0891B2', '#DB2777', '#65A30D'];
 
@@ -29,6 +30,7 @@ const RoleScreen = () => {
     const canView = hasPermission('roles.show') || hasPermission('all');
     const canEdit = hasPermission('roles.edit') || hasPermission('all');
     const canDelete = hasPermission('roles.destroy') || hasPermission('all');
+    const canViewAll = hasPermission('all');
 
     const [roles, setRoles] = useState([]);
     const [loading, setLoading] = useState(true);
@@ -109,6 +111,7 @@ const RoleScreen = () => {
                 </View>
                 <View style={styles.info}>
                     <Text style={styles.name} numberOfLines={1}>{item.name}</Text>
+                    {canViewAll && item.partner?.name ? <PartnerBadge name={item.partner.name} /> : null}
                     {item.description ? (
                         <Text style={styles.desc} numberOfLines={1}>{item.description}</Text>
                     ) : null}

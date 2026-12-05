@@ -1,11 +1,12 @@
 import axios from 'axios';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { API_ENDPOINT } from '../constants';
-import { cacheAuthToken, clearAuthTokenCache, getAuthToken } from './tokenStorage';
+import { clearAuthToken, getAuthToken, setAuthToken } from './tokenStorage';
 
 const AUTH_TIMEOUT = 15000;
 const SESSION_DURATION = 30 * 60 * 1000; // 30 min en ms
 const LOGIN_TIMESTAMP_KEY = 'loginTimestamp';
+let authRequestVersion = 0;
 
 const apiClient = axios.create({
   baseURL: API_ENDPOINT,
@@ -42,6 +43,7 @@ export const setupResponseInterceptors = (navigation) => {
 };
 
 export const loginUser = async (email, password) => {
+  const requestVersion = ++authRequestVersion;
   try {
     if (!email || !password) {
       throw new Error('Email et mot de passe sont requis');
@@ -59,16 +61,21 @@ export const loginUser = async (email, password) => {
     }
 
     const { token, user } = response.data;
+    if (requestVersion !== authRequestVersion) {
+      throw new Error('Cette tentative de connexion a été annulée.');
+    }
 
     const now = Date.now().toString();
     await AsyncStorage.multiSet([
-      ['userToken', token],
       ['userData', JSON.stringify(user)],
       ['userId', user.id.toString()],
       [LOGIN_TIMESTAMP_KEY, now]
     ]);
 
-    cacheAuthToken(token);
+    if (requestVersion !== authRequestVersion) {
+      throw new Error('Cette tentative de connexion a été annulée.');
+    }
+    await setAuthToken(token);
     return { token, user };
 
   } catch (error) {
@@ -119,13 +126,14 @@ export const getCurrentUser = async () => {
 };
 
 export const logoutUser = async () => {
+  authRequestVersion += 1;
   try {
-    clearAuthTokenCache();
-    await AsyncStorage.multiRemove(['userToken', 'userData', 'userId', LOGIN_TIMESTAMP_KEY]);
+    await clearAuthToken();
+    await AsyncStorage.multiRemove(['userData', 'userId', LOGIN_TIMESTAMP_KEY]);
   } catch (error) {
     console.error('Logout error:', error);
     throw error;
   }
 };
 
-export { apiClient };
+export { apiClient, getAuthToken };

@@ -125,6 +125,9 @@ const createSaleFormData = (data) => {
 
     formData.append('nbVentesTPE', String(data.nbVentesTPE));
     formData.append('total', String(data.total));
+    formData.append('carte_station', String(data.carteStation ?? 0));
+    formData.append('paiement_tpe', String(data.paiementTPE ?? 0));
+    formData.append('carte_taqati', String(data.carteTaqati ?? 0));
     formData.append('nbCredits', String(data.nbCredits));
 
     if (Array.isArray(data.tpeAttachments)) {

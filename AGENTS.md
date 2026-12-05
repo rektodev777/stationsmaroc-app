@@ -83,6 +83,13 @@ Adapter les formulaires React Native pour correspondre aux formulaires Laravel a
 - `subcategories` → FormData avec `partner_id`
 - `roles` → JSON avec `partner_id`, `permissions` (tableau d'IDs)
 
-## Remaining
-- Vérifier les écrans index (listes) pour afficher le partenaire
-- Vérifier le formulaire stock/inventory
+## Checklist vérifié
+- [x] Afficher le partenaire dans les listes multi-partenaires concernées, pour les comptes autorisés.
+- [x] Aligner l'inventaire mobile sur l'API des bornes et leurs volumes en litres.
+- [x] Sécuriser le stockage natif du jeton et protéger les transitions rapides connexion/déconnexion.
+- [x] Vérifier le typage TypeScript et générer les bundles Expo Android et iOS.
+
+## À poursuivre
+- [ ] Connecter les listes mobiles à la pagination serveur; la virtualisation seule ne limite pas les données chargées depuis l'API.
+- [ ] Tester sur appareil/émulateur les transitions rapides d'authentification, les listes d'inventaire et les parcours de vente.
+- [ ] Vérifier les actions de modification/suppression super-admin sur les données appartenant à un autre partenaire; seul le périmètre des listes API a été ajusté pour plusieurs modules.
