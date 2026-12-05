@@ -1,7 +1,7 @@
 import axios from 'axios';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { API_ENDPOINT } from '../constants';
-import { cacheAuthToken, clearAuthTokenCache, getAuthToken } from './tokenStorage';
+import { deleteAuthToken, getAuthToken, saveAuthToken } from './tokenStorage';
 
 const AUTH_TIMEOUT = 15000;
 const SESSION_DURATION = 30 * 60 * 1000; // 30 min en ms
@@ -28,18 +28,40 @@ apiClient.interceptors.request.use(
   (error) => Promise.reject(error)
 );
 
-export const setupResponseInterceptors = (navigation) => {
-  apiClient.interceptors.response.use(
-    (response) => response,
-    async (error) => {
-      if (error.response?.status === 401) {
-        await logoutUser();
-        navigation.navigate('Login');
-      }
-      return Promise.reject(error);
-    }
-  );
+// --- Gestion globale de la session -------------------------------------------
+// AuthContext enregistre ces callbacks : un 401 déconnecte l'utilisateur partout,
+// et chaque réponse réussie prolonge la session (expiration après inactivité).
+let onUnauthorized = null;
+let onActivity = null;
+let lastActivityWrite = 0;
+const AUTH_ROUTES = ['/login', '/logout'];
+
+export const setSessionHandlers = ({ unauthorized, activity } = {}) => {
+  onUnauthorized = unauthorized || null;
+  onActivity = activity || null;
 };
+
+export const touchSession = async () => {
+  const now = Date.now();
+  if (now - lastActivityWrite < 60 * 1000) return;
+  lastActivityWrite = now;
+  await AsyncStorage.setItem(LOGIN_TIMESTAMP_KEY, now.toString()).catch(() => undefined);
+  onActivity?.();
+};
+
+apiClient.interceptors.response.use(
+  (response) => {
+    if (!AUTH_ROUTES.some(r => response.config?.url?.endsWith(r))) touchSession();
+    return response;
+  },
+  async (error) => {
+    const url = error.config?.url || '';
+    if (error.response?.status === 401 && !AUTH_ROUTES.some(r => url.endsWith(r))) {
+      onUnauthorized?.();
+    }
+    return Promise.reject(error);
+  }
+);
 
 export const loginUser = async (email, password) => {
   try {
@@ -61,14 +83,13 @@ export const loginUser = async (email, password) => {
     const { token, user } = response.data;
 
     const now = Date.now().toString();
+    await saveAuthToken(token);
     await AsyncStorage.multiSet([
-      ['userToken', token],
       ['userData', JSON.stringify(user)],
-      ['userId', user.id.toString()],
+      ['userId', String(user.id ?? '')],
       [LOGIN_TIMESTAMP_KEY, now]
     ]);
-
-    cacheAuthToken(token);
+    lastActivityWrite = Date.now();
     return { token, user };
 
   } catch (error) {
@@ -113,17 +134,22 @@ export const getCurrentUser = async () => {
     const userData = await AsyncStorage.getItem('userData');
     return userData ? JSON.parse(userData) : null;
   } catch (error) {
-    console.error('Error getting current user:', error);
+    console.error('Error getting current user:', error?.message);
     return null;
   }
 };
 
 export const logoutUser = async () => {
   try {
-    clearAuthTokenCache();
-    await AsyncStorage.multiRemove(['userToken', 'userData', 'userId', LOGIN_TIMESTAMP_KEY]);
+    // Révoque le jeton côté serveur (au mieux) avant d'effacer les données locales.
+    const token = await getAuthToken();
+    if (token) {
+      await apiClient.post('/logout', null, { timeout: 5000 }).catch(() => undefined);
+    }
+    await deleteAuthToken();
+    await AsyncStorage.multiRemove(['userData', 'userId', LOGIN_TIMESTAMP_KEY]);
   } catch (error) {
-    console.error('Logout error:', error);
+    console.error('Logout error:', error?.message);
     throw error;
   }
 };

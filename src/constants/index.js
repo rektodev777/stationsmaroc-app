@@ -2,6 +2,9 @@ export const API_ENDPOINT = 'https://stationsmaroc.com/api/v2';
 
 export const BASE_URL = API_ENDPOINT.replace('/api/v2', '');
 
+// Page à publier sur le site avant la soumission App Store (voir PRIVACY_POLICY.md).
+export const PRIVACY_POLICY_URL = 'https://stationsmaroc.com/politique-de-confidentialite';
+
 export const TRANSACTION_NATURES = [
     { value: 'achat', label: 'Achat' },
     { value: 'vente', label: 'Vente' },

@@ -2,13 +2,13 @@ import React, { useState, useCallback, useRef } from 'react';
 import {
     View, Text, TextInput, TouchableOpacity, ActivityIndicator,
     StatusBar, Keyboard, StyleSheet, Animated,
-    KeyboardAvoidingView, Platform, ScrollView, Image, useWindowDimensions,
+    KeyboardAvoidingView, Platform, ScrollView, Image, useWindowDimensions, Linking,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAppTheme } from '../../theme/theme';
 import { useAuth } from '../../context/AuthContext';
-import { img } from '../../constants';
+import { img, PRIVACY_POLICY_URL } from '../../constants';
 import { useTranslation } from 'react-i18next';
 
 const LoginScreen = () => {
@@ -180,6 +180,13 @@ const LoginScreen = () => {
                                 <Ionicons name="shield-checkmark-outline" size={scaleSize(15)} color={colors.textMuted} />
                                 <Text style={s.footerText}>{t('Accès réservé aux utilisateurs autorisés')}</Text>
                             </View>
+                            <Text
+                                style={[s.copyright, { textDecorationLine: 'underline' }]}
+                                onPress={() => Linking.openURL(PRIVACY_POLICY_URL).catch(() => undefined)}
+                                accessibilityRole="link"
+                            >
+                                {t('Politique de confidentialité')}
+                            </Text>
                             <Text style={s.copyright}>© {new Date().getFullYear()} Stations Maroc</Text>
                         </View>
                     </View>
