@@ -10,11 +10,13 @@ import { getSuppliers, deleteSupplier } from '../../services/supplierService';
 import { useAuth } from '../../context/AuthContext';
 import { useAppTheme, scaleSize, scaleFont } from '../../theme/theme';
 import ListSkeleton from '../../components/ListSkeleton';
+import PartnerBadge from '../../components/PartnerBadge';
 
 const SupplierScreen = () => {
     const navigation = useNavigation();
     const { colors, isTablet } = useAppTheme();
     const { hasPermission } = useAuth();
+    const canViewAll = hasPermission('all');
 
     // 🔥 Permissions spécifiques
     const canCreate = hasPermission('suppliers.create') || hasPermission('all');
@@ -102,6 +104,7 @@ const SupplierScreen = () => {
                 {/* Info */}
                 <View style={s.info}>
                     <Text style={s.name} numberOfLines={1}>{item.name}</Text>
+                    {canViewAll && item.partner?.name ? <PartnerBadge name={item.partner.name} /> : null}
                     <View style={s.tagRow}>
                         {item.phone ? (
                             <View style={s.tag}>

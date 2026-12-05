@@ -31,6 +31,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const [user, setUser] = useState<User>(null);
   const [loading, setLoading] = useState(true);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const authRevision = useRef(0);
 
   const getUserRoles = useCallback((u: User): string[] => {
     if (!u?.roles) return [];
@@ -48,15 +49,19 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   };
 
   const logout = useCallback(async () => {
+    const revision = ++authRevision.current;
     clearExpiryTimer();
-    await doLogout();
     setUser(null);
     setIsAuthenticated(false);
+    await doLogout();
+    if (authRevision.current === revision) setLoading(false);
   }, []);
 
   const scheduleExpiryFromStorage = useCallback(async () => {
+    const revision = authRevision.current;
     clearExpiryTimer();
     const raw = await AsyncStorage.getItem('loginTimestamp');
+    if (revision !== authRevision.current) return;
     if (!raw) return;
     const loginTimestamp = parseInt(raw, 10);
     const remaining = SESSION_DURATION - (Date.now() - loginTimestamp);
@@ -64,17 +69,20 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       logout();
     } else {
       expiryTimer.current = setTimeout(() => {
-        logout();
+        if (revision === authRevision.current) logout();
       }, remaining);
     }
   }, [logout]);
 
   useEffect(() => {
     const init = async () => {
+      const revision = authRevision.current;
       try {
         const loggedIn = await isLoggedIn();
+        if (revision !== authRevision.current) return;
         if (loggedIn) {
           const u = await getCurrentUser();
+          if (revision !== authRevision.current) return;
           setUser(u);
           setIsAuthenticated(true);
           scheduleExpiryFromStorage();
@@ -82,7 +90,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       } catch (e) {
         console.error('Auth init error:', e);
       } finally {
-        setLoading(false);
+        if (revision === authRevision.current) setLoading(false);
       }
     };
     init();
@@ -100,16 +108,22 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   }, [scheduleExpiryFromStorage]);
 
   const login = useCallback(async (email: string, password: string) => {
+    const revision = ++authRevision.current;
     const result = await loginUser(email, password);
+    if (revision !== authRevision.current) {
+      throw new Error('Cette tentative de connexion a été annulée.');
+    }
     setUser(result.user);
     setIsAuthenticated(true);
+    setLoading(false);
     scheduleExpiryFromStorage();
     return result;
   }, [scheduleExpiryFromStorage]);
 
   const refreshUser = useCallback(async () => {
+    const revision = authRevision.current;
     const u = await getCurrentUser();
-    setUser(u);
+    if (revision === authRevision.current) setUser(u);
   }, []);
 
   const hasRole = useCallback((...roles: string[]) => {

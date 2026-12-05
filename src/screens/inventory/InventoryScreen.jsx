@@ -7,6 +7,7 @@ import { getInventories, updateInventory } from '../../services/inventoryService
 import { useAppTheme, scaleSize, scaleFont } from '../../theme/theme';
 import { useAuth } from '../../context/AuthContext';
 import ListSkeleton from '../../components/ListSkeleton';
+import PartnerBadge from '../../components/PartnerBadge';
 
 const QTY_ADJUSTMENTS = [1, 5, 10, 50];
 
@@ -23,12 +24,13 @@ const InventoryScreen = () => {
     const scrollY = useRef(new Animated.Value(0)).current;
 
     const canEdit = hasPermission('inventories');
+    const canViewAll = hasPermission('all');
 
     const fetchData = useCallback(async () => {
         try {
             setLoading(true);
             const data = await getInventories();
-            const list = data || [];
+            const list = (data || []).slice().sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'fr', { sensitivity: 'base', numeric: true }));
             setInventories(list);
         } catch (e) { Alert.alert('Erreur', e.message || 'Impossible de charger les inventaires'); }
         finally { setLoading(false); setRefreshing(false); }
@@ -39,20 +41,20 @@ const InventoryScreen = () => {
     const filtered = useMemo(() => {
         const q = searchText.trim().toLowerCase();
         return q ? inventories.filter(i =>
-            (i.product?.name || '').toLowerCase().includes(q) ||
-            (i.location || '').toLowerCase().includes(q)
+            (i.name || '').toLowerCase().includes(q) ||
+            (i.partner?.name || '').toLowerCase().includes(q)
         ) : inventories;
     }, [inventories, searchText]);
     const handleSearch = setSearchText;
 
     const handleUpdate = async (item, delta) => {
-        const newQty = (item.quantity || 0) + delta;
+        const newQty = (Number(item.litre) || 0) + delta;
         if (newQty < 0) return;
         setUpdatingId(item.id);
         try {
-            await updateInventory(item.id, { quantity: newQty });
+            await updateInventory(item.id, { litre: newQty });
             const updated = inventories.map(i =>
-                i.id === item.id ? { ...i, quantity: newQty } : i
+                i.id === item.id ? { ...i, litre: String(newQty) } : i
             );
             setInventories(updated);
         } catch (e) {
@@ -64,20 +66,18 @@ const InventoryScreen = () => {
 
     const s = makeStyles(colors, scaleSize, scaleFont, isTablet);
 
-    const qtyColor = (qty, minQty) => {
+    const qtyColor = (qty) => {
         if (qty <= 0)  return { bg: colors.dangerSoft, txt: colors.danger };
-        if (qty < minQty) return { bg: colors.warningSoft ?? '#fff8e1', txt: colors.warning };
         return { bg: colors.successSoft ?? '#e6f9f0', txt: colors.success };
     };
 
-    const needsRestock = (item) => (item.quantity ?? 0) < (item.min_quantity ?? 0);
+    const needsRestock = (item) => Number(item.litre ?? 0) <= 0;
 
     const renderItem = ({ item }) => {
-        const name = item.product?.name || 'Produit sans nom';
+        const name = item.name || 'Borne sans nom';
         const initials = name.charAt(0).toUpperCase();
-        const qty = item.quantity ?? 0;
-        const minQty = item.min_quantity ?? 0;
-        const { bg, txt } = qtyColor(qty, minQty);
+        const qty = Number(item.litre ?? 0);
+        const { bg, txt } = qtyColor(qty);
         const isLow = needsRestock(item);
         const isUpdating = updatingId === item.id;
 
@@ -90,22 +90,11 @@ const InventoryScreen = () => {
                 <View style={s.info}>
                     <Text style={s.name} numberOfLines={1}>{name}</Text>
                     <View style={s.tagRow}>
-                        {item.location ? (
-                            <View style={s.tag}>
-                                <Ionicons name="location-outline" size={scaleSize(11)} color={colors.textMuted} />
-                                <Text style={s.tagTxt}>{item.location}</Text>
-                            </View>
-                        ) : null}
+                        {canViewAll && item.partner?.name ? <PartnerBadge name={item.partner.name} /> : null}
                         <View style={[s.tag, { backgroundColor: bg }]}>
-                            <Ionicons name="cube-outline" size={scaleSize(11)} color={txt} />
-                            <Text style={[s.tagTxt, { color: txt }]}>Qté: {qty}</Text>
+                            <Ionicons name="speedometer-outline" size={scaleSize(11)} color={txt} />
+                            <Text style={[s.tagTxt, { color: txt }]}>{qty.toLocaleString('fr-FR')} L</Text>
                         </View>
-                        {minQty > 0 && (
-                            <View style={[s.tag, { backgroundColor: colors.primarySoft }]}>
-                                <MaterialCommunityIcons name="alert-outline" size={scaleSize(11)} color={colors.primary} />
-                                <Text style={[s.tagTxt, { color: colors.primary }]}>Min: {minQty}</Text>
-                            </View>
-                        )}
                     </View>
                     {isLow && (
                         <View style={s.alertRow}>
@@ -135,7 +124,7 @@ const InventoryScreen = () => {
                                         onPress={() => handleUpdate(item, adj)}
                                         disabled={isUpdating}
                                     >
-                                        <Text style={[s.qtyPresetTxt, { color: colors.primary }]}>+{adj}</Text>
+                                        <Text style={[s.qtyPresetTxt, { color: colors.primary }]}>+{adj} L</Text>
                                     </TouchableOpacity>
                                 ))}
                             </View>
@@ -155,12 +144,12 @@ const InventoryScreen = () => {
                 <View style={[s.statChip, { backgroundColor: colors.primarySoft }]}>
                     <MaterialCommunityIcons name="clipboard-list" size={scaleSize(14)} color={colors.primary} />
                     <Text style={[s.statNum, { color: colors.primary }]}>{inventories.length}</Text>
-                    <Text style={s.statLabel}>Total articles</Text>
+                    <Text style={s.statLabel}>Total bornes</Text>
                 </View>
                 <View style={[s.statChip, { backgroundColor: restockCount > 0 ? colors.warningSoft : colors.successSoft }]}>
                     <MaterialCommunityIcons name="bell-ring-outline" size={scaleSize(14)} color={restockCount > 0 ? colors.warning : colors.success} />
                     <Text style={[s.statNum, { color: restockCount > 0 ? colors.warning : colors.success }]}>{restockCount}</Text>
-                    <Text style={s.statLabel}>À réapprovisionner</Text>
+                    <Text style={s.statLabel}>Compteurs à zéro</Text>
                 </View>
                 {filtered.length !== inventories.length && (
                     <View style={[s.statChip, { backgroundColor: colors.primarySoft }]}>
@@ -212,8 +201,8 @@ const InventoryScreen = () => {
                             <View style={[s.emptyIcon, { backgroundColor: colors.primarySoft }]}>
                                 <MaterialCommunityIcons name="clipboard-remove-outline" size={scaleSize(34)} color={colors.primary} />
                             </View>
-                            <Text style={s.emptyTitle}>{searchText ? 'Aucun résultat' : 'Aucun inventaire'}</Text>
-                            <Text style={s.emptySub}>{searchText ? 'Essayez un autre terme' : 'Aucun article en inventaire'}</Text>
+                            <Text style={s.emptyTitle}>{searchText ? 'Aucun résultat' : 'Aucune borne'}</Text>
+                            <Text style={s.emptySub}>{searchText ? 'Essayez un autre terme' : 'Aucune borne à afficher'}</Text>
                         </View>
                     )}
                     contentContainerStyle={[

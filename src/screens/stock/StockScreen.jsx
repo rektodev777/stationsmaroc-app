@@ -5,11 +5,15 @@ import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import ListScreenLayout from '../../components/layout/ListScreenLayout';
 import { getStocks } from '../../services/stockService';
 import { useAppTheme, scaleSize, scaleFont } from '../../theme/theme';
+import { useAuth } from '../../context/AuthContext';
 import ListSkeleton from '../../components/ListSkeleton';
+import PartnerBadge from '../../components/PartnerBadge';
 
 const StockScreen = () => {
     const navigation = useNavigation();
     const { colors, isTablet } = useAppTheme();
+    const { hasPermission } = useAuth();
+    const canViewAll = hasPermission('all');
 
     const [stocks,     setStocks]     = useState([]);
     const [loading,    setLoading]    = useState(true);
@@ -33,7 +37,8 @@ const StockScreen = () => {
         const q = searchText.trim().toLowerCase();
         return q ? stocks.filter(s =>
             (s.product?.name || '').toLowerCase().includes(q) ||
-            (s.location || '').toLowerCase().includes(q)
+            (s.location || '').toLowerCase().includes(q) ||
+            (s.product?.partner?.name || '').toLowerCase().includes(q)
         ) : stocks;
     }, [stocks, searchText]);
     const handleSearch = setSearchText;
@@ -70,6 +75,7 @@ const StockScreen = () => {
                                 <Text style={s.tagTxt}>{item.location}</Text>
                             </View>
                         ) : null}
+                        {canViewAll && item.product?.partner?.name ? <PartnerBadge name={item.product.partner.name} /> : null}
                         <View style={[s.tag, { backgroundColor: bg }]}>
                             <Ionicons name="cube-outline" size={scaleSize(11)} color={txt} />
                             <Text style={[s.tagTxt, { color: txt }]}>Qté: {qty}</Text>

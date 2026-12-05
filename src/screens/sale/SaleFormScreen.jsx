@@ -54,12 +54,15 @@ const SaleFormScreen = () => {
     const [selectedUserIds, setSelectedUserIds] = useState([]);
     const [productData, setProductData] = useState({});
     const [nbVentesTPE, setNbVentesTPE] = useState('');
-    const [totalTPE, setTotalTPE] = useState('');
+    const [carteStation, setCarteStation] = useState('');
+    const [paiementTPE, setPaiementTPE] = useState('');
+    const [carteTaqati, setCarteTaqati] = useState('');
     const [tpeAttachments, setTpeAttachments] = useState([]);
     const [credits, setCredits] = useState([]);
     const [errors, setErrors] = useState({});
     const [imageModal, setImageModal] = useState(null);
     const [activeProductIdx, setActiveProductIdx] = useState(0);
+    const [userSearch, setUserSearch] = useState('');
     const [openClientDropdown, setOpenClientDropdown] = useState(null);
     const [attachmentPreview, setAttachmentPreview] = useState(null);
     const [messageModal, setMessageModal] = useState({ visible: false, title: '', message: '', type: 'error' });
@@ -153,6 +156,8 @@ const SaleFormScreen = () => {
         const n = Number(normalized);
         return Number.isFinite(n) ? n : null;
     };
+
+    const totalTPE = (parseNumber(carteStation) || 0) + (parseNumber(paiementTPE) || 0) + (parseNumber(carteTaqati) || 0);
 
     const getBorneBefore = (borne) => historicalCounters.current[borne?.id] ?? parseNumber(borne?.litre) ?? 0;
 
@@ -322,7 +327,10 @@ const SaleFormScreen = () => {
         setProductData(nextProductData);
 
         setNbVentesTPE(tpe?.nombre_vente_tpe != null ? String(tpe.nombre_vente_tpe) : '');
-        setTotalTPE(tpe?.total != null ? String(tpe.total) : '');
+        const breakdownExists = tpe?.carte_station != null || tpe?.paiement_tpe != null || tpe?.carte_taqati != null;
+        setCarteStation(String(tpe?.carte_station ?? 0));
+        setPaiementTPE(String(tpe?.paiement_tpe ?? (breakdownExists ? 0 : tpe?.total ?? 0)));
+        setCarteTaqati(String(tpe?.carte_taqati ?? 0));
         setTpeAttachments((tpe?.images || []).map((img, idx) => ({
             name: `Pièce TPE ${idx + 1}`,
             existingImage: img.image,
@@ -376,8 +384,9 @@ const SaleFormScreen = () => {
             case 2:
                 const tpe = parseInt(nbVentesTPE) || 0;
                 if (tpe < 0) e.nbVentesTPE = 'Nombre invalide';
-                if (parseFloat(totalTPE) < 0) e.totalTPE = 'Montant invalide';
-                if (tpe > 0 && !totalTPE) e.totalTPE = 'Montant TPE requis';
+                if ([carteStation, paiementTPE, carteTaqati].some(value => value !== '' && parseNumber(value) === null)) e.totalTPE = 'Montants invalides';
+                if ([carteStation, paiementTPE, carteTaqati].some(value => (parseNumber(value) ?? 0) < 0)) e.totalTPE = 'Montant invalide';
+                if (tpe > 0 && totalTPE <= 0) e.totalTPE = 'Montant TPE requis';
                 break;
             case 3:
                 credits.forEach((c, i) => {
@@ -465,7 +474,10 @@ const SaleFormScreen = () => {
                 dateDebut, dateFin,
                 userIds: selectedUserIds,
                 nbVentesTPE: parseInt(nbVentesTPE) || 0,
-                total: parseNumber(totalTPE) || 0,
+                total: totalTPE,
+                carteStation: parseNumber(carteStation) || 0,
+                paiementTPE: parseNumber(paiementTPE) || 0,
+                carteTaqati: parseNumber(carteTaqati) || 0,
                 tpeAttachments,
                 nbCredits: credits.length,
                 credits: credits.map(c => ({
@@ -590,7 +602,7 @@ const SaleFormScreen = () => {
                             <Text style={s.readOnlyHintText}>Lecture seule</Text>
                         </View>
 
-                        {users.filter(u => selectedUserIds.includes(u.id)).map(u => (
+                        {users.filter(u => selectedUserIds.includes(u.id)).sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'fr', { sensitivity: 'base' })).map(u => (
                             <View key={u.id} style={s.readOnlyUserRow}>
                                 <View style={s.readOnlyAvatar}>
                                     <Text style={s.readOnlyAvatarText}>{(u.name || 'P').charAt(0).toUpperCase()}</Text>
@@ -606,7 +618,13 @@ const SaleFormScreen = () => {
                 ) : (
                     <>
                         <FormLabel label="Sélectionner les pompistes *" error={errors.users} />
-                        {users.map(u => {
+                        <View style={s.userSearchWrap}>
+                            <Ionicons name="search-outline" size={scaleSize(17)} color={colors.textMuted} />
+                            <TextInput value={userSearch} onChangeText={setUserSearch} placeholder="Rechercher un pompiste" placeholderTextColor={colors.textMuted} style={s.userSearchInput} />
+                            {userSearch ? <TouchableOpacity onPress={() => setUserSearch('')}><Ionicons name="close-circle" size={scaleSize(17)} color={colors.textMuted} /></TouchableOpacity> : null}
+                        </View>
+                        {users.filter(u => String(u.name || '').toLocaleLowerCase().includes(userSearch.trim().toLocaleLowerCase()))
+                            .sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'fr', { sensitivity: 'base' })).map(u => {
                             const sel = selectedUserIds.includes(u.id);
                             return (
                                 <TouchableOpacity key={u.id} style={[s.checkRow, sel && s.checkRowSel]} onPress={() => toggleUser(u.id)} activeOpacity={0.7}>
@@ -629,11 +647,45 @@ const SaleFormScreen = () => {
     /* ── Step 1: Products ────────────────────────────────── */
     const renderProducts = () => {
         const visibleProducts = isView
-            ? allProducts.filter(p => productData[p.id])
+            ? allProducts.filter(p => productData[p.id]).sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'fr', { sensitivity: 'base', numeric: true }))
             : allProducts.filter(p => p.active !== false && p.active !== 0);
-        const safeProductIdx = Math.min(activeProductIdx, Math.max(visibleProducts.length - 1, 0));
-        const prodProgress = visibleProducts.length > 0 ? ((safeProductIdx + 1) / visibleProducts.length) * 100 : 0;
-        const activeProduct = visibleProducts[safeProductIdx];
+        const getCategoryName = product => product.category?.name || product.category_name || product.sub_category?.category?.name || product.subCategory?.category?.name || product.sub_category?.name || product.subCategory?.name || 'Autres produits';
+        const isConfigurable = product => {
+            const value = product?.configurable;
+            return value == null
+                ? [true, 1, '1', 'true'].includes(product?.borne_active)
+                : [true, 1, '1', 'true'].includes(value);
+        };
+        const productTabs = isView
+            ? [
+                ...visibleProducts.filter(isConfigurable).map(product => ({ key: `product-${product.id}`, label: product.name, products: [product] })),
+                ...Array.from(visibleProducts.filter(product => !isConfigurable(product)).reduce((groups, product) => {
+                    const label = getCategoryName(product);
+                    if (!groups.has(label)) groups.set(label, []);
+                    groups.get(label).push(product);
+                    return groups;
+                }, new Map()).entries()).map(([label, products]) => ({ key: `category-${label}`, label, products })),
+            ].sort((a, b) => String(a.label).localeCompare(String(b.label), 'fr', { sensitivity: 'base', numeric: true }))
+            : visibleProducts.map(product => ({ key: `product-${product.id}`, label: product.name, products: [product] }));
+        const safeProductIdx = Math.min(activeProductIdx, Math.max(productTabs.length - 1, 0));
+        const activeTab = productTabs[safeProductIdx];
+        const activeProducts = activeTab?.products || [];
+        const activeProduct = activeProducts[0];
+        const getProductAmount = product => {
+            const data = productData[product.id] || {};
+            const quantity = parseNumber(data.quantity) || 0;
+            const unitPrice = Number(data.price ?? product.sale_price) || 0;
+            const counterAmount = Object.entries(data.bornes || {}).reduce((sum, [borneId, borneData]) => {
+                const borne = bornes.find(item => String(item.id) === String(borneId));
+                return sum + soldLitres(borneId, borneData) * (Number(borneData.price ?? unitPrice) || 0);
+            }, 0);
+            return quantity * unitPrice + counterAmount;
+        };
+        const allSalesAmount = visibleProducts.reduce((sum, product) => sum + getProductAmount(product), 0);
+        const activeSalesAmount = activeProducts.reduce((sum, product) => sum + getProductAmount(product), 0);
+        const prodProgress = isView
+            ? (allSalesAmount > 0 ? Math.min(100, (activeSalesAmount / allSalesAmount) * 100) : 0)
+            : (productTabs.length > 0 ? ((safeProductIdx + 1) / productTabs.length) * 100 : 0);
         const activeProductImageUrl = getAttachmentUrl(activeProduct?.image);
         const pd = activeProduct ? (productData[activeProduct.id] || {}) : {};
         const relatedBornes = getProductBornes(activeProduct);
@@ -662,25 +714,75 @@ const SaleFormScreen = () => {
                         </View>
 
                         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={s.productTabs}>
-                            {visibleProducts.map((p, i) => {
-                                const d = productData[p.id] || {};
-                                const hasData = !!((d.quantity && parseFloat(d.quantity) > 0) || (d.bornes && Object.values(d.bornes).some(b => parseFloat(b?.quantity) > 0)));
+                            {productTabs.map((tab, i) => {
+                                const hasData = tab.products.some(p => {
+                                    const d = productData[p.id] || {};
+                                    return !!((d.quantity && parseFloat(d.quantity) > 0) || (d.bornes && Object.values(d.bornes).some(b => parseFloat(b?.quantity) > 0)));
+                                });
                                 return (
-                                    <TouchableOpacity key={p.id}
+                                    <TouchableOpacity key={tab.key}
                                         style={[s.productTab, safeProductIdx === i && s.productTabActive, hasData && !(safeProductIdx === i) && s.productTabDone]}
                                         onPress={() => setActiveProductIdx(i)} disabled={false}>
-                                        {getAttachmentUrl(p.image) ? (
-                                            <AuthenticatedImage source={{ uri: getAttachmentUrl(p.image) }} style={s.productTabImage} resizeMode="cover" />
+                                        {tab.products.length === 1 && getAttachmentUrl(tab.products[0].image) ? (
+                                            <AuthenticatedImage source={{ uri: getAttachmentUrl(tab.products[0].image) }} style={s.productTabImage} resizeMode="cover" />
                                         ) : (
-                                            <MaterialCommunityIcons name={hasData ? 'check-circle' : (p.borne_active ? 'gas-station' : 'package-variant')} size={scaleSize(14)} color={safeProductIdx === i ? '#fff' : (hasData ? colors.success : colors.textMuted)} />
+                                            <MaterialCommunityIcons name={hasData ? 'check-circle' : (tab.products.length > 1 ? 'shape-outline' : (tab.products[0]?.borne_active ? 'gas-station' : 'package-variant'))} size={scaleSize(14)} color={safeProductIdx === i ? '#fff' : (hasData ? colors.success : colors.textMuted)} />
                                         )}
-                                        <Text style={[s.productTabTxt, safeProductIdx === i && { color: '#fff' }, hasData && !(safeProductIdx === i) && { color: colors.success }]}>{p.name}</Text>
+                                        <Text style={[s.productTabTxt, safeProductIdx === i && { color: '#fff' }, hasData && !(safeProductIdx === i) && { color: colors.success }]}>{tab.label}</Text>
                                     </TouchableOpacity>
                                 );
                             })}
                         </ScrollView>
 
-                        {activeProduct && (
+                        {isView && activeTab && (
+                            <View style={s.readOnlyProductGroup}>
+                                {activeProducts.map(product => {
+                                    const data = productData[product.id] || {};
+                                    const productBorneRows = Object.entries(data.bornes || {}).map(([borneId, borneData]) => ({
+                                        borne: bornes.find(item => String(item.id) === String(borneId)) || getProductBornes(product).find(item => String(item.id) === String(borneId)),
+                                        data: borneData,
+                                    })).filter(row => row.borne).sort((a, b) => String(a.borne.name || '').localeCompare(String(b.borne.name || ''), 'fr', { sensitivity: 'base', numeric: true }));
+                                    const quantity = parseNumber(data.quantity) || 0;
+                                    return (
+                                        <View key={product.id} style={s.readOnlyProductCard}>
+                                            <View style={s.productDetailHeader}>
+                                                {getAttachmentUrl(product.image) ? (
+                                                    <TouchableOpacity style={s.productImageCompact} onPress={() => openAttachment(product.image)} activeOpacity={0.82}>
+                                                        <AuthenticatedImage source={{ uri: getAttachmentUrl(product.image) }} style={s.productImage} resizeMode="cover" />
+                                                    </TouchableOpacity>
+                                                ) : null}
+                                                <View style={{ flex: 1 }}>
+                                                    {activeTab.products.length > 1 ? <Text style={s.readOnlyCategoryLabel}>{getCategoryName(product)}</Text> : null}
+                                                    <Text style={s.productDetailName}>{product.name}</Text>
+                                                </View>
+                                                <Text style={s.readOnlyProductTotal}>{getProductAmount(product).toLocaleString('fr-FR', { maximumFractionDigits: 2 })} MAD</Text>
+                                            </View>
+                                            {quantity > 0 ? <View style={s.readOnlySaleRow}>
+                                                <Text style={s.summaryLabel}>Quantité vendue</Text>
+                                                <Text style={s.summaryValue}>{quantity.toLocaleString('fr-FR')} {product.unit || 'unité'}</Text>
+                                            </View> : null}
+                                            {productBorneRows.map(({ borne, data: borneData }) => {
+                                                const attachment = borneData.existingImage || borneData.image;
+                                                return (
+                                                    <View key={borne.id}>
+                                                        <View style={s.readOnlySaleRow}>
+                                                            <Text style={s.summaryLabel}>{borne.name} · {getBorneBefore(borne).toLocaleString('fr-FR')} → {(parseNumber(borneData.quantity) ?? getBorneBefore(borne)).toLocaleString('fr-FR')} L</Text>
+                                                            <Text style={s.summaryValue}>{soldLitres(borne.id, borneData).toLocaleString('fr-FR', { maximumFractionDigits: 2 })} L</Text>
+                                                        </View>
+                                                        {attachment ? <TouchableOpacity style={s.readOnlyAttachment} onPress={() => openAttachment(attachment)} activeOpacity={0.78}>
+                                                            <Ionicons name="image-outline" size={scaleSize(14)} color={colors.primary} />
+                                                            <Text style={s.readOnlyAttachmentText}>Consulter le justificatif</Text>
+                                                        </TouchableOpacity> : null}
+                                                    </View>
+                                                );
+                                            })}
+                                        </View>
+                                    );
+                                })}
+                            </View>
+                        )}
+
+                        {activeProduct && !isView && (
                         <View style={s.productDetail}>
                             <View style={s.productHeadingRow}>
                                 {activeProductImageUrl ? (
@@ -790,8 +892,11 @@ const SaleFormScreen = () => {
                         )}
 
                         <View style={s.productCounter}>
-                            {visibleProducts.map((_, i) => (
-                                <View key={i} style={[s.dot, safeProductIdx === i && s.dotActive, (productData[visibleProducts[i]?.id] && ((productData[visibleProducts[i].id]?.quantity && parseFloat(productData[visibleProducts[i].id].quantity) > 0) || (productData[visibleProducts[i].id]?.bornes && Object.values(productData[visibleProducts[i].id].bornes).some(b => parseFloat(b?.quantity) > 0)))) && s.dotDone]} />
+                            {productTabs.map((tab, i) => (
+                                <View key={tab.key} style={[s.dot, safeProductIdx === i && s.dotActive, tab.products.some(product => {
+                                    const data = productData[product.id] || {};
+                                    return (data.quantity && parseFloat(data.quantity) > 0) || (data.bornes && Object.values(data.bornes).some(b => parseFloat(b?.quantity) > 0));
+                                }) && s.dotDone]} />
                             ))}
                         </View>
                     </>
@@ -813,9 +918,21 @@ const SaleFormScreen = () => {
                     <TextInput style={s.input} value={nbVentesTPE} editable={!isView} onChangeText={isView ? undefined : setNbVentesTPE} placeholder="0" keyboardType="number-pad" placeholderTextColor={colors.textMuted} />
                 </View>
                 <View style={s.halfField}>
-                    <FormLabel label="Total TPE *" error={errors.totalTPE} />
-                    <TextInput style={s.input} value={totalTPE} editable={!isView} onChangeText={isView ? undefined : setTotalTPE} placeholder="0.00" keyboardType="decimal-pad" placeholderTextColor={colors.textMuted} />
+                    <FormLabel label="Total calculé" error={errors.totalTPE} />
+                    <View style={[s.input, s.readOnlyTotal]}><Text style={s.readOnlyTotalText}>{totalTPE.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} MAD</Text><Ionicons name="lock-closed-outline" size={scaleSize(15)} color={colors.textMuted} /></View>
                 </View>
+            </View>
+            <View style={[s.formRow, { flexWrap: 'wrap' }]}>
+                {[
+                    ['Carte Station (CS)', carteStation, setCarteStation],
+                    ['Paiement TPE', paiementTPE, setPaiementTPE],
+                    ['Carte Taqati', carteTaqati, setCarteTaqati],
+                ].map(([label, value, setter]) => (
+                    <View key={label} style={s.tpeAmountField}>
+                        <FormLabel label={label} />
+                        <TextInput style={s.input} value={value} editable={!isView} onChangeText={isView ? undefined : setter} placeholder="0,00" keyboardType="decimal-pad" placeholderTextColor={colors.textMuted} />
+                    </View>
+                ))}
             </View>
 
             <View style={{ marginTop: scaleSize(8) }}>
@@ -1219,6 +1336,8 @@ const makeStyles = (colors, scaleSize, scaleFont, isTablet) => StyleSheet.create
     checkInfo: { flex: 1 },
     checkLabel: { fontSize: scaleFont(14), color: colors.text, fontWeight: '500' },
     checkSub: { fontSize: scaleFont(11), color: colors.textMuted },
+    userSearchWrap: { flexDirection: 'row', alignItems: 'center', gap: scaleSize(8), borderWidth: 1, borderColor: colors.border, borderRadius: scaleSize(10), backgroundColor: colors.inputBg, paddingHorizontal: scaleSize(12), marginBottom: scaleSize(8) },
+    userSearchInput: { flex: 1, minHeight: scaleSize(42), color: colors.text, fontSize: scaleFont(13) },
 
     readOnlyUsersWrap: { gap: scaleSize(8) },
     readOnlyHint: {
@@ -1278,6 +1397,16 @@ const makeStyles = (colors, scaleSize, scaleFont, isTablet) => StyleSheet.create
         backgroundColor: colors.surface2,
     },
     productDetail: { marginTop: scaleSize(4) },
+    readOnlyProductGroup: { gap: scaleSize(10), marginTop: scaleSize(4) },
+    readOnlyProductCard: { padding: scaleSize(12), borderRadius: scaleSize(12), borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface2 },
+    readOnlyCategoryLabel: { color: colors.primary, fontWeight: '800', fontSize: scaleFont(10), textTransform: 'uppercase', marginBottom: scaleSize(2) },
+    readOnlyProductTotal: { color: colors.primary, fontWeight: '800', fontSize: scaleFont(12) },
+    readOnlySaleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: scaleSize(8), paddingTop: scaleSize(8), marginTop: scaleSize(8), borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
+    readOnlyAttachment: { flexDirection: 'row', alignItems: 'center', gap: scaleSize(5), alignSelf: 'flex-start', paddingVertical: scaleSize(6) },
+    readOnlyAttachmentText: { color: colors.primary, fontSize: scaleFont(11), fontWeight: '700' },
+    readOnlyTotal: { minHeight: scaleSize(44), flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+    readOnlyTotalText: { color: colors.text, fontWeight: '800', fontSize: scaleFont(14) },
+    tpeAmountField: { flex: 1, minWidth: scaleSize(145) },
     productHeadingRow: { flexDirection: 'row', alignItems: 'center', minHeight: scaleSize(50) },
     productImageCompact: { width: scaleSize(48), height: scaleSize(48), borderRadius: scaleSize(9), overflow: 'hidden', marginRight: scaleSize(10), backgroundColor: colors.surface2, borderWidth: 1, borderColor: colors.border },
     productImage: { width: '100%', height: '100%' },
